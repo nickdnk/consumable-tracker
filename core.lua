@@ -1,0 +1,1600 @@
+ConsumableTrackerWindowPosition = ConsumableTrackerWindowPosition or { x = 0, y = 0, anchor = "CENTER", width = 190 }
+
+local barHeight = 17
+local spacing = 1
+local itemSize = 30
+local durationWidth = 32
+
+-- The config state that should be persisted
+---@class ConsumableTrackerConfig
+---@field alarmSound string
+---@field hideInCombat boolean
+---@field trackedBuffs BuffConfig[]
+---@field remainingTimeWarning integer
+ConsumableTrackerConfiguration = ConsumableTrackerConfiguration or {
+    alarmSound = "",
+    hideInCombat = false,
+    remainingTimeWarning = 90,
+    trackedBuffs = {
+        {
+            name = "Demon Armor",
+            buffs = {
+                11735
+            }
+        },
+        {
+            enchant = "mainhand",
+            enchants = {
+                { id = 2628, duration = 30, item = 20749 },
+                { id = 2627, duration = 30, item = 20750 }
+            },
+            name = "Wizard Oil Main-hand"
+        },
+        {
+            enchant = "offhand",
+            enchants = {
+                { id = 2628, duration = 30, item = 20749 },
+                { id = 2627, duration = 30, item = 20750 }
+            },
+            name = "Wizard Oil Off-hand"
+        },
+        {
+            name = "Elixir of Fortitude",
+            items = {
+                3825
+            }
+        },
+        {
+            name = "Food",
+            items = {
+                { ids = { 16971, 12215, 12218, 12216, 17222, 18045 }, buff = 19710 },
+                { ids = { 21023 },                                    buff = 25661 },
+                { ids = { 20452 },                                    buff = 24799 }
+            }
+        },
+        {
+            name = "Blasted Lands",
+            items = {
+                8411,
+                8410,
+                8412
+            }
+        }
+    }
+}
+
+
+---@type string
+local addonName, ns = ...
+
+---@type ConsumableTrackerUtils
+local utils = ns.utils
+
+MainConsumablesContainer = CreateFrame("Frame", nil, UIParent)
+MainConsumablesContainer:RegisterEvent("ADDON_LOADED")
+MainConsumablesContainer:RegisterEvent("UNIT_AURA")
+MainConsumablesContainer:RegisterEvent("PLAYER_ENTERING_WORLD")
+MainConsumablesContainer:RegisterEvent("PLAYER_EQUIPMENT_CHANGED")
+MainConsumablesContainer:RegisterEvent("BAG_UPDATE_DELAYED")
+MainConsumablesContainer:RegisterEvent("BAG_UPDATE_COOLDOWN")
+MainConsumablesContainer:RegisterEvent("PLAYER_REGEN_DISABLED")
+MainConsumablesContainer:RegisterEvent("PLAYER_REGEN_ENABLED")
+
+MainConsumablesContainer:SetSize(ConsumableTrackerWindowPosition.width or 190, 100)
+MainConsumablesContainer:SetResizable(true)
+MainConsumablesContainer:SetResizeBounds(durationWidth + 1 + barHeight, 100, 400, UIParent:GetHeight())
+MainConsumablesContainer:SetMovable(true)
+MainConsumablesContainer:SetClampedToScreen(true)
+MainConsumablesContainer:Hide()
+
+local resizeButton = CreateFrame("Button", nil, MainConsumablesContainer)
+resizeButton:SetSize(11, 11)
+resizeButton:SetPoint("BOTTOMRIGHT", 2, -2)
+resizeButton:SetNormalTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Up")
+resizeButton:SetHighlightTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Highlight")
+resizeButton:SetPushedTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Down")
+resizeButton:RegisterForDrag("LeftButton")
+resizeButton:SetFrameStrata("HIGH")
+
+resizeButton:SetScript("OnDragStart", function()
+    MainConsumablesContainer:StartSizing("RIGHT")
+end)
+
+resizeButton:SetScript("OnDragStop", function()
+    MainConsumablesContainer:StopMovingOrSizing()
+    ConsumableTrackerWindowPosition.width = MainConsumablesContainer:GetWidth()
+end)
+
+local headerRow = CreateFrame("Frame", nil, MainConsumablesContainer)
+headerRow:SetPoint("TOPLEFT", MainConsumablesContainer, "TOPLEFT", 0, 0)
+headerRow:SetPoint("RIGHT", MainConsumablesContainer, "RIGHT")
+headerRow:SetHeight(18)
+local bg = headerRow:CreateTexture(nil, "BACKGROUND")
+bg:SetColorTexture(0, 0, 0, 1)
+bg:SetAllPoints()
+
+headerRow:EnableMouse(true)
+headerRow:SetClampedToScreen(true)
+headerRow:SetMovable(true)
+headerRow:RegisterForDrag("LeftButton")
+headerRow:SetScript("OnDragStart", function()
+    MainConsumablesContainer:StartMoving()
+end)
+headerRow:SetScript("OnDragStop", function()
+    MainConsumablesContainer:StopMovingOrSizing()
+    local p, _, _, x, y = MainConsumablesContainer:GetPoint()
+    ConsumableTrackerWindowPosition.x, ConsumableTrackerWindowPosition.y, ConsumableTrackerWindowPosition.anchor = x, y,
+        p
+end)
+
+local headerLabelFrame = CreateFrame("Frame", nil, headerRow)
+headerLabelFrame:SetPoint("LEFT", 4, 0)
+headerLabelFrame:SetPoint("TOP")
+headerLabelFrame:SetPoint("BOTTOM")
+headerLabelFrame:SetClipsChildren(true)
+
+local label = headerLabelFrame:CreateFontString(nil, "OVERLAY")
+label:SetPoint("LEFT", 0, 0)
+label:SetFont(utils.NotoSans, 8)
+label:SetTextColor(1, 1, 1)
+label:SetText(addonName)
+
+local settingsBtn = CreateFrame("Button", nil, headerRow)
+settingsBtn:SetSize(15, 15)
+settingsBtn:SetPoint("RIGHT", -1, 0)
+settingsBtn:SetScript("OnClick", function()
+    OpenSettings()
+end)
+settingsBtn:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square")
+
+local buttonTexture = settingsBtn:CreateTexture()
+buttonTexture:SetAllPoints(settingsBtn)
+buttonTexture:SetTexture("Interface\\Icons\\trade_engineering")
+
+local buffContainer = CreateFrame("Frame", nil, MainConsumablesContainer, "BackdropTemplate")
+buffContainer:SetBackdrop({ bgFile = "Interface/Tooltips/UI-Tooltip-Background" })
+buffContainer:SetBackdropColor(0, 0, 0, 0.8)
+buffContainer:SetPoint("TOP", headerRow, "BOTTOM")
+buffContainer:SetPoint("LEFT", MainConsumablesContainer)
+buffContainer:SetPoint("RIGHT", MainConsumablesContainer)
+buffContainer:SetPoint("BOTTOM", MainConsumablesContainer)
+
+local didLoad, loadTimer, retryLoadTimer, countDebounce, repositionAfterCombatEnds, lastSoundPlayed = false, nil, nil,
+    nil, false, 0
+
+---@type table<integer, BuffBarWrapper>
+local bars = {}
+
+---@type table<integer, ResolvedBuff>
+local spellIdToResolvedBuff = {}
+
+---@type table<16|17, table<integer, ResolvedBuff>>
+local enchantIdIdToResolvedBuff = {
+    [utils.ENCHANT_SLOT_MAINHAND] = {},
+    [utils.ENCHANT_SLOT_OFFHAND] = {}
+}
+
+--- maps aura instances to spell IDs
+---@type table<integer, integer>
+local auraInstances = {}
+
+--- The currently hovered item row. Used to show the item container.
+---@type integer
+local hoveredItemRow = 0
+
+---@class ResolvedSpell
+---@field spellID integer
+---@field name string
+---@field icon integer
+---@field isUseable boolean
+
+---@class ResolvedItem
+---@field itemID integer
+---@field name string
+---@field icon integer
+---@field count integer|nil
+---@field enchantDuration integer|nil
+
+---@class ResolvedBuff
+---@field row integer
+---@field spell ResolvedSpell
+---@field enchant integer|nil
+---@field item ResolvedItem|ResolvedItem[]|nil
+---@field isMultiItem boolean
+
+---@class ResolvedRow
+---@field name string
+---@field enchant 16|17|nil
+---@field buffs ResolvedBuff[]
+---@field totalItemCount integer|nil
+
+---@type ResolvedRow[]
+local resolvedConfiguration
+
+---- Types for raw config to persist, i.e. user input.
+---@class BuffEnchant
+---@field item integer
+---@field id integer
+---@field duration integer|nil
+
+---@class MultiItemBuff
+---@field ids integer[]
+---@field buff integer
+
+---@class BuffConfig
+---@field name string
+---@field buffs integer[]|nil
+---@field items table<integer,integer|MultiItemBuff>|nil
+---@field enchants BuffEnchant[]|nil
+---@field enchant 'mainhand'|'offhand'|nil
+
+---@class BarDuration
+---@field duration integer
+---@field expirationTime number
+
+---@class BarState
+---@field icon integer|nil
+---@field name string
+---@field fullBar boolean
+---@field itemCount integer?
+---@field duration BarDuration?
+
+---@class StateUpdate : BarState
+---@field icon integer|nil
+---@field name string|nil
+---@field spellId integer|nil
+---@field itemId number|nil
+---@field fullBar boolean|nil
+---@field itemCount integer|nil
+---@field duration BarDuration|nil
+---@field tooltip string|nil
+---@field textColor Color|nil
+---@field desaturateIcon boolean|nil
+
+---@class BuffBarWrapper : Frame
+---@field bar BuffStatusBar
+---@field itemContainer ItemContainer
+---@field state BarState
+---@field index integer
+---@field leaveTimer FunctionContainer?
+
+---@class BuffStatusBar : StatusBar
+---@field text FontString
+---@field durationText FontString
+---@field texture Texture
+
+---@class BarButton : Button
+---@field countString FontString?
+---@field icon Texture
+---@field cooldown Cooldown
+
+---@class ItemContainer : Frame
+---@field buttons BarButton[]
+
+---@param container ItemContainer
+local function checkItemCooldownsForVisibleFrame(container)
+    for _, btn in pairs(container.buttons) do
+        if btn.cooldown then
+            local item = btn:GetAttribute("item")
+            if item then
+                local start, duration, enable = C_Container.GetItemCooldown(tonumber(item))
+                if enable and duration > 0 then
+                    btn.cooldown:SetCooldown(start, duration)
+                else
+                    btn.cooldown:Clear()
+                end
+            else
+                local spell = btn:GetAttribute("spell")
+                if spell then
+                    local start, duration, enable = GetSpellCooldown(spell)
+                    if enable and duration > 0 then
+                        btn.cooldown:SetCooldown(start, duration)
+                    else
+                        btn.cooldown:Clear()
+                    end
+                end
+            end
+        end
+    end
+end
+
+---Creates a new bar frame.
+---@param index integer The row index
+---@param resolvedRow ResolvedRow
+---@return BuffBarWrapper
+local function createBar(index, resolvedRow)
+    ---@type BuffBarWrapper
+    local wrapper = CreateFrame("Frame", nil, buffContainer)
+    wrapper:SetWidth(buffContainer:GetWidth())
+    wrapper:SetHeight(barHeight)
+
+    ---@type BuffStatusBar
+    wrapper.bar = CreateFrame("StatusBar", nil, wrapper)
+
+    wrapper.bar.texture = wrapper:CreateTexture(nil, "ARTWORK")
+    wrapper.bar.texture:SetSize(barHeight, barHeight)
+    wrapper.bar.texture:SetPoint("LEFT", wrapper, "LEFT", 0, 0)
+
+    wrapper.bar:SetPoint("TOPLEFT", wrapper, "TOPLEFT", barHeight + 1, 0)
+    wrapper.bar:SetPoint("BOTTOMRIGHT", wrapper, "BOTTOMRIGHT", 0, 0)
+
+    wrapper.index = index
+    if wrapper.index > 1 then
+        local previousBarWrapper = bars[index - 1]
+        wrapper:SetPoint("TOPLEFT", previousBarWrapper, "BOTTOMLEFT", 0, -spacing)
+    else
+        wrapper:SetPoint("TOPLEFT", buffContainer, "TOPLEFT")
+    end
+    wrapper:SetPoint("RIGHT", buffContainer, "RIGHT")
+
+    wrapper.bar:SetStatusBarTexture("Interface\\Buttons\\WHITE8x8")
+    wrapper.bar:SetMinMaxValues(0, 1)
+    wrapper.bar:SetValue(0)
+    wrapper.bar:SetStatusBarColor(
+        utils.ActiveBarColor.r,
+        utils.ActiveBarColor.g,
+        utils.ActiveBarColor.b
+    )
+
+    local textFrame = CreateFrame("Frame", nil, wrapper.bar)
+    textFrame:SetHeight(barHeight)
+    textFrame:SetPoint("LEFT", wrapper.bar, "LEFT", 0, 0)
+    textFrame:SetClipsChildren(true)
+
+    wrapper.bar.text = textFrame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    wrapper.bar.text:SetFont(utils.NotoSans, 8)
+    wrapper.bar.text:SetPoint("LEFT", 4, 0)
+    wrapper.bar.text:SetTextColor(1, 1, 1, 1)
+
+    local durationFrame = CreateFrame("Frame", nil, wrapper.bar)
+    durationFrame:SetSize(durationWidth, barHeight)
+    durationFrame:SetPoint("RIGHT", wrapper.bar, "RIGHT", -4, 0)
+
+    wrapper.bar.durationText = durationFrame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    wrapper.bar.durationText:SetFont(utils.NotoSans, 8)
+    wrapper.bar.durationText:SetPoint("RIGHT", 0, 0)
+    wrapper.bar.durationText:SetJustifyH("RIGHT")
+    wrapper.bar.durationText:SetTextColor(1, 1, 1, 1)
+
+    textFrame:SetPoint("RIGHT", durationFrame, "LEFT", 4, 0)
+
+    local leaveFunction = function()
+        if wrapper.leaveTimer then
+            wrapper.leaveTimer:Cancel()
+            wrapper.leaveTimer = nil
+        end
+        wrapper.leaveTimer = C_Timer.NewTimer(0.2, function()
+            if not InCombatLockdown() and not MouseIsOver(wrapper.bar.texture) and not MouseIsOver(wrapper.itemContainer) then
+                if hoveredItemRow == wrapper.index then
+                    hoveredItemRow = 0
+                end
+                wrapper.itemContainer:Hide()
+            end
+            wrapper.leaveTimer = nil
+        end)
+    end
+
+    ---@param idx integer
+    ---@param parent Frame
+    ---@param icon integer
+    ---@return BarButton
+    local function createBtn(idx, parent, icon)
+        ---@class BarButton
+        local btn = CreateFrame("Button", nil, parent, "SecureActionButtonTemplate")
+        btn:SetSize(itemSize, itemSize)
+        local yOffset = idx > 3 and ((math.ceil(idx / 3) - 1) * itemSize) or 0
+        local xOffset = idx > 3 and (idx % 3 == 0 and (itemSize * 2) or (((idx % 3) - 1)) * itemSize) or
+            ((idx - 1) * itemSize)
+        btn:SetPoint("TOPLEFT", parent, "TOPLEFT", xOffset, -yOffset)
+        btn:EnableMouse(true)
+        btn:RegisterForClicks("LeftButtonDown")
+        btn:SetFrameStrata("HIGH")
+
+        btn.cooldown = CreateFrame("Cooldown", nil, btn, "CooldownFrameTemplate")
+        btn.cooldown:SetAllPoints()
+
+        function btn:EnableHighlight()
+            btn:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square")
+        end
+
+        local i = btn:CreateTexture(nil, "ARTWORK")
+        i:SetAllPoints()
+        i:SetTexture(icon)
+
+        btn.icon = i
+
+        return btn
+    end
+
+    ---@param idx integer
+    ---@param parent Frame
+    ---@param item ResolvedItem
+    ---@param enchantSlot 16|17|nil
+    ---@return BarButton
+    local function createItemBtn(idx, parent, item, enchantSlot)
+        local btn = createBtn(idx, parent, item.icon)
+
+        btn:SetAttribute("type", "macro")
+        local macro = "/use item:" .. item.itemID
+        if enchantSlot ~= nil then
+            macro = macro .. "\n/use " .. enchantSlot
+        end
+        btn:SetAttribute("macrotext", macro)
+        btn:SetAttribute("item", item.itemID) -- used to fetch cooldown for item, not for using it!
+
+        btn:SetScript("OnEnter", function(self)
+            GameTooltip:SetOwner(self, "ANCHOR_TOPLEFT")
+            GameTooltip:SetItemByID(item.itemID)
+            GameTooltip:Show()
+        end)
+        btn:SetScript("OnLeave", function()
+            GameTooltip:Hide()
+            leaveFunction()
+        end)
+
+        local countText = btn:CreateFontString(nil, "OVERLAY")
+        countText:SetFont(utils.NotoSans, 11, "OUTLINE")
+        countText:SetPoint("BOTTOMRIGHT", -3, 2)
+        countText:SetText(tostring(item.count))
+        countText:SetJustifyH("RIGHT")
+        countText:SetShadowOffset(-1, -1)
+        countText:SetShadowColor(0, 0, 0, 1)
+
+        btn.countString = countText
+
+        return btn
+    end
+
+    ---@param idx integer
+    ---@param parent Frame
+    ---@param spell ResolvedSpell
+    ---@type BarButton
+    local function createSpellBtn(idx, parent, spell)
+        local btn = createBtn(idx, parent, spell.icon)
+        btn:SetAttribute("type", "spell")
+        btn:SetAttribute("spell", spell.spellID)
+        btn:EnableHighlight()
+        btn:SetScript("OnEnter", function(self)
+            GameTooltip:SetOwner(self, "ANCHOR_TOPLEFT")
+            GameTooltip:SetSpellByID(spell.spellID)
+            GameTooltip:Show()
+        end)
+        btn:SetScript("OnLeave", function()
+            GameTooltip:Hide()
+            leaveFunction()
+        end)
+        return btn
+    end
+
+    ---@type ItemContainer
+    local itemContainer = CreateFrame("Frame", nil, wrapper)
+    itemContainer:SetPoint("RIGHT", wrapper, "LEFT", -3, 0)
+    itemContainer.buttons = {}
+    itemContainer:SetFrameStrata("HIGH")
+    itemContainer:Hide()
+    wrapper.itemContainer = itemContainer
+
+    local containerBg = itemContainer:CreateTexture(nil, "BACKGROUND")
+    containerBg:SetAllPoints()
+    containerBg:SetColorTexture(0, 0, 0, 0.5)
+
+    local btnIndex = 1
+    for _, buff in ipairs(resolvedRow.buffs) do
+        if buff.item ~= nil then
+            if buff.isMultiItem then
+                for _, item in ipairs(buff.item) do
+                    itemContainer.buttons[item.itemID] = createItemBtn(btnIndex, itemContainer, item,
+                        resolvedRow.enchant)
+                    btnIndex = btnIndex + 1
+                end
+            else
+                itemContainer.buttons[buff.item.itemID] = createItemBtn(btnIndex, itemContainer, buff.item,
+                    resolvedRow.enchant)
+                btnIndex = btnIndex + 1
+            end
+        elseif (buff.spell.isUseable) then
+            itemContainer.buttons[buff.spell.spellID] = createSpellBtn(btnIndex, itemContainer, buff.spell)
+            btnIndex = btnIndex + 1
+        end
+    end
+    -- if there are no usable spells/items (index still at 1), remain at 0x0 size and dont activate hover.
+    if btnIndex > 1 then
+        local height = btnIndex > 4 and (math.ceil(btnIndex / 3) * itemSize) or itemSize
+        local width = min((btnIndex - 1), 3) * itemSize
+        itemContainer:SetSize(width, height)
+
+        wrapper.bar.texture:SetScript("OnEnter", function()
+            if InCombatLockdown() then
+                return
+            end
+            if hoveredItemRow > 0 and wrapper.index ~= hoveredItemRow then
+                local hoveredBar = bars[hoveredItemRow]
+                if hoveredBar.leaveTimer then
+                    hoveredBar.leaveTimer:Cancel()
+                    hoveredBar.leaveTimer = nil
+                end
+                bars[hoveredItemRow].itemContainer:Hide()
+            end
+            hoveredItemRow = wrapper.index
+            checkItemCooldownsForVisibleFrame(wrapper.itemContainer)
+            wrapper.itemContainer:Show()
+        end)
+        wrapper.bar.texture:SetScript("OnLeave", leaveFunction)
+    end
+
+    -- init bar state
+    wrapper.state = {
+        fullBar = false,
+        name = ""
+    }
+
+    return wrapper
+end
+
+---@param row integer
+---@param state StateUpdate
+local function updateState(row, state)
+    local wrapper = bars[row]
+    local bar = wrapper.bar
+
+    if (state.name ~= nil and state.name ~= wrapper.state.name)
+        or (state.itemCount ~= nil and state.itemCount ~= wrapper.state.itemCount) then
+        local count, name = state.itemCount or wrapper.state.itemCount, state.name or wrapper.state.name
+        if count then
+            bar.text:SetText(string.format("%s (%d)", name, count))
+        else
+            bar.text:SetText(name)
+        end
+    end
+
+    if state.icon ~= nil and state.icon ~= wrapper.state.icon then
+        bar.texture:SetTexture(state.icon)
+    end
+
+    if state.desaturateIcon ~= nil then
+        bar.texture:SetDesaturated(state.desaturateIcon)
+    end
+
+    if state.itemCount ~= nil then
+        ---@param count integer
+        ---@param barButton BarButton
+        local function updateItemCount(count, barButton)
+            barButton.icon:SetDesaturated(count == 0)
+            barButton.countString:SetText(tostring(count))
+            if count > 0 then
+                barButton:EnableHighlight()
+                barButton.countString:SetTextColor(0, 1, 0)
+            else
+                barButton:ClearHighlightTexture()
+                barButton.countString:SetTextColor(utils.NoItemColor.r, utils.NoItemColor.g, utils.NoItemColor.b)
+            end
+        end
+
+        for _, buff in ipairs(resolvedConfiguration[row].buffs) do
+            if buff.item then
+                if buff.isMultiItem then
+                    for _, item in ipairs(buff.item) do
+                        updateItemCount(item.count, wrapper.itemContainer.buttons[item.itemID])
+                    end
+                else
+                    updateItemCount(buff.item.count, wrapper.itemContainer.buttons[buff.item.itemID])
+                end
+            end
+        end
+    end
+
+    if state.tooltip ~= nil then
+        bar:SetScript("OnEnter", function(self)
+            GameTooltip:SetOwner(self, "ANCHOR_CURSOR_RIGHT")
+            GameTooltip:SetText(state.tooltip)
+            GameTooltip:Show()
+        end)
+        bar:SetScript("OnLeave", function()
+            GameTooltip:Hide()
+        end)
+    end
+
+    if state.duration ~= nil and (wrapper.state.duration == nil or (
+            state.duration.duration ~= wrapper.state.duration.duration
+            or state.duration.expirationTime ~= wrapper.state.duration.expirationTime
+        )) then
+        local duration, expirationTime = state.duration.duration, state.duration.expirationTime
+        bar:SetMinMaxValues(0, duration)
+
+        local didGoToWarningLevel, throttle = false, 0
+        if expirationTime - GetTime() < (ConsumableTrackerConfiguration.remainingTimeWarning or 90) then
+            bar:SetStatusBarColor(
+                utils.ActiveBarWarningColor.r,
+                utils.ActiveBarWarningColor.g,
+                utils.ActiveBarWarningColor.b
+            )
+        else
+            bar:SetStatusBarColor(
+                utils.ActiveBarColor.r,
+                utils.ActiveBarColor.g,
+                utils.ActiveBarColor.b
+            )
+        end
+
+        bar:SetScript("OnUpdate", function(self, elapsed)
+            throttle = throttle + elapsed
+            if throttle < 0.1 then
+                return
+            end
+            throttle = 0
+            local t = GetTime()
+            -- sub half a second so the OnUpdate function is removed before it actually expires.
+            if expirationTime - 0.5 > t then
+                local remaining = expirationTime - t
+                if not didGoToWarningLevel and remaining < (ConsumableTrackerConfiguration.remainingTimeWarning or 90) then
+                    didGoToWarningLevel = true
+                    if MainConsumablesContainer:IsShown() and ConsumableTrackerConfiguration.alarmSound and #ConsumableTrackerConfiguration.alarmSound > 0 then
+                        -- prevent playing sounds too close to each other.
+                        if lastSoundPlayed == 0 or t - lastSoundPlayed > 0.3 then
+                            PlaySoundFile(ConsumableTrackerConfiguration.alarmSound, "SFX")
+                            lastSoundPlayed = t
+                        end
+                    end
+                    bar:SetStatusBarColor(
+                        utils.ActiveBarWarningColor.r,
+                        utils.ActiveBarWarningColor.g,
+                        utils.ActiveBarWarningColor.b
+                    )
+                end
+                self:SetValue(remaining)
+                self.durationText:SetText(utils.FormatDuration(remaining))
+            else
+                self:SetScript("OnUpdate", nil)
+            end
+        end)
+        bar.durationText:Show()
+    elseif state.fullBar ~= nil then
+        bar:SetStatusBarColor(
+            utils.ActiveBarColor.r,
+            utils.ActiveBarColor.g,
+            utils.ActiveBarColor.b
+        )
+        bar:SetMinMaxValues(0, 1)
+        bar:SetValue(state.fullBar and 1 or 0)
+        bar:SetScript("OnUpdate", nil)
+        bar.durationText:Hide()
+    end
+
+    if state.textColor then
+        bar.text:SetTextColor(state.textColor.r, state.textColor.g, state.textColor.b)
+        bar.durationText:SetTextColor(state.textColor.r, state.textColor.g, state.textColor.b)
+    end
+
+    for key, value in pairs(state) do
+        -- Only update supported keys
+        if wrapper.state[key] ~= nil then
+            wrapper.state[key] = value
+        end
+    end
+end
+
+local function resetBars()
+    for _, b in pairs(bars) do
+        for _, item in pairs(b.itemContainer.buttons) do
+            item:Hide()
+            item:ClearAllPoints()
+            item:SetParent(nil)
+        end
+
+        b.bar:Hide()
+        b.bar:ClearAllPoints()
+        b.bar:SetParent(nil)
+
+        b.itemContainer:Hide()
+        b.itemContainer:ClearAllPoints()
+        b.itemContainer:SetParent(nil)
+
+        b:Hide()
+        b:ClearAllPoints()
+        b:SetParent(nil)
+    end
+    bars = {}
+end
+
+-- If the user makes a configuration error, we'll find it and tell them where it's wrong.
+-- return 0 if success, 1 if item error and 2 if any other (non-recoverable) error.
+---@param ignoreItemError boolean
+---@param config BuffConfig[]
+---@return 0|1|2,ResolvedRow[]?,string?
+function ValidateConfiguration(ignoreItemError, config)
+    local itemError = false
+    local foundMhEnchant, foundOhEnchant = 0, 0
+    ---@type ResolvedRow[]
+    local resolvedRows = {}
+
+    if type(config) ~= "table" or #config == 0 or type(config[1]) == nil then
+        return 2, nil, "Configuration must be non-empty table."
+    end
+
+    ---@type table<integer,integer>
+    local spellIdsFoundAtRow = {}
+    ---@type table<integer,integer>
+    local itemIdsFoundAtRow = {}
+
+    -- checks that the root object is a proper sequence, not a dictionary.
+    local dictCount, dictionaryError = 0, false
+    for k in pairs(config) do
+        if not utils.ValidateInteger(k) then
+            dictionaryError = true
+            break
+        end
+        dictCount = dictCount + 1
+    end
+
+    for i = 1, dictCount do
+        if config[i] == nil then
+            dictionaryError = true
+            break
+        end
+    end
+
+    if dictionaryError then
+        return 2, nil, "Your buffs must be a LUA sequence, not a dictionary."
+    end
+
+    for row, rowData in ipairs(config) do
+        if type(rowData) ~= "table" then
+            return 2, nil, string.format("Buff at index %d is not a valid table.", row)
+        end
+
+        for k, _ in pairs(rowData) do
+            if k ~= "buffs"
+                and k ~= "enchants"
+                and k ~= "name"
+                and k ~= "enchant"
+                and k ~= "items" then
+                return 2, nil,
+                    string.format(
+                        "Buff at index %d has unknown key '%s'.\nSupported keys are 'name', 'buffs', 'items', 'enchants' and 'enchant'.",
+                        row, k)
+            end
+        end
+
+        if type(rowData.name) ~= "string" or #rowData.name == 0 then
+            return 2, nil, string.format("Buff at index %d must have non-empty 'name' property of type string.", row)
+        end
+
+        if type(rowData.buffs) ~= "table" and type(rowData.enchants) ~= "table" and type(rowData.items) ~= "table" then
+            return 2, nil,
+                string.format("Buff at index %d must have a 'buffs', 'enchants' or 'items' property of type table.", row)
+        end
+
+        ---@type integer,'buffs'|'enchants'|'items'
+        local found, iterateKey = 0, nil
+        for k, _ in pairs(rowData) do
+            if k == "buffs" or k == "enchants" or k == "items" then
+                found = found + 1
+                iterateKey = k
+            end
+        end
+
+        if found > 1 then
+            return 2, nil,
+                string.format(
+                    "Buff at index %d has both 'buffs', 'items' and/or 'enchants' defined.\nBuffs, items and enchants are mutually exclusive.",
+                    row)
+        end
+
+        ---@type ResolvedRow
+        local resolvedRow = {
+            name    = rowData.name,
+            buffs   = {},
+            enchant = nil
+        }
+
+        if rowData.enchant ~= nil then
+            if rowData.enchant ~= "mainhand"
+                and rowData.enchant ~= "offhand" then
+                return 2, nil,
+                    string.format(
+                        "Enchant at index %d (%s) has invalid enchant selector '%s'.\nMust be 'mainhand' or 'offhand'.",
+                        row,
+                        rowData.name, rowData.enchant)
+            elseif rowData.enchant == "mainhand" then
+                if foundMhEnchant > 0 then
+                    return 2, nil,
+                        string.format(
+                            "Enchant at index %d (%s) is set as mainhand.\nEnchant 'mainhand' was already defined at index %d.",
+                            row,
+                            rowData.name, foundMhEnchant)
+                else
+                    foundMhEnchant = row
+                end
+                resolvedRow.enchant = utils.ENCHANT_SLOT_MAINHAND
+            elseif rowData.enchant == "offhand" then
+                if foundOhEnchant > 0 then
+                    return 2, nil,
+                        string.format(
+                            "Enchant at index %d (%s) is set as offhand.\nEnchant 'offhand' was already defined at index %d.",
+                            row,
+                            rowData.name, foundOhEnchant)
+                else
+                    foundOhEnchant = row
+                end
+                resolvedRow.enchant = utils.ENCHANT_SLOT_OFFHAND
+            end
+            if iterateKey ~= "enchants" then
+                return 2, nil, string.format(
+                    "Enchant at index %d (%s) is defined as an enchant, but does not have 'enchants' list.",
+                    row,
+                    rowData.name)
+            end
+        end
+
+        ---@type table<integer,boolean>
+        local duplicateEnchantItemCheck = {}
+
+        for i, data in ipairs(rowData[iterateKey]) do
+            ---@type ResolvedBuff
+            local resolvedBuff = {
+                row = row,
+                item = nil,
+                spell = nil,
+                enchant = nil,
+                isMultiItem = false
+            }
+
+            if iterateKey == 'enchants' then
+                if type(data) ~= "table" then
+                    return 2, nil,
+                        string.format(
+                            "Buff at index %d (%s) is defined as enchant but does not have enchant object at index %d.",
+                            row,
+                            rowData.name, i)
+                end
+
+                if not data.id then
+                    return 2, nil,
+                        string.format("Buff at index %d (%s) is missing property 'id' at index %d.", row,
+                            rowData.name, i)
+                end
+                if not utils.ValidateInteger(data.id) or data.id < 1 then
+                    return 2, nil,
+                        string.format(
+                            "Buff at index %d (%s) has invalid enchant ID at index %d.\nMust be a positive integer. Note that enchant IDs are not verified.",
+                            row,
+                            rowData.name, i)
+                end
+                if type(data.duration) ~= "number" or data.duration < 0 then
+                    return 2, nil,
+                        string.format(
+                            "Buff at index %d (%s) has invalid enchant duration at index %d.\nMust be a positive number representing the number of minutes the enchant lasts.",
+                            row, rowData.name, i)
+                end
+                -- We cannot validate or look up enchants, but we need them mapped anyway.
+                resolvedBuff.enchant = data.id
+
+                if not data.item then
+                    return 2, nil,
+                        string.format("Buff at index %d (%s) is missing property 'item' at index %d.", row,
+                            rowData.name, i)
+                end
+
+                local foundItem = utils.ValidateItem(data.item, data.duration)
+                if not foundItem then
+                    itemError = true
+                    if not ignoreItemError then
+                        return 1, nil,
+                            string.format("Buff at index %d (%s) has invalid item '%s' at index %d.", row,
+                                rowData.name, (type(data.item) == "table" and "<table>" or tostring(data.item)), i)
+                    end
+                else
+                    if duplicateEnchantItemCheck[foundItem.itemID] then
+                        return 2, nil,
+                            string.format("Buff at index %d (%s) has duplicate enchant item '%d'.",
+                                row,
+                                rowData.name, foundItem.itemID)
+                    end
+                    duplicateEnchantItemCheck[foundItem.itemID] = true
+                    resolvedBuff.item = foundItem
+                end
+            else
+                ---@cast data integer
+
+                if iterateKey == "items" then
+                    if type(data) == "table" then
+                        resolvedBuff.isMultiItem = true
+                        resolvedBuff.item = {}
+
+                        if not data.buff then
+                            return 2, nil,
+                                string.format(
+                                    "Buff at index %d (%s) is missing property 'buff' in item object at index %d.", row,
+                                    rowData.name, i)
+                        end
+
+                        local spell = utils.ValidateSpell(data.buff)
+                        if not spell then
+                            return 2, nil,
+                                string.format("Buff at index %d (%s) has invalid spell '%s' in item object at index %d.",
+                                    row,
+                                    rowData.name, (type(data.buff) == "table" and "<table>" or tostring(data.buff)), i)
+                        end
+
+                        if spellIdsFoundAtRow[spell.spellID] then
+                            return 2, nil,
+                                string.format(
+                                    "Buff at index %d (%s) has duplicate spell '%d' already defined at index %d.", row,
+                                    rowData.name, spell.spellID, spellIdsFoundAtRow[spell.spellID])
+                        end
+                        spellIdsFoundAtRow[spell.spellID] = row
+
+                        resolvedBuff.spell = spell
+
+                        if not data.ids or type(data.ids) ~= "table" or #data.ids == 0 then
+                            return 2, nil,
+                                string.format(
+                                    "Buff at index %d (%s) has missing or invalid 'ids' property in item object at index %d. Must be a non-empty list of item IDs.",
+                                    row,
+                                    rowData.name, i)
+                        end
+                        local itemIds = {}
+                        for idx, itemId in ipairs(data.ids) do
+                            if itemIds[itemId] then
+                                return 2, nil, string.format(
+                                    "Buff at index %d (%s) has duplicate item ID '%d' in item dictionary at index %d.",
+                                    row,
+                                    rowData.name,
+                                    itemId,
+                                    i)
+                            end
+                            itemIds[itemId] = true
+                            local item = utils.ValidateItem(itemId)
+                            if not item then
+                                if not ignoreItemError then
+                                    return 1, nil,
+                                        string.format(
+                                            "Buff at index %d (%s) has invalid item '%s' at index %d in item dictionary at index %d.",
+                                            row,
+                                            rowData.name, (type(itemId) == "table" and "<table>" or tostring(itemId)),
+                                            idx, i)
+                                end
+                            else
+                                if itemIdsFoundAtRow[item.itemID] then
+                                    return 2, nil,
+                                        string.format(
+                                            "Buff at index %d (%s) has duplicate item '%d' already defined at index %d.",
+                                            row,
+                                            rowData.name, item.itemID, itemIdsFoundAtRow[item.itemID])
+                                end
+                                itemIdsFoundAtRow[item.itemID] = row
+                            end
+
+                            resolvedBuff.item[#resolvedBuff.item + 1] = item
+                        end
+                    else
+                        if type(data) ~= "number" then
+                            return 2, nil,
+                                string.format("Buff at index %d (%s) has invalid item '%s' at index %d.", row,
+                                    rowData.name, (type(data) == "table" and "<table>" or tostring(data)), i)
+                        end
+
+                        local foundItem = utils.ValidateItem(data)
+                        if not foundItem then
+                            itemError = true
+                            if not ignoreItemError then
+                                return 1, nil,
+                                    string.format("Buff at index %d (%s) has invalid item '%s' at index %d.", row,
+                                        rowData.name, (type(data) == "table" and "<table>" or tostring(data)), i)
+                            end
+                        else
+                            if itemIdsFoundAtRow[foundItem.itemID] then
+                                return 2, nil,
+                                    string.format(
+                                        "Buff at index %d (%s) has duplicate item '%d' already defined at index %d.", row,
+                                        rowData.name, foundItem.itemID, itemIdsFoundAtRow[foundItem.itemID])
+                            end
+                            itemIdsFoundAtRow[foundItem.itemID] = row
+
+                            ---@cast foundItem ResolvedItem
+
+                            resolvedBuff.item = foundItem
+
+                            local _, spellId = C_Item.GetItemSpell(foundItem.itemID)
+                            if not spellId then
+                                return 2, nil,
+                                    string.format(
+                                        "Buff at index %d (%s) has item ('%s') at index %d that does not have an on-use ability.",
+                                        row, rowData.name, foundItem.name, i)
+                            end
+                            local spell = utils.ValidateSpell(spellId)
+                            resolvedBuff.spell = spell
+
+                            if spell then
+                                -- nil check only for IDE purposes here.
+                                if spellIdsFoundAtRow[spell.spellID] then
+                                    return 2, nil,
+                                        string.format(
+                                            "Buff at index %d (%s) has duplicate spell '%d' already defined at index %d.",
+                                            row,
+                                            rowData.name, spell.spellID, spellIdsFoundAtRow[spell.spellID])
+                                end
+                                spellIdsFoundAtRow[spell.spellID] = row
+                            end
+                        end
+                    end
+                else
+                    local spell = utils.ValidateSpell(data)
+                    if not spell then
+                        return 2, nil,
+                            string.format("Buff at index %d (%s) has invalid spell '%s' at index %d.", row, rowData.name,
+                                (type(data) == "table" and "<table>" or tostring(data)), i)
+                    end
+
+                    if spellIdsFoundAtRow[spell.spellID] then
+                        return 2, nil,
+                            string.format("Buff at index %d (%s) has duplicate spell '%d' already defined at index %d.",
+                                row,
+                                rowData.name, spell.spellID, spellIdsFoundAtRow[spell.spellID])
+                    end
+                    spellIdsFoundAtRow[spell.spellID] = row
+
+                    resolvedBuff.spell = spell
+                end
+            end
+
+            resolvedRow.buffs[i] = resolvedBuff
+        end
+        if not next(resolvedRow.buffs) then
+            return 2, nil, string.format("Buff at index %d (%s) has empty '%s' list.", row, rowData.name, iterateKey)
+        end
+
+        resolvedRows[row] = resolvedRow
+    end
+
+    if itemError then
+        return 1, nil, nil
+    end
+
+    return 0, resolvedRows, nil
+end
+
+---@param resolvedRow ResolvedRow
+---@return integer,string,Color
+local function determineIconForNonActiveSpell(resolvedRow)
+    ---@type integer,string,integer,Color
+    local icon, name, iconIfNoCount, textColor
+
+    if #resolvedRow.buffs > 1 and resolvedRow.buffs[1].item == nil then
+        local b = resolvedRow.buffs[1]
+        -- for rows with multiple spells, we use the name
+        -- defined in the configuration and the icon at index 1
+        name = resolvedRow.name
+        icon = b.spell.icon
+        textColor = utils.NoItemColor
+        -- if any of the spells are castable by self, we set the color to yellow over red.
+        for _, s in ipairs(resolvedRow.buffs) do
+            if s.spell.isUseable then
+                textColor = utils.ActiveBarWarningColor
+                break
+            end
+        end
+    else
+        for i, buff in ipairs(resolvedRow.buffs) do
+            -- break after first find.
+            if icon ~= nil then
+                break
+            end
+            if not buff.item then
+                icon = buff.spell.icon
+                name = buff.spell.name
+                textColor = buff.spell.isUseable and utils.ActiveBarWarningColor or utils.NoItemColor
+            elseif buff.isMultiItem then
+                for ii, item in ipairs(buff.item) do
+                    if item.count > 0 then
+                        icon = item.icon
+                        break
+                    end
+                    if i == 1 and ii == 1 then
+                        iconIfNoCount = item.icon
+                    end
+                end
+            elseif buff.item.count > 0 then
+                icon = buff.item.icon
+            elseif i == 1 then
+                iconIfNoCount = buff.item.icon
+            end
+        end
+    end
+
+    if not icon then
+        icon = iconIfNoCount
+        name = resolvedRow.name
+    end
+    if not name then
+        name = resolvedRow.name
+    end
+    if not textColor then
+        textColor = (resolvedRow.totalItemCount ~= nil and resolvedRow.totalItemCount > 0) and
+            utils.ActiveBarWarningColor or utils.NoItemColor
+    end
+
+    if resolvedRow.enchant then
+        name = AddEnchantPrefix(resolvedRow.enchant, name)
+    end
+
+    return icon, name, textColor
+end
+
+---@param row integer
+---@return nil
+local function resetBuff(row)
+    local removedBuff = resolvedConfiguration[row]
+
+    local icon, name, textColor = determineIconForNonActiveSpell(removedBuff)
+
+    ---@type StateUpdate
+    local state = {
+        fullBar = false,
+        name = name,
+        icon = icon,
+        textColor = textColor
+    }
+
+    -- Only update itemCount if we have one for the key, otherwise nil
+    if removedBuff.totalItemCount ~= nil then
+        state.itemCount = removedBuff.totalItemCount
+        state.desaturateIcon = removedBuff.totalItemCount == 0
+    else
+        state.desaturateIcon = false
+    end
+
+    updateState(row, state)
+end
+
+--- Checks for enchants and returns row numbers with an active enchant as row -> bool
+---@return table<integer,true>
+local function checkEnchants()
+    if next(enchantIdIdToResolvedBuff[utils.ENCHANT_SLOT_MAINHAND]) == nil
+        and next(enchantIdIdToResolvedBuff[utils.ENCHANT_SLOT_MAINHAND]) == nil then
+        -- No enchants mapped, nothing to do.
+        return {}
+    end
+
+    local function convertExpiration(msExpiration)
+        -- for some reason, this is milliseconds.
+        return GetTime() + (msExpiration / 1000)
+    end
+
+    local foundEnchantsAtRows = {}
+    local hasMh, mhExpiration, _, mhEnchantId, hasOh, ohExpiration, _, ohEnchantId = GetWeaponEnchantInfo()
+
+    if (hasMh or hasOh) then
+        for slot, map in pairs(enchantIdIdToResolvedBuff) do
+            for enchantId, data in pairs(map) do
+                -- 1 for mainhand, 0 for offhand
+                if (slot == utils.ENCHANT_SLOT_MAINHAND and enchantId == mhEnchantId)
+                    or (slot == utils.ENCHANT_SLOT_OFFHAND and enchantId == ohEnchantId) then
+                    foundEnchantsAtRows[data.row] = true
+
+                    local expiration = convertExpiration(
+                        enchantId == mhEnchantId
+                        and mhExpiration
+                        or ohExpiration
+                    )
+
+                    -- nil-check to satisfy intellisense only
+                    if data.item then
+                        updateState(data.row, {
+                            duration = {
+                                duration = data.item.enchantDuration * 60, -- provided in minutes
+                                expirationTime = expiration
+                            },
+                            name = AddEnchantPrefix(slot, data.item.name), -- use the name and icon of the applied item
+                            icon = data.item.icon,
+                            textColor = { r = 1, g = 1, b = 1 }
+                        })
+                    end
+                end
+            end
+        end
+    end
+
+    return foundEnchantsAtRows
+end
+
+-- called when inventory changes and only modifies that part
+---@return nil
+local function countItems()
+    -- prevent counting items twice
+    ---@type table<integer,integer>
+    local countedItems = {}
+
+    ---@param resolvedItem ResolvedItem
+    ---@return integer
+    local function countItem(resolvedItem)
+        local count = countedItems[resolvedItem.itemID]
+        -- only ever count an item once per iteration.
+        if count == nil then
+            count = C_Item.GetItemCount(resolvedItem.itemID, false, true)
+            countedItems[resolvedItem.itemID] = count
+        end
+
+        resolvedItem.count = count
+        return count
+    end
+
+    local function countRow(row, count)
+        -- All items init total count to nil, see below. Spells want this to remain at nil.
+        if row.totalItemCount == nil then
+            row.totalItemCount = 0
+        end
+
+        row.totalItemCount = row.totalItemCount + count
+    end
+
+    -- first, we need to count all items.
+    for _, data in ipairs(resolvedConfiguration) do
+        -- reset count
+        data.totalItemCount = nil
+
+        for _, buffInfo in ipairs(data.buffs) do
+            if buffInfo.isMultiItem then
+                for _, item in ipairs(buffInfo.item) do
+                    countRow(data, countItem(item))
+                end
+            elseif buffInfo.item then
+                countRow(data, countItem(buffInfo.item))
+            end
+        end
+    end
+
+    -- find rows with an active buff
+    ---@type table<integer,true>
+    local rowsWithActiveBuffs = {}
+    for _, d in pairs(auraInstances) do
+        rowsWithActiveBuffs[spellIdToResolvedBuff[d].row] = true
+    end
+
+    -- Now we can resolve icons and enchant status.
+    local foundEnchants = checkEnchants()
+    for row, _ in pairs(foundEnchants) do
+        rowsWithActiveBuffs[row] = true
+    end
+
+    for row, data in ipairs(resolvedConfiguration) do
+        -- only update rows with a count, i.e. not spells
+        if data.totalItemCount then
+            ---@type StateUpdate
+            local state = {
+                tooltip = utils.CreateTooltipForRow(data),
+                itemCount = data.totalItemCount,
+            }
+
+            if rowsWithActiveBuffs[row] == nil then
+                local icon, name = determineIconForNonActiveSpell(resolvedConfiguration[row])
+                state.name = name
+                state.icon = icon
+                state.textColor = data.totalItemCount > 0 and utils.ActiveBarWarningColor or
+                    utils.NoItemColor
+                state.desaturateIcon = data.totalItemCount == 0
+                state.fullBar = false
+            end
+
+            updateState(row, state)
+        end
+    end
+end
+
+---@param resolvedBuff ResolvedBuff
+---@param auraData AuraData
+local function setBuffTimer(resolvedBuff, auraData)
+    ---@type StateUpdate
+    local state = {
+        textColor = { r = 1, g = 1, b = 1 },
+        desaturateIcon = false
+    }
+
+    if not resolvedBuff.item then
+        state.name = auraData.name
+        state.icon = auraData.icon
+    elseif not resolvedBuff.isMultiItem then
+        state.name = resolvedBuff.item.name
+        state.icon = resolvedBuff.item.icon
+    else
+        local icon, name = determineIconForNonActiveSpell(resolvedConfiguration[resolvedBuff.row])
+        state.name = name
+        state.icon = icon
+    end
+
+    if auraData.duration == 0 then
+        state.fullBar = true
+    else
+        state.duration = {
+            duration = auraData.duration,
+            expirationTime = auraData.expirationTime
+        }
+    end
+
+    updateState(resolvedBuff.row, state)
+end
+
+---@param auraIds integer[]
+local function updateBuffsFromAuras(auraIds)
+    for _, auraId in pairs(auraIds) do
+        -- check if the buff is one we're tracking
+        if auraInstances[auraId] then
+            local auraData = C_UnitAuras.GetAuraDataByAuraInstanceID("player", auraId)
+
+            if auraData then
+                setBuffTimer(spellIdToResolvedBuff[auraData.spellId], auraData)
+            end
+        end
+    end
+end
+
+---@param auraIds integer[]
+local function removeBuffsFromAuras(auraIds)
+    ---@type table<integer,true>
+    local rowsToReset = {}
+    for _, auraId in pairs(auraIds) do
+        -- check if the buff is one we're tracking
+        if auraInstances[auraId] then
+            local removedBuff = spellIdToResolvedBuff[auraInstances[auraId]]
+            -- Make sure we don't try this again before it's added back
+            auraInstances[auraId] = nil
+            rowsToReset[removedBuff.row] = true
+        end
+    end
+
+    -- Find any other active auras that map to the same row and reapply that row.
+    -- If we don't find this, we reset the buff row.
+    for row, _ in pairs(rowsToReset) do
+        local replaced = false
+        for auraInstanceId, spellId in pairs(auraInstances) do
+            local otherBuff = spellIdToResolvedBuff[spellId]
+            if otherBuff.row == row then
+                setBuffTimer(otherBuff, C_UnitAuras.GetAuraDataByAuraInstanceID("player", auraInstanceId))
+                replaced = true
+                break
+            end
+        end
+        if not replaced then
+            resetBuff(row)
+        end
+    end
+end
+
+---@param auraData AuraData
+---@return ResolvedBuff|nil
+local function addBuffFromAuraData(auraData)
+    -- filters to only the buffs we are monitoring
+    if spellIdToResolvedBuff[auraData.spellId] ~= nil then
+        local buff = spellIdToResolvedBuff[auraData.spellId]
+
+        setBuffTimer(buff, auraData)
+
+        auraInstances[auraData.auraInstanceID] = auraData.spellId
+
+        -- return the buff data of the matched buff, used to filter out resets
+        return buff
+    end
+
+    return nil
+end
+
+---@return nil
+local function checkBuffs()
+    -- reset aura mappings
+    auraInstances = {}
+
+    ---@type table<integer, boolean>
+    local rowsToNotReset = {}
+
+    for i = 1, 40 do
+        local auraData = C_UnitAuras.GetBuffDataByIndex("player", i)
+        if not auraData then
+            break
+        end
+
+        -- returns nil if the aura is not tracked
+        local addedBuffData = addBuffFromAuraData(auraData)
+        if addedBuffData then
+            rowsToNotReset[addedBuffData.row] = true
+        end
+    end
+
+    -- init all the spells we didn't just update to 0 / default.
+    for row, resolvedRow in ipairs(resolvedConfiguration) do
+        -- skip the rows we just updated or enchants; echants are checked in countItems as they are not buffs.
+        if rowsToNotReset[row] == nil and resolvedRow.enchant == nil then
+            resetBuff(row)
+        end
+    end
+end
+
+local function checkItemCooldowns()
+    for _, bar in pairs(bars) do
+        if bar.itemContainer:IsShown() then
+            checkItemCooldownsForVisibleFrame(bar.itemContainer)
+            break
+        end
+    end
+end
+
+---Assumes the input has been validated.
+---Pass nil to reload the current config.
+---@param configuration ResolvedRow[]?
+function LoadConfiguration(configuration)
+    if not configuration and not resolvedConfiguration then
+        return
+    end
+    -- reset loading logic
+    didLoad = false
+    resetBars()
+
+    -- Reset resolution maps
+    auraInstances = {}
+    spellIdToResolvedBuff = {}
+    enchantIdIdToResolvedBuff = {
+        [utils.ENCHANT_SLOT_MAINHAND] = {},
+        [utils.ENCHANT_SLOT_OFFHAND] = {}
+    }
+    lastSoundPlayed = 0
+
+    if configuration then
+        resolvedConfiguration = configuration
+    end
+    for row, rowData in ipairs(resolvedConfiguration) do
+        bars[row] = createBar(row, rowData)
+        for _, v in ipairs(rowData.buffs) do
+            if rowData.enchant then
+                enchantIdIdToResolvedBuff[rowData.enchant][v.enchant] = v
+            elseif v.spell then
+                spellIdToResolvedBuff[v.spell.spellID] = v
+            end
+        end
+    end
+
+    local buffHeight = (#resolvedConfiguration * (barHeight + spacing))
+    buffContainer:SetHeight(buffHeight)
+    -- resize main container. Canont use getHeight because it apparently has not rendered if you dont async it.
+    MainConsumablesContainer:SetHeight(headerRow:GetHeight() + buffHeight)
+    -- make sure we never try anything before successful load.
+    didLoad = true
+    countItems()
+    checkBuffs()
+    checkEnchants()
+end
+
+---@param ignoreItemError boolean
+local function init(ignoreItemError)
+    local loadResult, configuration, errorDescription = ValidateConfiguration(ignoreItemError,
+        ConsumableTrackerConfiguration.trackedBuffs)
+
+    -- if we did retry and still got item or spell problems, print them.
+    if loadResult ~= 0 then
+        -- Because item lookups need to go to the server, we have to "try" them all once
+        -- and only if they continue to fail do we consider it an error.
+        if ignoreItemError and loadResult == 1 then
+            -- Try again if first attempt fails due to item lookup errors.
+            retryLoadTimer = C_Timer.NewTimer(2, function()
+                retryLoadTimer = nil
+                init(false)
+            end)
+            return
+        end
+        print(errorDescription)
+    else
+        LoadConfiguration(configuration)
+    end
+end
+
+local function initFromEvent()
+    if loadTimer then
+        loadTimer:Cancel()
+        loadTimer = nil
+    end
+
+    if retryLoadTimer then
+        retryLoadTimer:Cancel()
+        retryLoadTimer = nil
+    end
+
+    -- Debounce loading in case we get a lot of these at the same time.
+    loadTimer = C_Timer.NewTimer(1, function()
+        init(true)
+    end)
+end
+
+MainConsumablesContainer:SetScript("OnEvent", function(_, event, arg1, arg2)
+    if event == "PLAYER_ENTERING_WORLD" then
+        initFromEvent()
+    elseif event == "PLAYER_REGEN_DISABLED" then
+        if not didLoad then
+            return
+        end
+        if hoveredItemRow > 0 then
+            if not InCombatLockdown() then
+                bars[hoveredItemRow].itemContainer:Hide()
+                hoveredItemRow = 0
+            end
+        end
+        if ConsumableTrackerConfiguration.hideInCombat then
+            MainConsumablesContainer:Hide()
+        end
+    elseif event == "PLAYER_REGEN_ENABLED" then
+        if not didLoad or InCombatLockdown() then
+            return
+        end
+
+        if not MainConsumablesContainer:IsShown() then
+            MainConsumablesContainer:Show()
+        end
+        if repositionAfterCombatEnds then
+            MainConsumablesContainer:SetPoint(ConsumableTrackerWindowPosition.anchor, nil, ConsumableTrackerWindowPosition.anchor,
+                ConsumableTrackerWindowPosition.x,
+                ConsumableTrackerWindowPosition.y)
+            repositionAfterCombatEnds = false
+        end
+    elseif event == "BAG_UPDATE_DELAYED" then
+        -- Fires for any change in inventory items, so we use this to update item counts.
+        -- Supposedly, this is a debounced event for changes to inventory.
+
+        if not didLoad then
+            return
+        end
+
+        if countDebounce then
+            countDebounce:Cancel()
+            countDebounce = nil
+        end
+
+        -- Bag updates fire very frequently, so we debounce this for a second.
+        countDebounce = C_Timer.NewTimer(1, function()
+            if didLoad then
+                countItems()
+            end
+            countDebounce = nil
+        end)
+    elseif event == "UNIT_AURA" and arg1 == "player" then
+        -- Whenever an aura affects the player, we obviously update buffs.
+        -- Enchants don't trigger this event.
+
+        if not didLoad then
+            return
+        end
+
+        if arg2.isFullUpdate then
+            checkBuffs()
+        else
+            if arg2.removedAuraInstanceIDs then
+                removeBuffsFromAuras(arg2.removedAuraInstanceIDs)
+            end
+
+            if arg2.updatedAuraInstanceIDs then
+                updateBuffsFromAuras(arg2.updatedAuraInstanceIDs)
+            end
+
+            if arg2.addedAuras then
+                for _, auraData in pairs(arg2.addedAuras) do
+                    addBuffFromAuraData(auraData)
+                end
+            end
+        end
+    elseif event == "BAG_UPDATE_COOLDOWN" then
+        if not didLoad then
+            return
+        end
+
+        checkItemCooldowns()
+    elseif (event == "ADDON_LOADED" and arg1 == "ConsumableTracker") then
+        C_Timer.After(1, function(_)
+            if not InCombatLockdown() then
+                MainConsumablesContainer:Show()
+                MainConsumablesContainer:SetPoint(ConsumableTrackerWindowPosition.anchor, UIParent,
+                    ConsumableTrackerWindowPosition.anchor,
+                    ConsumableTrackerWindowPosition.x, ConsumableTrackerWindowPosition.y)
+                MainConsumablesContainer:SetWidth(ConsumableTrackerWindowPosition.width or 190)
+            else
+                repositionAfterCombatEnds = true
+            end
+        end)
+        MainConsumablesContainer:UnregisterEvent("ADDON_LOADED")
+    end
+end)
