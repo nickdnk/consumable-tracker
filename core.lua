@@ -1024,7 +1024,7 @@ function ValidateConfiguration(ignoreItemError, config)
                     else
                         if ns.mappedEnchantItems[foundItem.itemID] ~= nil then
                             return 2, nil, string.format(
-                                "Buff at index %d (%s) has enchant item '%d' in item object at index %d. Enchants/poisons should go in an 'enchants' object.",
+                                "Buff at index %d (%s) has enchant item '%d' at index %d. Enchants/poisons should go in an 'enchants' object.",
                                 row,
                                 rowData.name,
                                 foundItem.itemID,
