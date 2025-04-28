@@ -63,9 +63,8 @@ function ns.utils.ValidateInteger(int)
 end
 
 ---@param itemId integer
----@param duration integer?
 ---@return ResolvedItem|nil
-function ns.utils.ValidateItem(itemId, duration)
+function ns.utils.ValidateItem(itemId)
     if not ns.utils.ValidateInteger(itemId) then
         return nil
     end
@@ -76,8 +75,7 @@ function ns.utils.ValidateItem(itemId, duration)
         local item = {
             itemID = itemId,
             name = name,
-            icon = icon,
-            enchantDuration = duration
+            icon = icon
         }
         return item
     end
@@ -249,3 +247,62 @@ function ns.utils.ParseLuaInput(text)
 
     return result
 end
+
+---@type table<integer,ResolvedEnchant>
+ns.mappedEnchantItems = {
+    [6947]   = { duration = 30, charges = 40, id = 323 },   -- Instant Poison
+    [6949]   = { duration = 30, charges = 55, id = 324 },   -- Instant Poison II
+    [6950]   = { duration = 30, charges = 70, id = 325 },   -- Instant Poison III
+    [8926]   = { duration = 30, charges = 85, id = 623 },   -- Instant Poison IV
+    [8927]   = { duration = 30, charges = 100, id = 624 },  -- Instant Poison V
+    [8928]   = { duration = 30, charges = 115, id = 625 },  -- Instant Poison VI
+
+    [2892]   = { duration = 30, charges = 60, id = 7 },     -- Deadly Poison
+    [2893]   = { duration = 30, charges = 75, id = 8 },     -- Deadly Poison II
+    [8984]   = { duration = 30, charges = 90, id = 626 },   -- Deadly Poison III
+    [8985]   = { duration = 30, charges = 105, id = 627 },  -- Deadly Poison IV
+    [20844]  = { duration = 30, charges = 120, id = 2630 }, -- Deadly Poison V
+
+    [10918]  = { duration = 30, charges = 60, id = 703 },   -- Wound Poison
+    [10920]  = { duration = 30, charges = 75, id = 704 },   -- Wound Poison II
+    [10921]  = { duration = 30, charges = 90, id = 705 },   -- Wound Poison III
+    [10922]  = { duration = 30, charges = 105, id = 706 },  -- Wound Poison IV
+
+    [5237]   = { duration = 30, charges = 50, id = 35 },    -- Mind-numbing Poison
+    [6951]   = { duration = 30, charges = 75, id = 23 },    -- Mind-numbing Poison II
+    [9186]   = { duration = 30, charges = 100, id = 643 },  -- Mind-numbing Poison III
+
+    [3775]   = { duration = 30, id = 22 },                  -- Crippling Poison
+    [3776]   = { duration = 30, id = 603 },                 -- Crippling Poison II
+
+    [2862]   = { duration = 30, id = 40 },                  -- Rough Sharpening Stone
+    [2863]   = { duration = 30, id = 13 },                  -- Coarse Sharpening Stone
+    [2871]   = { duration = 30, id = 14 },                  -- Heavy Sharpening Stone
+    [7964]   = { duration = 30, id = 483 },                 -- Solid Sharpening Stone
+    [12404]  = { duration = 30, id = 1643 },                -- Dense Sharpening Stone
+    [18262]  = { duration = 30, id = 2506 },                -- Elemental Sharpening Stone
+    [211845] = { duration = 30, id = 7098 },                -- Blackfathom Sharpening Stone
+    [237810] = { duration = 60, id = 7896 },                -- Weighted Consecrated Sharpening Stone
+    [238241] = { duration = 60, id = 2684 },                -- Consecrated Sharpening Stone
+
+    [3239]   = { duration = 30, id = 19 },                  -- Rough Weightstone
+    [3240]   = { duration = 30, id = 20 },                  -- Coarse Weightstone
+    [3241]   = { duration = 30, id = 21 },                  -- Heavy Weightstone
+    [7965]   = { duration = 30, id = 484 },                 -- Solid Weightstone
+    [12643]  = { duration = 30, id = 1703 },                -- Dense Weightstone
+
+    [20744]  = { duration = 30, id = 2623 },                -- Minor Wizard Oil
+    [20746]  = { duration = 30, id = 2626 },                -- Lesser Wizard Oil
+    [20750]  = { duration = 30, id = 2627 },                -- Wizard Oil
+    [20749]  = { duration = 30, id = 2628 },                -- Brilliant Wizard Oil
+    [23123]  = { duration = 60, id = 2685 },                -- Blessed Wizard Oil
+    [22522]  = { duration = 60, id = 2678 },                -- Superior Wizard Oil (TBC)
+    [36900]  = { duration = 60, id = 3299 },                -- Exceptional Wizard Oil (WOTLK)
+
+    [20745]  = { duration = 30, id = 2624 },                -- Minor Mana Oil
+    [20747]  = { duration = 30, id = 2625 },                -- Lesser Mana Oil
+    [20748]  = { duration = 30, id = 2629 },                -- Brilliant Mana Oil
+    [211848] = { duration = 5, id = 7099 },                 -- Blackfathom Mana Oil
+    [22521]  = { duration = 60, id = 2677 },                -- Superior Mana Oil (TBC)
+    [36899]  = { duration = 60, id = 3298 },                -- Exceptional Mana Oil (WOTLK)
+}
