@@ -1510,6 +1510,7 @@ function LoadConfiguration(configuration)
     -- set all the frame references so each bar knows how to access others
     for _, parentBar in pairs(bars) do
         for _, barToMap in pairs(bars) do
+            ---@diagnostic disable-next-line: undefined-field
             parentBar.hoverFrame:SetFrameRef("row_" .. barToMap.index, barToMap.itemContainer)
         end
     end
