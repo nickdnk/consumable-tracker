@@ -109,8 +109,9 @@ buffContainer:SetPoint("LEFT", MainConsumablesContainer)
 buffContainer:SetPoint("RIGHT", MainConsumablesContainer)
 buffContainer:SetPoint("BOTTOM", MainConsumablesContainer)
 
-local didLoad, loadTimer, retryLoadTimer, countDebounce, repositionAfterCombatEnds, lastSoundPlayed = false, nil, nil,
-    nil, false, 0
+local didLoad, loadTimer, retryLoadTimer, countDebounce, repositionAfterCombatEnds, lastSoundPlayed, initAfterCombatEnds =
+    false, nil, nil,
+    nil, false, 0, false
 
 ---@type table<integer, BuffBarWrapper>
 local bars = {}
@@ -407,7 +408,8 @@ local function createBar(index, resolvedRow, barCount)
     end
 
     ---@type ItemContainer
-    local itemContainer = CreateFrame("Frame", nil, wrapper, "SecureHandlerAttributeTemplate,SecureHandlerEnterLeaveTemplate")
+    local itemContainer = CreateFrame("Frame", nil, wrapper,
+        "SecureHandlerAttributeTemplate,SecureHandlerEnterLeaveTemplate")
     itemContainer:SetPoint("RIGHT", wrapper, "LEFT", -3, 0)
     itemContainer:SetAttribute("foldout", false)
     itemContainer.buttons = {}
@@ -1528,6 +1530,11 @@ local function init(ignoreItemError)
     local loadResult, configuration, errorDescription = ValidateConfiguration(ignoreItemError,
         ConsumableTrackerConfiguration.trackedBuffs)
 
+    if InCombatLockdown() then
+        initAfterCombatEnds = true
+        return
+    end
+
     -- if we did retry and still got item or spell problems, print them.
     if loadResult ~= 0 then
         -- Because item lookups need to go to the server, we have to "try" them all once
@@ -1650,11 +1657,20 @@ MainConsumablesContainer:SetScript("OnEvent", function(_, event, arg1, arg2)
 
         pollEnchants()
 
-        if ConsumableTrackerConfiguration.hideInCombat then
-            MainConsumablesContainer:Hide()
+        if not InCombatLockdown() then
+            if ConsumableTrackerConfiguration.hideInCombat then
+                MainConsumablesContainer:Hide()
+            end
         end
     elseif event == "PLAYER_REGEN_ENABLED" then
         if not didLoad then
+            -- Retry loading if the addon loaded during combat.
+            C_Timer.After(0, function()
+                if not InCombatLockdown() and initAfterCombatEnds then
+                    initAfterCombatEnds = false
+                    init(true)
+                end
+            end)
             return
         end
 
@@ -1724,8 +1740,10 @@ MainConsumablesContainer:SetScript("OnEvent", function(_, event, arg1, arg2)
 
         checkItemCooldowns()
     elseif (event == "ADDON_LOADED" and arg1 == "ConsumableTracker") then
+        -- This loads the config object, it does not create frames, so safe to do in combat and *must* be the first thing we do.
         initConfig()
 
+        -- We cannot move frames in combat.
         if not InCombatLockdown() then
             MainConsumablesContainer:Show()
             MainConsumablesContainer:SetPoint(ConsumableTrackerWindowPosition.anchor, UIParent,
