@@ -4,6 +4,7 @@ local barHeight = 17
 local spacing = 1
 local itemSize = 30
 local durationWidth = 32
+local currentConfigVersion = 2
 
 -- The config state that should be persisted
 ---@class ConsumableTrackerConfig
@@ -11,57 +12,7 @@ local durationWidth = 32
 ---@field hideInCombat boolean
 ---@field trackedBuffs BuffConfig[]
 ---@field remainingTimeWarning integer
-ConsumableTrackerConfiguration = ConsumableTrackerConfiguration or {
-    alarmSound = "",
-    hideInCombat = false,
-    remainingTimeWarning = 90,
-    trackedBuffs = {
-        {
-            name = "Demon Armor",
-            buffs = {
-                11735
-            }
-        },
-        {
-            enchant = "mainhand",
-            enchants = {
-                20749,
-                20750
-            },
-            name = "Wizard Oil Main-hand"
-        },
-        {
-            enchant = "offhand",
-            enchants = {
-                20749,
-                20750
-            },
-            name = "Wizard Oil Off-hand"
-        },
-        {
-            name = "Elixir of Fortitude",
-            items = {
-                3825
-            }
-        },
-        {
-            name = "Food",
-            items = {
-                { ids = { 16971, 12215, 12218, 12216, 17222, 18045 }, buff = 19710 },
-                { ids = { 21023 },                                    buff = 25661 },
-                { ids = { 20452 },                                    buff = 24799 }
-            }
-        },
-        {
-            name = "Blasted Lands",
-            items = {
-                8411,
-                8410,
-                8412
-            }
-        }
-    }
-}
+---@field version integer
 
 ---@type string
 local addonName, ns = ...
@@ -181,6 +132,9 @@ local auraInstances = {}
 ---@type integer
 local hoveredItemRow = 0
 
+---@type ResolvedRow[]
+local resolvedConfiguration
+
 ---@class ResolvedEnchant
 ---@field id integer
 ---@field duration integer
@@ -207,12 +161,10 @@ local hoveredItemRow = 0
 
 ---@class ResolvedRow
 ---@field name string
----@field enchant 16|17|nil
+---@field enchantSlot 16|17|nil
 ---@field buffs ResolvedBuff[]
 ---@field totalItemCount integer|nil
 
----@type ResolvedRow[]
-local resolvedConfiguration
 
 ---- Types for raw config to persist, i.e. user input.
 ---@class BuffEnchant
@@ -229,7 +181,8 @@ local resolvedConfiguration
 ---@field buffs integer[]|nil
 ---@field items table<integer,integer|MultiItemBuff>|nil
 ---@field enchants BuffEnchant[]|nil
----@field enchant 'mainhand'|'offhand'|nil
+---@field slot 'mainhand'|'offhand'|nil
+---- End user input
 
 ---@class BarDuration
 ---@field duration integer
@@ -492,12 +445,12 @@ local function createBar(index, resolvedRow)
             if buff.isMultiItem then
                 for _, item in ipairs(buff.item) do
                     itemContainer.buttons[item.itemID] = createItemBtn(btnIndex, itemContainer, item,
-                        resolvedRow.enchant)
+                        resolvedRow.enchantSlot)
                     btnIndex = btnIndex + 1
                 end
             else
                 itemContainer.buttons[buff.item.itemID] = createItemBtn(btnIndex, itemContainer, buff.item,
-                    resolvedRow.enchant)
+                    resolvedRow.enchantSlot)
                 btnIndex = btnIndex + 1
             end
         elseif (buff.spell.isUseable) then
@@ -796,11 +749,11 @@ function ValidateConfiguration(ignoreItemError, config)
             if k ~= "buffs"
                 and k ~= "enchants"
                 and k ~= "name"
-                and k ~= "enchant"
+                and k ~= "slot"
                 and k ~= "items" then
                 return 2, nil,
                     string.format(
-                        "Buff at index %d has unknown key '%s'.\nSupported keys are 'name', 'buffs', 'items', 'enchants' and 'enchant'.",
+                        "Buff at index %d has unknown key '%s'.\nSupported keys are 'name', 'buffs', 'items', 'enchants' and 'slot'.",
                         row, k)
             end
         end
@@ -832,20 +785,13 @@ function ValidateConfiguration(ignoreItemError, config)
 
         ---@type ResolvedRow
         local resolvedRow = {
-            name    = rowData.name,
-            buffs   = {},
-            enchant = nil
+            name        = rowData.name,
+            buffs       = {},
+            enchantSlot = nil
         }
 
-        if rowData.enchant ~= nil then
-            if rowData.enchant ~= "mainhand"
-                and rowData.enchant ~= "offhand" then
-                return 2, nil,
-                    string.format(
-                        "Enchant at index %d (%s) has invalid enchant selector '%s'.\nMust be 'mainhand' or 'offhand'.",
-                        row,
-                        rowData.name, rowData.enchant)
-            elseif rowData.enchant == "mainhand" then
+        if rowData.slot ~= nil then
+            if rowData.slot == "mainhand" then
                 if foundMhEnchant > 0 then
                     return 2, nil,
                         string.format(
@@ -855,8 +801,8 @@ function ValidateConfiguration(ignoreItemError, config)
                 else
                     foundMhEnchant = row
                 end
-                resolvedRow.enchant = utils.ENCHANT_SLOT_MAINHAND
-            elseif rowData.enchant == "offhand" then
+                resolvedRow.enchantSlot = utils.ENCHANT_SLOT_MAINHAND
+            elseif rowData.slot == "offhand" then
                 if foundOhEnchant > 0 then
                     return 2, nil,
                         string.format(
@@ -866,14 +812,25 @@ function ValidateConfiguration(ignoreItemError, config)
                 else
                     foundOhEnchant = row
                 end
-                resolvedRow.enchant = utils.ENCHANT_SLOT_OFFHAND
+                resolvedRow.enchantSlot = utils.ENCHANT_SLOT_OFFHAND
+            else
+                return 2, nil,
+                    string.format(
+                        "Enchant at index %d (%s) has invalid enchant slot selector '%s'.\nMust be 'mainhand' or 'offhand'.",
+                        row,
+                        rowData.name, type(rowData.slot) == 'table' and '<table>' or tostring(rowData.slot))
             end
             if iterateKey ~= "enchants" then
                 return 2, nil, string.format(
-                    "Enchant at index %d (%s) is defined as an enchant, but does not have 'enchants' list.",
+                    "Enchant at index %d (%s) is defined as an enchant (via 'slot'), but does not have 'enchants' list.",
                     row,
                     rowData.name)
             end
+        elseif rowData.enchants then
+            return 2, nil, string.format(
+                "Buff at index %d (%s) is defined as an enchant (via 'enchants'), but does not have a 'slot' property.",
+                row,
+                rowData.name)
         end
 
         ---@type table<integer,boolean>
@@ -911,6 +868,7 @@ function ValidateConfiguration(ignoreItemError, config)
                     resolvedBuff.item = foundItem
                 end
 
+                ---@type ResolvedEnchant?
                 local enchant = ns.mappedEnchantItems[data]
 
                 if not enchant and foundItem then
@@ -1162,8 +1120,8 @@ local function determineIconForNonActiveSpell(resolvedRow)
             utils.ActiveBarWarningColor or utils.NoItemColor
     end
 
-    if resolvedRow.enchant then
-        name = AddEnchantPrefix(resolvedRow.enchant, name)
+    if resolvedRow.enchantSlot then
+        name = AddEnchantPrefix(resolvedRow.enchantSlot, name)
     end
 
     return icon, name, textColor
@@ -1474,7 +1432,7 @@ local function checkBuffs()
     -- init all the spells we didn't just update to 0 / default.
     for row, resolvedRow in ipairs(resolvedConfiguration) do
         -- skip the rows we just updated or enchants; echants are checked in countItems as they are not buffs.
-        if rowsToNotReset[row] == nil and resolvedRow.enchant == nil then
+        if rowsToNotReset[row] == nil and resolvedRow.enchantSlot == nil then
             resetBuff(row)
         end
     end
@@ -1533,8 +1491,8 @@ function LoadConfiguration(configuration)
     for row, rowData in ipairs(resolvedConfiguration) do
         bars[row] = createBar(row, rowData)
         for _, v in ipairs(rowData.buffs) do
-            if rowData.enchant then
-                enchantIdIdToResolvedBuff[rowData.enchant][v.enchant.id] = v
+            if rowData.enchantSlot then
+                enchantIdIdToResolvedBuff[rowData.enchantSlot][v.enchant.id] = v
             elseif v.spell then
                 spellIdToResolvedBuff[v.spell.spellID] = v
             end
@@ -1590,6 +1548,83 @@ local function initFromEvent()
     loadTimer = C_Timer.NewTimer(1, function()
         init(true)
     end)
+end
+
+local function initConfig()
+    --- Migration logic
+    if ConsumableTrackerConfiguration then
+        local loadedConfigVersion = (ConsumableTrackerConfiguration.version or 1)
+
+        if loadedConfigVersion < 2 then
+            for _, k in ipairs(ConsumableTrackerConfiguration.trackedBuffs) do
+                if k.enchant == 'mainhand' then
+                    k.slot = 'mainhand'
+                elseif k.enchant == 'offhand' then
+                    k.slot = 'offhand'
+                end
+                ---@diagnostic disable-next-line: inject-field
+                k.enchant = nil
+            end
+        end
+
+        ConsumableTrackerConfiguration.version = currentConfigVersion
+    else
+        ---@type ConsumableTrackerConfig
+        local sample = {
+            alarmSound = "",
+            hideInCombat = false,
+            remainingTimeWarning = 90,
+            trackedBuffs = {
+                {
+                    name = "Demon Armor",
+                    buffs = {
+                        11735
+                    }
+                },
+                {
+                    slot = "mainhand",
+                    enchants = {
+                        20749,
+                        20750
+                    },
+                    name = "Wizard Oil Main-hand"
+                },
+                {
+                    slot = "offhand",
+                    enchants = {
+                        20749,
+                        20750
+                    },
+                    name = "Wizard Oil Off-hand"
+                },
+                {
+                    name = "Elixir of Fortitude",
+                    items = {
+                        3825
+                    }
+                },
+                {
+                    name = "Food",
+                    items = {
+                        { ids = { 16971, 12215, 12218, 12216, 17222, 18045 }, buff = 19710 },
+                        { ids = { 21023 },                                    buff = 25661 },
+                        { ids = { 20452 },                                    buff = 24799 }
+                    }
+                },
+                {
+                    name = "Blasted Lands",
+                    items = {
+                        8411,
+                        8410,
+                        8412
+                    }
+                }
+            },
+            version = currentConfigVersion
+        }
+
+        ConsumableTrackerConfiguration = sample
+    end
 end
 
 MainConsumablesContainer:SetScript("OnEvent", function(_, event, arg1, arg2)
@@ -1682,17 +1717,17 @@ MainConsumablesContainer:SetScript("OnEvent", function(_, event, arg1, arg2)
 
         checkItemCooldowns()
     elseif (event == "ADDON_LOADED" and arg1 == "ConsumableTracker") then
-        C_Timer.After(1, function(_)
-            if not InCombatLockdown() then
-                MainConsumablesContainer:Show()
-                MainConsumablesContainer:SetPoint(ConsumableTrackerWindowPosition.anchor, UIParent,
-                    ConsumableTrackerWindowPosition.anchor,
-                    ConsumableTrackerWindowPosition.x, ConsumableTrackerWindowPosition.y)
-                MainConsumablesContainer:SetWidth(ConsumableTrackerWindowPosition.width or 190)
-            else
-                repositionAfterCombatEnds = true
-            end
-        end)
+        initConfig()
+
+        if not InCombatLockdown() then
+            MainConsumablesContainer:Show()
+            MainConsumablesContainer:SetPoint(ConsumableTrackerWindowPosition.anchor, UIParent,
+                ConsumableTrackerWindowPosition.anchor,
+                ConsumableTrackerWindowPosition.x, ConsumableTrackerWindowPosition.y)
+            MainConsumablesContainer:SetWidth(ConsumableTrackerWindowPosition.width or 190)
+        else
+            repositionAfterCombatEnds = true
+        end
         MainConsumablesContainer:UnregisterEvent("ADDON_LOADED")
     end
 end)

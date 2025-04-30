@@ -120,10 +120,10 @@ function ns.utils.CreateTooltipForRow(row)
     ---@type Color
     local white = { r = 1, g = 1, b = 1 }
     local val = ns.utils.EncapsulateStringInColor(row.name, white)
-    if row.enchant == ns.utils.ENCHANT_SLOT_MAINHAND then
+    if row.enchantSlot == ns.utils.ENCHANT_SLOT_MAINHAND then
         val = val ..
             "\n" .. ns.utils.EncapsulateStringInColor("Main-hand Enchant", ns.utils.EnchantColor)
-    elseif row.enchant == ns.utils.ENCHANT_SLOT_OFFHAND then
+    elseif row.enchantSlot == ns.utils.ENCHANT_SLOT_OFFHAND then
         val = val .. "\n" .. ns.utils.EncapsulateStringInColor("Off-hand Enchant", ns.utils.EnchantColor)
     end
 
@@ -208,8 +208,11 @@ function ns.utils.PrettyPrintTable(tbl, indent)
             table.insert(keys, k)
         end
         table.sort(keys, function(a, b)
-            -- compare strings Z-A
-            return tostring(a) > tostring(b)
+            -- always put name first
+            if a == "name" then return true end
+            if b == "name" then return false end
+            -- compare the rest strings A-Z
+            return tostring(a) < tostring(b)
         end)
         for i, k in ipairs(keys) do
             local v = tbl[k]

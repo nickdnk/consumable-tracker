@@ -63,9 +63,9 @@ The configuration is LUA-based and hence portable, so sharing a debuff config wi
 ## `enchants`
 `enchants` must be a list of item IDs that provide a temporary weapon enchant, such as Wizard Oils, Sharpening Stones or rogue poisons. The items in this list **must** be a valid item for a temporary enchant.
 
-You must also provide a property called `enchant`, which must be either `"mainhand"` or `"offhand"` (as a string). You can only provide a row for an enchant slot once in your configuration.
+You must also provide a property called `slot`, which must be either `"mainhand"` or `"offhand"` (as a string). You can only provide a row for an enchant slot **once** in your configuration.
 
-If you click any of the items, they will automatically apply to the slot they are mapped to (i.e. mainhand or offhand.)
+If you click any of the items in the fold-out menu, they will automatically apply to the slot they are mapped to (i.e. mainhand or offhand.)
 
 Rogue poisons will track either the remaining charges or the remaining duration, whichever is lower (percentage-wise).
 
@@ -77,6 +77,6 @@ Rogue poisons will track either the remaining charges or the remaining duration,
     20750, -- Wizard Oil
     20744  -- Minor Wizard Oil
   },
-  enchant = "mainhand"
+  slot = "mainhand"
 }
  ```

@@ -208,7 +208,7 @@ end
 
 function OpenSettings()
   if mainConfigPanel then
-    -- Already open. Singleton logic.
+    closeSettings(false)
     return
   end
 
