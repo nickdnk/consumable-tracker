@@ -10,6 +10,7 @@ local utils = ns.utils
 ---@class MainConfigPanel : Frame
 ---@field undoEditBox UndoEditBox
 ---@field saveButton Button
+---@field resultText FontString
 
 --- @type  BuffConfig[]?,ResolvedRow[]?, FunctionContainer?, FunctionContainer?, boolean, integer?, string?, boolean
 local configurationToSave, rowsToLoad, retryTimer, debounceTimer, isWaiting, warningDuration, soundToSave, saveHideInCombat =
@@ -22,11 +23,12 @@ local function shouldEnableSaveButton()
   end
 end
 
----@param fontString FontString
 ---@param inputObject BuffConfig[]
 ---@param ignoreItemError boolean
-local function checkConfiguration(fontString, inputObject, ignoreItemError)
+local function checkConfiguration(inputObject, ignoreItemError)
   local result, rows, configErrorDescription = ValidateConfiguration(ignoreItemError, inputObject)
+  ---@cast mainConfigPanel MainConfigPanel -- non-nil this
+  local fontString = mainConfigPanel.resultText
   if result ~= 0 then
     configurationToSave = nil
     rowsToLoad = nil
@@ -38,7 +40,7 @@ local function checkConfiguration(fontString, inputObject, ignoreItemError)
       end
       retryTimer = C_Timer.NewTimer(2, function()
         retryTimer = nil
-        checkConfiguration(fontString, inputObject, false)
+        checkConfiguration(inputObject, false)
       end)
     else
       fontString:SetTextColor(1, 0, 0)
@@ -56,22 +58,41 @@ end
 
 ---@param save boolean
 local function closeSettings(save)
-  if retryTimer then
-    retryTimer:Cancel()
-    retryTimer = nil
-  end
-  if debounceTimer then
-    debounceTimer:Cancel()
-    debounceTimer = nil
+  if not mainConfigPanel then
+    return
   end
 
-  if mainConfigPanel then
+  local function tearDown()
+    if retryTimer then
+      retryTimer:Cancel()
+      retryTimer = nil
+    end
+    if debounceTimer then
+      debounceTimer:Cancel()
+      debounceTimer = nil
+    end
+
     mainConfigPanel.undoEditBox:KillTimer()
     mainConfigPanel:Hide()
 
     for _, child in pairs({ mainConfigPanel:GetChildren() }) do
       child:Hide()
       child:SetParent(nil)
+    end
+
+    mainConfigPanel, rowsToLoad, configurationToSave, isWaiting = nil, nil, nil, false
+  end
+
+  if InCombatLockdown() then
+    if save then
+      mainConfigPanel.resultText:SetText("Configuration cannot be saved in combat.")
+      mainConfigPanel.resultText:SetTextColor(utils.ActiveBarWarningColor.r, utils.ActiveBarWarningColor.g,
+        utils.ActiveBarWarningColor.b)
+      return
+    else
+      -- if exiting in combat, don't modify/reload anything, just close.
+      tearDown()
+      return
     end
   end
 
@@ -90,7 +111,7 @@ local function closeSettings(save)
     LoadConfiguration(nil) -- reloads current config (but now taking into account alarmSound, hideInCombat and remainingTimeWarning)
   end
 
-  mainConfigPanel, rowsToLoad, configurationToSave, isWaiting = nil, nil, nil, false
+  tearDown()
 end
 
 ---@return Frame
@@ -223,6 +244,15 @@ function OpenSettings()
   mainConfigPanel:SetSize(600, 620)
   mainConfigPanel:SetPoint("CENTER")
   mainConfigPanel:SetFrameStrata("DIALOG")
+  mainConfigPanel:SetScript("OnKeyDown", function(self, key)
+    if key == "ESCAPE" then
+      closeSettings(false)
+      self:SetPropagateKeyboardInput(false)
+    else
+      -- or you can't move when options is open!
+      self:SetPropagateKeyboardInput(true)
+    end
+  end)
 
   mainConfigPanel:SetBackdrop({
     bgFile = "Interface\\FrameGeneral\\UI-Background-Marble",
@@ -328,6 +358,7 @@ function OpenSettings()
   resultText:SetMaxLines(3)
 
   mainConfigPanel.saveButton = saveBtn
+  mainConfigPanel.resultText = resultText
 
   --- @param text string
   local function checkConfigCallback(text)
@@ -337,7 +368,7 @@ function OpenSettings()
       resultText:SetText(error)
       resultText:SetTextColor(1, 0, 0)
     else
-      checkConfiguration(resultText, loadedObject, true)
+      checkConfiguration(loadedObject, true)
     end
   end
 

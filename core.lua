@@ -128,10 +128,6 @@ local enchantIdIdToResolvedBuff = {
 ---@type table<integer, integer>
 local auraInstances = {}
 
---- The currently hovered item row. Used to show the item container.
----@type integer
-local hoveredItemRow = 0
-
 ---@type ResolvedRow[]
 local resolvedConfiguration
 
@@ -217,7 +213,7 @@ local resolvedConfiguration
 ---@field itemContainer ItemContainer
 ---@field state BarState
 ---@field index integer
----@field leaveTimer FunctionContainer?
+---@field hoverFrame Frame
 
 ---@class BuffStatusBar : StatusBar
 ---@field text FontString
@@ -262,8 +258,9 @@ end
 ---Creates a new bar frame.
 ---@param index integer The row index
 ---@param resolvedRow ResolvedRow
+---@param barCount integer
 ---@return BuffBarWrapper
-local function createBar(index, resolvedRow)
+local function createBar(index, resolvedRow, barCount)
     ---@type BuffBarWrapper
     local wrapper = CreateFrame("Frame", nil, buffContainer)
     wrapper:SetWidth(buffContainer:GetWidth())
@@ -318,22 +315,6 @@ local function createBar(index, resolvedRow)
     wrapper.bar.durationText:SetTextColor(1, 1, 1, 1)
 
     textFrame:SetPoint("RIGHT", durationFrame, "LEFT", 4, 0)
-
-    local leaveFunction = function()
-        if wrapper.leaveTimer then
-            wrapper.leaveTimer:Cancel()
-            wrapper.leaveTimer = nil
-        end
-        wrapper.leaveTimer = C_Timer.NewTimer(0.2, function()
-            if not InCombatLockdown() and not MouseIsOver(wrapper.bar.texture) and not MouseIsOver(wrapper.itemContainer) then
-                if hoveredItemRow == wrapper.index then
-                    hoveredItemRow = 0
-                end
-                wrapper.itemContainer:Hide()
-            end
-            wrapper.leaveTimer = nil
-        end)
-    end
 
     ---@param idx integer
     ---@param parent Frame
@@ -390,7 +371,6 @@ local function createBar(index, resolvedRow)
         end)
         btn:SetScript("OnLeave", function()
             GameTooltip:Hide()
-            leaveFunction()
         end)
 
         local countText = btn:CreateFontString(nil, "OVERLAY")
@@ -422,17 +402,29 @@ local function createBar(index, resolvedRow)
         end)
         btn:SetScript("OnLeave", function()
             GameTooltip:Hide()
-            leaveFunction()
         end)
         return btn
     end
 
     ---@type ItemContainer
-    local itemContainer = CreateFrame("Frame", nil, wrapper)
+    local itemContainer = CreateFrame("Frame", nil, wrapper, "SecureHandlerAttributeTemplate,SecureHandlerEnterLeaveTemplate")
     itemContainer:SetPoint("RIGHT", wrapper, "LEFT", -3, 0)
+    itemContainer:SetAttribute("foldout", false)
     itemContainer.buttons = {}
     itemContainer:SetFrameStrata("HIGH")
     itemContainer:Hide()
+    itemContainer:SetAttribute("_onattributechanged", [[
+        if name == "foldout" then
+            -- For some reason, RegisterAutoHide and UnregisterAutoHide are only available inside the template.
+            if value then
+                self:Show()
+                self:RegisterAutoHide(0.3)
+            else
+                self:Hide()
+                self:UnregisterAutoHide()
+            end
+        end
+    ]])
     wrapper.itemContainer = itemContainer
 
     local containerBg = itemContainer:CreateTexture(nil, "BACKGROUND")
@@ -458,29 +450,39 @@ local function createBar(index, resolvedRow)
             btnIndex = btnIndex + 1
         end
     end
-    -- if there are no usable spells/items (index still at 1), remain at 0x0 size and dont activate hover.
+
+    local hoverFrame = CreateFrame("Frame", nil, wrapper, "SecureHandlerEnterLeaveTemplate")
+    -- Cover the icon, but add 5 poins of protusion on the left side to bridge the gap to the item container
+    hoverFrame:SetPoint("LEFT", wrapper, "LEFT", -5, 0)
+    hoverFrame:SetSize(barHeight + 5, barHeight)
+    hoverFrame:SetFrameStrata("HIGH")
+    hoverFrame:EnableMouse(true)
+
+    -- used outside to create all the itemrefs after all bars have been created
+    wrapper.hoverFrame = hoverFrame
+
+    -- if there are no usable spells/items (index still at 1), remain at 0x0 size and dont enable hover logic
     if btnIndex > 1 then
         local height = btnIndex > 4 and (math.ceil(btnIndex / 3) * itemSize) or itemSize
         local width = min((btnIndex - 1), 3) * itemSize
         itemContainer:SetSize(width, height)
 
-        wrapper.bar.texture:SetScript("OnEnter", function()
-            if InCombatLockdown() then
-                return
+        --- we can't do loops inside the secure template, so we need to create one line here for each container to hide/show per bar
+        local showActions = ""
+        for i = 1, barCount do
+            if i == index then
+                showActions = showActions .. "self:GetFrameRef('row_" .. i .. "'):SetAttribute('foldout', true);"
+            else
+                showActions = showActions .. "self:GetFrameRef('row_" .. i .. "'):SetAttribute('foldout', false);"
             end
-            if hoveredItemRow > 0 and wrapper.index ~= hoveredItemRow then
-                local hoveredBar = bars[hoveredItemRow]
-                if hoveredBar.leaveTimer then
-                    hoveredBar.leaveTimer:Cancel()
-                    hoveredBar.leaveTimer = nil
-                end
-                bars[hoveredItemRow].itemContainer:Hide()
-            end
-            hoveredItemRow = wrapper.index
-            checkItemCooldownsForVisibleFrame(wrapper.itemContainer)
-            wrapper.itemContainer:Show()
-        end)
-        wrapper.bar.texture:SetScript("OnLeave", leaveFunction)
+        end
+
+        -- show own item container and hide any others on hover
+        hoverFrame:SetAttribute("_onenter", showActions)
+        -- hide own item container on leave if the mouse is not currently on top of it (if you hover anything but left on the icon)
+        hoverFrame:SetAttribute("_onleave",
+            "local ic = self:GetFrameRef('row_" ..
+            index .. "');if ic:IsUnderMouse(true) then return end;ic:SetAttribute('foldout', false)")
     end
 
     -- init bar state
@@ -691,6 +693,10 @@ local function resetBars()
         b.itemContainer:Hide()
         b.itemContainer:ClearAllPoints()
         b.itemContainer:SetParent(nil)
+
+        b.hoverFrame:Hide()
+        b.hoverFrame:ClearAllPoints()
+        b.hoverFrame:SetParent(nil)
 
         b:Hide()
         b:ClearAllPoints()
@@ -1489,13 +1495,20 @@ function LoadConfiguration(configuration)
         resolvedConfiguration = configuration
     end
     for row, rowData in ipairs(resolvedConfiguration) do
-        bars[row] = createBar(row, rowData)
+        bars[row] = createBar(row, rowData, #resolvedConfiguration)
         for _, v in ipairs(rowData.buffs) do
             if rowData.enchantSlot then
                 enchantIdIdToResolvedBuff[rowData.enchantSlot][v.enchant.id] = v
             elseif v.spell then
                 spellIdToResolvedBuff[v.spell.spellID] = v
             end
+        end
+    end
+
+    -- set all the frame references so each bar knows how to access others
+    for _, parentBar in pairs(bars) do
+        for _, barToMap in pairs(bars) do
+            parentBar.hoverFrame:SetFrameRef("row_" .. barToMap.index, barToMap.itemContainer)
         end
     end
 
@@ -1637,12 +1650,6 @@ MainConsumablesContainer:SetScript("OnEvent", function(_, event, arg1, arg2)
 
         pollEnchants()
 
-        if hoveredItemRow > 0 then
-            if not InCombatLockdown() then
-                bars[hoveredItemRow].itemContainer:Hide()
-                hoveredItemRow = 0
-            end
-        end
         if ConsumableTrackerConfiguration.hideInCombat then
             MainConsumablesContainer:Hide()
         end
