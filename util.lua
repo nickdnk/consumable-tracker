@@ -308,4 +308,7 @@ ns.mappedEnchantItems = {
     [211848] = { duration = 5, id = 7099 },                 -- Blackfathom Mana Oil
     [22521]  = { duration = 60, id = 2677 },                -- Superior Mana Oil (TBC)
     [36899]  = { duration = 60, id = 3298 },                -- Exceptional Mana Oil (WOTLK)
+
+    [3829]   = { duration = 30, id = 26 },                  -- Frost Oil
+    [3824]   = { duration = 30, id = 25 },                  -- Shadow Oil
 }

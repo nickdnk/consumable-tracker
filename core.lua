@@ -10,6 +10,7 @@ local currentConfigVersion = 2
 ---@class ConsumableTrackerConfig
 ---@field alarmSound string
 ---@field hideInCombat boolean
+---@field collapsed boolean
 ---@field trackedBuffs BuffConfig[]
 ---@field remainingTimeWarning integer
 ---@field version integer
@@ -19,6 +20,29 @@ local addonName, ns = ...
 
 ---@type ConsumableTrackerUtils
 local utils = ns.utils
+
+local didLoad, loadTimer, retryLoadTimer, countDebounce, repositionAfterCombatEnds, lastSoundPlayed, initAfterCombatEnds =
+    false, nil, nil,
+    nil, false, 0, false
+
+---@type table<integer, BuffBarWrapper>
+local bars = {}
+
+---@type table<integer, ResolvedBuff>
+local spellIdToResolvedBuff = {}
+
+---@type table<16|17, table<integer, ResolvedBuff>>
+local enchantIdIdToResolvedBuff = {
+    [utils.ENCHANT_SLOT_MAINHAND] = {},
+    [utils.ENCHANT_SLOT_OFFHAND] = {}
+}
+
+--- maps aura instances to spell IDs
+---@type table<integer, integer>
+local auraInstances = {}
+
+---@type ResolvedRow[]?
+local resolvedConfiguration
 
 MainConsumablesContainer = CreateFrame("Frame", nil, UIParent)
 MainConsumablesContainer:RegisterEvent("ADDON_LOADED")
@@ -89,9 +113,17 @@ label:SetFont(utils.NotoSans, 8)
 label:SetTextColor(1, 1, 1)
 label:SetText(addonName)
 
-local settingsBtn = CreateFrame("Button", nil, headerRow)
+local buttonFrame = CreateFrame("Frame", nil, headerRow)
+buttonFrame:SetWidth(32)
+buttonFrame:SetPoint("TOPRIGHT", -1, 0)
+buttonFrame:SetPoint("BOTTOM", 0, 0)
+local buttonFrameTexture = buttonFrame:CreateTexture(nil, "BACKGROUND")
+buttonFrameTexture:SetAllPoints()
+buttonFrameTexture:SetColorTexture(0, 0, 0, 1)
+
+local settingsBtn = CreateFrame("Button", nil, buttonFrame)
 settingsBtn:SetSize(15, 15)
-settingsBtn:SetPoint("RIGHT", -1, 0)
+settingsBtn:SetPoint("RIGHT")
 settingsBtn:SetScript("OnClick", function()
     OpenSettings()
 end)
@@ -101,36 +133,47 @@ local buttonTexture = settingsBtn:CreateTexture()
 buttonTexture:SetAllPoints(settingsBtn)
 buttonTexture:SetTexture("Interface\\Icons\\trade_engineering")
 
-local buffContainer = CreateFrame("Frame", nil, MainConsumablesContainer, "BackdropTemplate")
+local minimizeButtonTexture, buffContainer
+
+local function setBuffContainerHeight()
+    if ConsumableTrackerConfiguration.collapsed then
+        minimizeButtonTexture:SetTexture("Interface\\ChatFrame\\UI-ChatIcon-ScrollUp-Up")
+        buffContainer:ClearAllPoints()
+        buffContainer:SetHeight(0)
+        MainConsumablesContainer:SetHeight(headerRow:GetHeight())
+        buffContainer:SetClipsChildren(true)
+        resizeButton:Hide()
+    else
+        minimizeButtonTexture:SetTexture("Interface\\ChatFrame\\UI-ChatIcon-ScrollDown-Up")
+        if resolvedConfiguration then
+            local height = (#resolvedConfiguration * (barHeight + spacing))
+            MainConsumablesContainer:SetHeight(headerRow:GetHeight() + height)
+            buffContainer:SetHeight(height)
+            buffContainer:SetPoint("TOPLEFT", headerRow, "BOTTOMLEFT")
+            buffContainer:SetPoint("BOTTOMRIGHT", MainConsumablesContainer, "BOTTOMRIGHT")
+        else
+            MainConsumablesContainer:SetHeight(headerRow:GetHeight())
+        end
+        buffContainer:SetClipsChildren(false)
+        resizeButton:Show()
+    end
+end
+
+local minimizeButton = CreateFrame("Button", nil, buttonFrame)
+minimizeButton:SetSize(15, 15)
+minimizeButton:SetPoint("RIGHT", settingsBtn, "LEFT", -1, 0)
+minimizeButton:SetScript("OnClick", function()
+    ConsumableTrackerConfiguration.collapsed = not ConsumableTrackerConfiguration.collapsed
+    setBuffContainerHeight()
+end)
+minimizeButton:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square")
+
+minimizeButtonTexture = minimizeButton:CreateTexture()
+minimizeButtonTexture:SetAllPoints(minimizeButton)
+
+buffContainer = CreateFrame("Frame", nil, MainConsumablesContainer, "BackdropTemplate")
 buffContainer:SetBackdrop({ bgFile = "Interface/Tooltips/UI-Tooltip-Background" })
 buffContainer:SetBackdropColor(0, 0, 0, 0.8)
-buffContainer:SetPoint("TOP", headerRow, "BOTTOM")
-buffContainer:SetPoint("LEFT", MainConsumablesContainer)
-buffContainer:SetPoint("RIGHT", MainConsumablesContainer)
-buffContainer:SetPoint("BOTTOM", MainConsumablesContainer)
-
-local didLoad, loadTimer, retryLoadTimer, countDebounce, repositionAfterCombatEnds, lastSoundPlayed, initAfterCombatEnds =
-    false, nil, nil,
-    nil, false, 0, false
-
----@type table<integer, BuffBarWrapper>
-local bars = {}
-
----@type table<integer, ResolvedBuff>
-local spellIdToResolvedBuff = {}
-
----@type table<16|17, table<integer, ResolvedBuff>>
-local enchantIdIdToResolvedBuff = {
-    [utils.ENCHANT_SLOT_MAINHAND] = {},
-    [utils.ENCHANT_SLOT_OFFHAND] = {}
-}
-
---- maps aura instances to spell IDs
----@type table<integer, integer>
-local auraInstances = {}
-
----@type ResolvedRow[]
-local resolvedConfiguration
 
 ---@class ResolvedEnchant
 ---@field id integer
@@ -228,33 +271,6 @@ local resolvedConfiguration
 
 ---@class ItemContainer : Frame
 ---@field buttons BarButton[]
-
----@param container ItemContainer
-local function checkItemCooldownsForVisibleFrame(container)
-    for _, btn in pairs(container.buttons) do
-        if btn.cooldown then
-            local item = btn:GetAttribute("item")
-            if item then
-                local start, duration, enable = C_Container.GetItemCooldown(tonumber(item))
-                if enable and duration > 0 then
-                    btn.cooldown:SetCooldown(start, duration)
-                else
-                    btn.cooldown:Clear()
-                end
-            else
-                local spell = btn:GetAttribute("spell")
-                if spell then
-                    local start, duration, enable = GetSpellCooldown(spell)
-                    if enable and duration > 0 then
-                        btn.cooldown:SetCooldown(start, duration)
-                    else
-                        btn.cooldown:Clear()
-                    end
-                end
-            end
-        end
-    end
-end
 
 ---Creates a new bar frame.
 ---@param index integer The row index
@@ -457,7 +473,6 @@ local function createBar(index, resolvedRow, barCount)
     -- Cover the icon, but add 5 poins of protusion on the left side to bridge the gap to the item container
     hoverFrame:SetPoint("LEFT", wrapper, "LEFT", -5, 0)
     hoverFrame:SetSize(barHeight + 5, barHeight)
-    hoverFrame:SetFrameStrata("HIGH")
     hoverFrame:EnableMouse(true)
 
     -- used outside to create all the itemrefs after all bars have been created
@@ -1448,9 +1463,28 @@ end
 
 local function checkItemCooldowns()
     for _, bar in pairs(bars) do
-        if bar.itemContainer:IsShown() then
-            checkItemCooldownsForVisibleFrame(bar.itemContainer)
-            break
+        for _, btn in pairs(bar.itemContainer.buttons) do
+            if btn.cooldown then
+                local item = btn:GetAttribute("item")
+                if item then
+                    local start, duration, enable = C_Container.GetItemCooldown(tonumber(item))
+                    if enable and duration > 0 then
+                        btn.cooldown:SetCooldown(start, duration)
+                    else
+                        btn.cooldown:Clear()
+                    end
+                else
+                    local spell = btn:GetAttribute("spell")
+                    if spell then
+                        local start, duration, enable = GetSpellCooldown(spell)
+                        if enable and duration > 0 then
+                            btn.cooldown:SetCooldown(start, duration)
+                        else
+                            btn.cooldown:Clear()
+                        end
+                    end
+                end
+            end
         end
     end
 end
@@ -1515,10 +1549,8 @@ function LoadConfiguration(configuration)
         end
     end
 
-    local buffHeight = (#resolvedConfiguration * (barHeight + spacing))
-    buffContainer:SetHeight(buffHeight)
-    -- resize main container. Canont use getHeight because it apparently has not rendered if you dont async it.
-    MainConsumablesContainer:SetHeight(headerRow:GetHeight() + buffHeight)
+    setBuffContainerHeight()
+
     -- make sure we never try anything before successful load.
     didLoad = true
     countItems()
@@ -1594,6 +1626,7 @@ local function initConfig()
         local sample = {
             alarmSound = "",
             hideInCombat = false,
+            collapsed = false,
             remainingTimeWarning = 90,
             trackedBuffs = {
                 {
@@ -1743,6 +1776,7 @@ MainConsumablesContainer:SetScript("OnEvent", function(_, event, arg1, arg2)
     elseif (event == "ADDON_LOADED" and arg1 == "ConsumableTracker") then
         -- This loads the config object, it does not create frames, so safe to do in combat and *must* be the first thing we do.
         initConfig()
+        setBuffContainerHeight()
 
         -- We cannot move frames in combat.
         if not InCombatLockdown() then
