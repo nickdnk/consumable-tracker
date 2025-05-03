@@ -1,25 +1,65 @@
-ConsumableTracker is a nifty little tool that helps you keep track of your active buffs and consumables, which is especially useful when you go raiding with a lot of stuff to always keep up.  
-  
-The configuration is LUA-based and hence portable, so sharing a debuff config with your friends is fairly convenient.  
-  
+# <span style="color:#E03E2D;">ConsumableTracker</span>
+A nifty little tool that helps you keep track of your active buffs and consumables, which is especially useful when you go raiding with a lot of stuff to always keep up.
+
+Each row can contain items, enchants (temporary weapon enchants, such as poisons, oils or sharpening tones) or buffs that you simply click to reapply (even in combat). You can easily customize which items or buffs to track, set different warning levels and various other options.
+
+Aside from displaying active buffs, it also indexes all the items you track so you can easily get an overview of your current _preparation level_.
+
+### Normal List
+![Buff list](https://media.forgecdn.net/attachments/1170/344/wowscrnshot_042725_021559-jpg.jpg)
+### Compressed
+![Buff list](https://media.forgecdn.net/attachments/1176/815/wowscrnshot_050325_181036-jpg.jpg)
+### Hover for item status
+![Item status](https://media.forgecdn.net/attachments/1176/820/wowscrnshot_050325_181740-jpg.jpg)
+
+The configuration is LUA-based and hence portable, so sharing a debuff config with your friends is fairly convenient.
+
+# Sample Configuration
+```lua
+{
+  {
+    name = "Demon Armor",
+    buffs = {
+      11735 -- rank 5
+    },
+    warning = 120
+  },
+  -- Comma-separate each row
+  {
+    name = "Defense Elixirs",
+    items = {
+      13445, -- Superior Defense
+      8951, -- Greater Defense
+      5997 -- Minor Defense
+    }
+  }
+}
+
+```
+
 # Configuration Rules
 
-1.  Your configuration must consist of plain LUA sequences. Please see the configuration the addon ships with for an example.
-
-2.  Every "row" in the configuration should represent one set of buffs, consumables or enchants that either don't stack at all or that you don't expect to have at the same time. Some examples could be:
-
+1. Every "row" in the configuration should represent one set of buffs, consumables or enchants that either don't stack at all or that you don't expect to have at the same time. Some examples could be:
+    
     1.  The Blasted Lands consumables (Lung Juice, ROIDS etc.).
     2.  Elixir of Superior Defense and Elixir of Greater Defense.
     3.  Arcane Elixir and Greater Arcane Elixir.
-
-3.  Each row must have one of three keys: `items`, `enchants` or `buffs`. These are mutually exclusive.   
+2.  Each row must have one of three keys: `items`, `enchants` or `buffs`. These are mutually exclusive. The `name` property is also required.
+    
 
 # Reference
 
-## `items`
+## <span style="color:#236FA1;">`name`</span>
+The name of the buff row. This is used only when no item, enchant or buff is active for the row and the row contains more than one element. If you put only a single buff or item on the row, the name of that item or buff will always be used. A name is required.
+
+## <span style="color:#236FA1;">`warning`</span>
+The global warning threshold (see options) can be overridden for each row. This is useful if you want different thresholds. You can set this to zero to disable a warning entirely for that row. This parameter is optional.
+
+## <span style="color:#236FA1;">`items`</span>
+
 `items` must be a list of consumable items that grant a buff. For instance, if you wanted to track your defense potions:
 
-```lua
+```
 {
   name = "Defense Elixirs",
   items = {
@@ -30,9 +70,9 @@ The configuration is LUA-based and hence portable, so sharing a debuff config wi
 }
 ```
 
-**--or** if an item does not map to a buff directly, such as with foods, you provide objects instead with a list of `ids` (items) and a `buff` property that indicates which buffs the foods give. This example maps all the +12 Stamina foods to the [Well Fed](https://www.wowhead.com/classic/spell=19710/well-fed) buff (19710) and the Chimera Chops and the Desert Dumplings to their respective buffs. Since none of these stack, they all go on the same row (which we called "Food").
+**\--or** if an item does not map to a buff directly, such as with foods, you provide objects instead with a list of `ids` (items) and a `buff` property that indicates which buffs the foods give. This example maps all the +12 Stamina foods to the [Well Fed](https://www.wowhead.com/classic/spell=19710/well-fed) buff (19710) and the Chimera Chops and the Desert Dumplings to their respective buffs. Since none of these stack, they all go on the same row (which we called "Food").
 
-```lua
+```
 {
   name = "Food",
   items = {
@@ -43,12 +83,13 @@ The configuration is LUA-based and hence portable, so sharing a debuff config wi
 }
 ```
 
-## `buffs`
+## <span style="color:#236FA1;">`buffs`</span>
+
 `buffs` must be a simple array/list of spell IDs that you want to keep track of on that row. This example tracks the three warlock pet sacrifice buffs and Blood Pact. Since the first three override each other, and you rarely have blood pact at the same time (you'd have to be 2 warlocks in the group), you could put these on the same row.
 
 **Be sure to use the ID for the correct rank of the spell you want to track - you can add multiple ranks of course, as they would not stack.**
 
-```lua
+```
 {
   name = "Blood Pact/Sacrifice",
   buffs = {
@@ -60,16 +101,15 @@ The configuration is LUA-based and hence portable, so sharing a debuff config wi
 }
 ```
 
-## `enchants`
-`enchants` must be a list of item IDs that provide a temporary weapon enchant, such as Wizard Oils, Sharpening Stones or rogue poisons. The items in this list **must** be a valid item for a temporary enchant.
+## <span style="color:#236FA1;">`enchants`</span>
 
-You must also provide a property called `slot`, which must be either `"mainhand"` or `"offhand"` (as a string). You can only provide a row for an enchant slot **once** in your configuration.
+`enchants` must be a list of item IDs that provide a temporary weapon enchant, such as Wizard Oils, Sharpening Stones or rogue poisons. The items in this list **must** be a valid item for a temporary enchant.
 
 If you click any of the items in the fold-out menu, they will automatically apply to the slot they are mapped to (i.e. mainhand or offhand.)
 
 Rogue poisons will track either the remaining charges or the remaining duration, whichever is lower (percentage-wise).
 
-```lua
+```
 {
   name = "Wizard Oil",
   enchants = {
@@ -79,4 +119,7 @@ Rogue poisons will track either the remaining charges or the remaining duration,
   },
   slot = "mainhand"
 }
- ```
+```
+
+## <span style="color:#236FA1;">`slot`</span>
+Only used for rows containing `enchants`. Must be either `"mainhand"` or `"offhand"`. You can only provide a row for each enchant slot **once** in your configuration.
