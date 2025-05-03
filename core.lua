@@ -633,6 +633,7 @@ local function updateState(row, state)
         bar:SetValue(state.fullBar and 1 or 0)
         bar.durationText:Hide()
         wrapper.state.duration = nil
+        wrapper.state.value = 0
     end
 
     if state.textColor then
