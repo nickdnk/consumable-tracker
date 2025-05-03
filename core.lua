@@ -149,11 +149,10 @@ local frames
 ---@class BarState
 ---@field icon integer|nil
 ---@field name string
----@field fullBar boolean
 ---@field itemCount integer?
 ---@field duration BarDuration?
 ---@field charges PoisonCharges?
----@field didWarn boolean
+---@field value number
 
 ---@class StateUpdate : BarState
 ---@field icon integer|nil
@@ -166,7 +165,7 @@ local frames
 ---@field tooltip string|nil
 ---@field textColor Color|nil
 ---@field desaturateIcon boolean|nil
----@field didWarn nil
+---@field value nil
 
 ---@class BuffBarWrapper : Frame
 ---@field bar BuffStatusBar
@@ -247,7 +246,7 @@ local function createBar(index, resolvedRow, barCount, rightAlign)
 
     local durationFrame = CreateFrame("Frame", nil, wrapper.bar)
     durationFrame:SetSize(durationWidth, ConsumableTrackerConfiguration.rowSize)
-    durationFrame:SetPoint("RIGHT", wrapper.bar, "RIGHT", -4, 0)
+    durationFrame:SetPoint("RIGHT", wrapper.bar, "RIGHT", -6, 0)
 
     wrapper.bar.durationText = durationFrame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     wrapper.bar.durationText:SetFont(utils.NotoSans, 8)
@@ -438,7 +437,7 @@ local function createBar(index, resolvedRow, barCount, rightAlign)
     wrapper.state = {
         fullBar = false,
         name = "",
-        didWarn = false
+        value = 0
     }
 
     return wrapper
@@ -458,18 +457,21 @@ local function updateState(row, state)
         else
             bar.text:SetText(name)
         end
+        if state.name then
+            wrapper.state.name = state.name
+        end
     end
 
     if state.icon ~= nil and state.icon ~= wrapper.state.icon then
         bar.texture:SetTexture(state.icon)
+        wrapper.state.icon = state.icon
     end
 
     if state.desaturateIcon ~= nil then
         bar.texture:SetDesaturated(state.desaturateIcon)
     end
 
-    if state.charges ~= nil and
-        (wrapper.state.charges == nil or (state.charges.maximum ~= wrapper.state.charges.maximum or state.charges.remaining ~= wrapper.state.charges.remaining)) then
+    if state.charges ~= nil then
         wrapper.state.charges = state.charges.maximum > 0 and state.charges or nil
     end
 
@@ -499,6 +501,7 @@ local function updateState(row, state)
                 end
             end
         end
+        wrapper.state.itemCount = state.itemCount
     end
 
     if state.tooltip ~= nil then
@@ -516,8 +519,6 @@ local function updateState(row, state)
             state.duration.duration ~= wrapper.state.duration.duration
             or state.duration.expirationTime ~= wrapper.state.duration.expirationTime
         )) then
-        state.didWarn = false
-
         ---@param b BuffStatusBar
         local function onUpdate(b)
             local t = GetTime()
@@ -546,7 +547,7 @@ local function updateState(row, state)
             end
 
             local configuredWarningLevel = addonState.resolvedConfiguration[row].warning or
-            ConsumableTrackerConfiguration.remainingTimeWarning
+                ConsumableTrackerConfiguration.remainingTimeWarning
 
             local value, warningLevel
             if chargesPercentage > 0 and chargesPercentage < durationPercentage then
@@ -557,21 +558,18 @@ local function updateState(row, state)
                 -- value = 83.47
                 -- warninglevel = 90 / 1800 * 115 = 5.75
                 value, warningLevel = chargesPercentage, (configuredWarningLevel / duration) * state.charges.maximum
-                b:SetMinMaxValues(0, 100)
-                b:SetValue(chargesPercentage)
             else
                 -- format 27:33
                 b.durationText:SetText(utils.FormatDuration(remaining))
                 -- results:
-                -- value = 1654
-                -- warninglevel = 90
-                value, warningLevel = remaining, configuredWarningLevel
-                b:SetMinMaxValues(0, duration)
-                b:SetValue(remaining)
+                -- value = 91.88
+                -- warninglevel = 90 / 1800 * 100 = 5.00%
+                value, warningLevel = durationPercentage, (configuredWarningLevel / duration) * 100
             end
+            b:SetValue(value)
 
-            if not state.didWarn and value < warningLevel then
-                state.didWarn = true
+            -- Only if previous value was above and current/new value is below do we trigger the alert
+            if value < warningLevel and (wrapper.state.value == 0 or wrapper.state.value >= warningLevel) then
                 -- prevent triggering audio and text warnings when closing settings.
                 if ns.settingsClosedAt < GetTime() - 0.1 then
                     if frames.mainConsumablesContainer:IsShown()
@@ -589,7 +587,8 @@ local function updateState(row, state)
                         utils.PrintWarningText(string.format("%s %s is running out in %s.",
                             utils.EncapsulateIconString(state.icon, 12),
                             utils.EncapsulateStringInColor(state.name, { r = 50 / 255, g = 177 / 255, b = 212 / 255 }),
-                            utils.EncapsulateStringInColor(utils.FormatDuration(remaining), { r = 1, g = 0.4, b = 0.4 })))
+                            utils.EncapsulateStringInColor(utils.FormatDuration(remaining),
+                                { r = 1, g = 0.4, b = 0.4 })))
                     end
                 end
                 bar:SetStatusBarColor(
@@ -597,26 +596,32 @@ local function updateState(row, state)
                     utils.ActiveBarWarningColor.g,
                     utils.ActiveBarWarningColor.b
                 )
+            elseif value >= warningLevel and (wrapper.state.value == 0 or wrapper.state.value < warningLevel) then
+                -- change back to green if we were in the yellow on previous value
+                bar:SetStatusBarColor(
+                    utils.ActiveBarColor.r,
+                    utils.ActiveBarColor.g,
+                    utils.ActiveBarColor.b
+                )
             end
+            -- Update state for comparison on next iteration
+            wrapper.state.value = value
         end
-
-        -- first, reset the color; may immediately change to yellow in onUpdate.
-        bar:SetStatusBarColor(
-            utils.ActiveBarColor.r,
-            utils.ActiveBarColor.g,
-            utils.ActiveBarColor.b
-        )
+        -- Set min/max must go before SetValue, or it doesn't render right.
+        bar:SetMinMaxValues(0, 100)
         onUpdate(bar) -- run script immediately, or the bar is wrong until first throttle period has passed.
         local throttle = 0
         bar:SetScript("OnUpdate", function(self, elapsed)
             throttle = throttle + elapsed
-            if throttle < 0.1 then
-                -- Only run upddate once per max 100ms
+            if throttle < 0.5 then
+                -- Only run update once per max 500ms
                 return
             end
+            throttle = 0
             onUpdate(self)
         end)
         bar.durationText:Show()
+        wrapper.state.duration = state.duration
     elseif state.fullBar ~= nil then
         bar:SetScript("OnUpdate", nil)
         bar:SetStatusBarColor(
@@ -627,18 +632,12 @@ local function updateState(row, state)
         bar:SetMinMaxValues(0, 1)
         bar:SetValue(state.fullBar and 1 or 0)
         bar.durationText:Hide()
+        wrapper.state.duration = nil
     end
 
     if state.textColor then
         bar.text:SetTextColor(state.textColor.r, state.textColor.g, state.textColor.b)
         bar.durationText:SetTextColor(state.textColor.r, state.textColor.g, state.textColor.b)
-    end
-
-    for key, value in pairs(state) do
-        -- Only update supported keys
-        if wrapper.state[key] ~= nil then
-            wrapper.state[key] = value
-        end
     end
 end
 
@@ -1768,6 +1767,10 @@ local function initConfig()
 end
 
 function ConsumableTrackerAddon:PLAYER_ENTERING_WORLD()
+    if addonState.didLoad then
+        return
+    end
+
     if addonState.loadTimer then
         addonState.loadTimer:Cancel()
         addonState.loadTimer = nil
@@ -2108,7 +2111,7 @@ function ConsumableTrackerAddon:OnInitialize()
     frames.mainConsumablesContainer:SetPoint(ConsumableTrackerWindowPosition.anchor, UIParent,
         ConsumableTrackerWindowPosition.anchor,
         ConsumableTrackerWindowPosition.x, ConsumableTrackerWindowPosition.y)
-        frames.mainConsumablesContainer:SetWidth(ConsumableTrackerWindowPosition.width or 190)
+    frames.mainConsumablesContainer:SetWidth(ConsumableTrackerWindowPosition.width or 190)
 end
 
 function ConsumableTrackerAddon:OnEnable()

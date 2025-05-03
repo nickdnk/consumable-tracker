@@ -178,8 +178,8 @@ function ConsumableTrackerAddon:OpenSettings()
 
   local divider = headerBG:CreateTexture(nil, "OVERLAY")
   divider:SetTexture("Interface\\Buttons\\WHITE8x8")
-  divider:SetPoint("BOTTOMLEFT", headerBG, "BOTTOMLEFT", 0, 0)
-  divider:SetPoint("BOTTOMRIGHT", headerBG, "BOTTOMRIGHT", 0, 0)
+  divider:SetPoint("BOTTOMLEFT", headerBG, "BOTTOMLEFT", 3, 0)
+  divider:SetPoint("BOTTOMRIGHT", headerBG, "BOTTOMRIGHT", -3, 0)
   divider:SetHeight(2)
   divider:SetVertexColor(0.2, 0.2, 0.2, 0.5)
 
