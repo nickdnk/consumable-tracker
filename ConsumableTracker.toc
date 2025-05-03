@@ -7,6 +7,8 @@
 ## SavedVariables: ConsumableTrackerWindowPosition
 ## SavedVariablesPerCharacter: ConsumableTrackerConfiguration
 
+Libs\LibStub\LibStub.lua
+
 util.lua
 undoEditBox.lua
 core.lua

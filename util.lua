@@ -5,6 +5,8 @@ ns.utils = {
     ENCHANT_SLOT_OFFHAND = 17,
 }
 
+ns.settingsClosedAt = 0
+
 ---@type string
 ns.utils.NotoSans = "Interface\\AddOns\\ConsumableTracker\\NotoSans-SemiCondensedBold.ttf"
 ---@type string
@@ -24,9 +26,9 @@ ns.utils.NoItemColor = { r = 227 / 255, g = 7 / 255, b = 51 / 255 }
 ---@param b number
 ---@return string
 function ns.utils.RgbToHex(r, g, b)
-    r = math.floor(r * 255 + 0.5)
-    g = math.floor(g * 255 + 0.5)
-    b = math.floor(b * 255 + 0.5)
+    r = math.floor(min(r,1) * 255 + 0.5)
+    g = math.floor(min(g,1) * 255 + 0.5)
+    b = math.floor(min(b,1) * 255 + 0.5)
     return string.format("%02X%02X%02X", r, g, b)
 end
 
@@ -249,6 +251,15 @@ function ns.utils.ParseLuaInput(text)
     end
 
     return result
+end
+
+---@param text string
+function ns.utils.PrintWarningText(text)
+    print(ns.utils.EncapsulateStringInColor("[Warning] ", {
+        r = ns.utils.ActiveBarWarningColor.r,
+        g = ns.utils.ActiveBarWarningColor.g,
+        b = ns.utils.ActiveBarWarningColor.b
+    }) .. text)
 end
 
 ---@type table<integer,ResolvedEnchant>

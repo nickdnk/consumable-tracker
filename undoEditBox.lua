@@ -31,6 +31,8 @@ function CreateUndoEditBox(parent, topAnchor, bottomAnchor, initialText)
     })
     scrollContainer:SetBackdropColor(0, 0, 0, 1)
     scrollContainer:SetClipsChildren(true)
+
+    -- you should think we could do this outside creating the frame, but it has to be done before adding the scroll children
     scrollContainer:SetPoint("TOPLEFT", topAnchor, "BOTTOMLEFT", 20, -10)
     scrollContainer:SetPoint("BOTTOMRIGHT", bottomAnchor, "BOTTOMRIGHT", -20, 60)
 
@@ -60,7 +62,6 @@ function CreateUndoEditBox(parent, topAnchor, bottomAnchor, initialText)
 
     local editBox = CreateFrame("EditBox", nil, scrollFrame, "BackdropTemplate")
     scrollContainer.editBox = editBox
-    editBox:SetFont(utils.SpaceMono, 10, "")
     editBox:SetSize(scrollFrame:GetWidth(), scrollFrame:GetHeight())
     editBox:SetBackdrop({
         bgFile = "Interface\\Buttons\\WHITE8x8",
@@ -196,6 +197,17 @@ function CreateUndoEditBox(parent, topAnchor, bottomAnchor, initialText)
         scrollFrame:SetVerticalScroll(0) -- scroll to top, or the text field starts at the bottom.
         didLoad = true                   -- prevents calling textChanged when the frame loads.
     end)
+
+   --[[ if ElvUI then
+        local E = unpack(ElvUI)
+        local S = E:GetModule("Skins")
+        S:HandleFrame(scrollContainer)
+        S:HandleFrame(editBox)
+        S:HandleFrame(scrollFrame)
+    end]]
+
+    editBox:SetFont(utils.SpaceMono, 10, "")
+    editBox:SetTextColor(1, 1, 1, 1)
 
     return scrollContainer
 end
