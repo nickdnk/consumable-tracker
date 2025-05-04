@@ -51,11 +51,13 @@ function ns.utils.EncapsulateIconString(icon, size)
     return string.format("|T%d:%d|t", icon, size)
 end
 
----@param seconds number
+---@param seconds integer
 ---@return string
 function ns.utils.FormatDuration(seconds)
-    local ceiledSeconds = math.ceil(seconds)
-    return string.format("%02d:%02d", math.floor(ceiledSeconds / 60), ceiledSeconds % 60)
+    if seconds <= 0 then
+        return "00:00"
+    end
+    return string.format("%02d:%02d", math.floor(seconds / 60), seconds % 60)
 end
 
 ---@param int any

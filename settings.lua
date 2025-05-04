@@ -147,7 +147,7 @@ function ConsumableTrackerAddon:OpenSettings()
   end)
 
   local settingsBtn = CreateFrame("Button", nil, mainConfigPanel, "UIPanelButtonTemplate")
-  settingsBtn:SetSize(60, 24)
+  settingsBtn:SetSize(64, 24)
   settingsBtn:SetFrameLevel(51)
   settingsBtn:SetText("Options")
   settingsBtn:SetPoint("RIGHT", closeBtn, "LEFT", -2, 0)
@@ -159,6 +159,12 @@ function ConsumableTrackerAddon:OpenSettings()
     local widget = acd.OpenFrames["ConsumableTracker"]
     if widget and widget.frame and not widget._wasHooked then
       widget._wasHooked = true
+      -- Override background transparency and width
+      local bg = widget.frame:CreateTexture(nil, "BACKGROUND")
+      bg:SetAllPoints()
+      bg:SetColorTexture(0, 0, 0, 1)
+      bg:SetDrawLayer("BACKGROUND", 0)
+      widget.frame:SetWidth(720)
       widget.frame:HookScript("OnHide", function()
         ConsumableTrackerAddon:UpdateSettingsOnClose()
       end)
@@ -168,7 +174,7 @@ function ConsumableTrackerAddon:OpenSettings()
   local header = headerBG:CreateFontString(nil, "OVERLAY")
   header:SetFont(utils.NotoSans, 12)
   header:SetPoint("TOPLEFT", 10, -5)
-  header:SetText("ConsumableTracker Configuration")
+  header:SetText("ConsumableTracker")
 
   local versionString = headerBG:CreateFontString(nil, "OVERLAY")
   versionString:SetFont(utils.NotoSans, 8)
@@ -185,6 +191,12 @@ function ConsumableTrackerAddon:OpenSettings()
 
   local scrollContainer = CreateUndoEditBox(mainConfigPanel, divider, mainConfigPanel,
     utils.PrettyPrintTable(ConsumableTrackerConfiguration.trackedBuffs or {}))
+
+  local configurationLabel = mainConfigPanel:CreateFontString(nil, "OVERLAY")
+  configurationLabel:SetFont(utils.NotoSans, 10)
+  configurationLabel:SetPoint("BOTTOMLEFT", scrollContainer, "TOPLEFT", 1, 1)
+  configurationLabel:SetText("Configuration")
+  configurationLabel:SetTextColor(0.7, 0.7, 0.7)
 
   mainConfigPanel.undoEditBox = scrollContainer
 

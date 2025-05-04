@@ -33,7 +33,7 @@ function CreateUndoEditBox(parent, topAnchor, bottomAnchor, initialText)
     scrollContainer:SetClipsChildren(true)
 
     -- you should think we could do this outside creating the frame, but it has to be done before adding the scroll children
-    scrollContainer:SetPoint("TOPLEFT", topAnchor, "BOTTOMLEFT", 20, -10)
+    scrollContainer:SetPoint("TOPLEFT", topAnchor, "BOTTOMLEFT", 20, -18)
     scrollContainer:SetPoint("BOTTOMRIGHT", bottomAnchor, "BOTTOMRIGHT", -20, 60)
 
     scrollContainer.previousCursor = 0

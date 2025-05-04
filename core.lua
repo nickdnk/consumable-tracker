@@ -15,7 +15,7 @@ ConsumableTrackerAddon = LibStub("AceAddon-3.0"):NewAddon("ConsumableTracker", "
 local spacing = 1              -- space between rows
 local itemSize = 30            -- size of the clickable items in the itemcontainer
 local durationWidth = 32       -- minimum width of the container holding the time remaining text
-local currentConfigVersion = 3 -- for migration purposes, we update this when changing the saved variables
+local currentConfigVersion = 4 -- for migration purposes, we update this when changing the saved variables
 
 --- This keeps track of the current state of the loaded configuration.
 ---@class ConsumableTrackerState
@@ -81,6 +81,7 @@ local frames
 ---@field warnInChat boolean
 ---@field rowSize integer
 ---@field rightAlign boolean
+---@field showIdOnTooltip boolean
 
 -- The config state that should be persisted
 ---@class ConsumableTrackerConfiguration : CurrentConfiguration
@@ -520,7 +521,7 @@ local function updateState(row, state)
             or state.duration.expirationTime ~= wrapper.state.duration.expirationTime
         )) then
         ---@param b BuffStatusBar
-        local function onUpdate(b)
+        local function onUpdate(b, remainingWholeSeconds)
             local t = GetTime()
 
             -- Test math-testing in the comment section.
@@ -560,7 +561,7 @@ local function updateState(row, state)
                 value, warningLevel = chargesPercentage, (configuredWarningLevel / duration) * state.charges.maximum
             else
                 -- format 27:33
-                b.durationText:SetText(utils.FormatDuration(remaining))
+                b.durationText:SetText(utils.FormatDuration(remainingWholeSeconds))
                 -- results:
                 -- value = 91.88
                 -- warninglevel = 90 / 1800 * 100 = 5.00%
@@ -569,7 +570,7 @@ local function updateState(row, state)
             b:SetValue(value)
 
             -- Only if previous value was above and current/new value is below do we trigger the alert
-            if value < warningLevel and (wrapper.state.value == 0 or wrapper.state.value >= warningLevel) then
+            if value <= warningLevel and (wrapper.state.value == 0 or wrapper.state.value > warningLevel) then
                 -- prevent triggering audio and text warnings when closing settings.
                 if ns.settingsClosedAt < GetTime() - 0.1 then
                     if frames.mainConsumablesContainer:IsShown()
@@ -587,7 +588,7 @@ local function updateState(row, state)
                         utils.PrintWarningText(string.format("%s %s is running out in %s.",
                             utils.EncapsulateIconString(state.icon, 12),
                             utils.EncapsulateStringInColor(state.name, { r = 50 / 255, g = 177 / 255, b = 212 / 255 }),
-                            utils.EncapsulateStringInColor(utils.FormatDuration(remaining),
+                            utils.EncapsulateStringInColor(utils.FormatDuration(remainingWholeSeconds),
                                 { r = 1, g = 0.4, b = 0.4 })))
                     end
                 end
@@ -596,7 +597,7 @@ local function updateState(row, state)
                     utils.ActiveBarWarningColor.g,
                     utils.ActiveBarWarningColor.b
                 )
-            elseif value >= warningLevel and (wrapper.state.value == 0 or wrapper.state.value < warningLevel) then
+            elseif value > warningLevel and wrapper.state.value <= warningLevel then
                 -- change back to green if we were in the yellow on previous value
                 bar:SetStatusBarColor(
                     utils.ActiveBarColor.r,
@@ -609,16 +610,15 @@ local function updateState(row, state)
         end
         -- Set min/max must go before SetValue, or it doesn't render right.
         bar:SetMinMaxValues(0, 100)
-        onUpdate(bar) -- run script immediately, or the bar is wrong until first throttle period has passed.
-        local throttle = 0
-        bar:SetScript("OnUpdate", function(self, elapsed)
-            throttle = throttle + elapsed
-            if throttle < 0.5 then
-                -- Only run update once per max 500ms
-                return
+        -- Remaining time cannot exceed total duration. This happens sometimes with ceil.
+        local lastWholeSecond = min(state.duration.duration, math.ceil(state.duration.expirationTime - GetTime()))
+        onUpdate(bar, lastWholeSecond) -- run script immediately
+        bar:SetScript("OnUpdate", function(self)
+            local timeLeft = math.ceil(state.duration.expirationTime - GetTime())
+            if lastWholeSecond > timeLeft then
+                lastWholeSecond = timeLeft
+                onUpdate(self, timeLeft)
             end
-            throttle = 0
-            onUpdate(self)
         end)
         bar.durationText:Show()
         wrapper.state.duration = state.duration
@@ -1701,6 +1701,10 @@ local function initConfig()
             ConsumableTrackerConfiguration.playWarningAudio = #ConsumableTrackerConfiguration.alarmSound > 0
         end
 
+        if loadedConfigVersion < 4 then
+            ConsumableTrackerConfiguration.showIdOnTooltip = true
+        end
+
         ConsumableTrackerConfiguration.version = currentConfigVersion
     else
         ---@type ConsumableTrackerConfiguration
@@ -1711,6 +1715,7 @@ local function initConfig()
             hideInCombat = false,
             collapsed = false,
             remainingTimeWarning = 90,
+            showIdOnTooltip = true,
             rightAlign = false,
             rowSize = 17,
             warnInChat = true,
@@ -1906,8 +1911,20 @@ function ConsumableTrackerAddon:OnInitialize()
                     selectedUnappliedSettings.hideInCombat = value
                 end
             },
-            itemSize = {
+            showIds = {
                 order = 2,
+                type = "toggle",
+                name = "Show IDs on Tooltip",
+                desc = "Adds item and spell IDs to the game tooltip on hover.",
+                get = function()
+                    return selectedUnappliedSettings.showIdOnTooltip
+                end,
+                set = function(_, value)
+                    selectedUnappliedSettings.showIdOnTooltip = value
+                end
+            },
+            itemSize = {
+                order = 3,
                 type = "select",
                 style = "dropdown",
                 name = "Item Size",
@@ -1927,7 +1944,7 @@ function ConsumableTrackerAddon:OnInitialize()
                 end
             },
             alignment = {
-                order = 3,
+                order = 4,
                 type = "select",
                 style = "dropdown",
                 name = "Icon Anchor",
@@ -1945,12 +1962,12 @@ function ConsumableTrackerAddon:OnInitialize()
                 end
             },
             header = {
-                order = 4,
+                order = 5,
                 type = "header",
                 name = "Threshold"
             },
             printToChat = {
-                order = 5,
+                order = 6,
                 type = "toggle",
                 name = "Print Warning to Chat",
                 desc = "Whether to print a warning in the chat when a buff reaches the defined warning threshold.",
@@ -1962,7 +1979,7 @@ function ConsumableTrackerAddon:OnInitialize()
                 end
             },
             warning = {
-                order = 6,
+                order = 7,
                 type = "range",
                 min = 0,
                 max = 600,
@@ -2091,7 +2108,8 @@ function ConsumableTrackerAddon:OnInitialize()
         remainingTimeWarning = ConsumableTrackerConfiguration.remainingTimeWarning,
         rightAlign = ConsumableTrackerConfiguration.rightAlign,
         rowSize = ConsumableTrackerConfiguration.rowSize,
-        playWarningAudio = ConsumableTrackerConfiguration.playWarningAudio
+        playWarningAudio = ConsumableTrackerConfiguration.playWarningAudio,
+        showIdOnTooltip = ConsumableTrackerConfiguration.showIdOnTooltip,
     }
 
     -- default to first sound; can take this away in later version
@@ -2135,3 +2153,26 @@ function ConsumableTrackerAddon:UpdateSettingsOnClose()
         self:Print("Cannot update configuration in combat.")
     end
 end
+
+GameTooltip:HookScript("OnTooltipSetItem", function(self)
+    if not ConsumableTrackerConfiguration.showIdOnTooltip then
+        return
+    end
+    local _, link = self:GetItem()
+    if link then
+        local itemID = tonumber(string.match(link, "item:(%d+)"))
+        if itemID then
+            self:AddLine("Item ID: " .. itemID, 0.5, 1, 0.5)
+        end
+    end
+end)
+
+GameTooltip:HookScript("OnTooltipSetSpell", function(self)
+    if not ConsumableTrackerConfiguration.showIdOnTooltip then
+        return
+    end
+    local _, id = self:GetSpell()
+    if id then
+        self:AddLine("Spell ID: " .. id, 0.5, 1, 0.5)
+    end
+end)
