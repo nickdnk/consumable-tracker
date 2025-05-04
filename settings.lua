@@ -157,17 +157,19 @@ function ConsumableTrackerAddon:OpenSettings()
 
     -- Only hook the OnHide functon once, as the frame remains.
     local widget = acd.OpenFrames["ConsumableTracker"]
-    if widget and widget.frame and not widget._wasHooked then
-      widget._wasHooked = true
+    if widget and widget.frame then
       -- Override background transparency and width
       local bg = widget.frame:CreateTexture(nil, "BACKGROUND")
       bg:SetAllPoints()
       bg:SetColorTexture(0, 0, 0, 1)
       bg:SetDrawLayer("BACKGROUND", 0)
       widget.frame:SetWidth(720)
-      widget.frame:HookScript("OnHide", function()
-        ConsumableTrackerAddon:UpdateSettingsOnClose()
-      end)
+      if not widget._wasHooked then
+        widget._wasHooked = true
+        widget.frame:HookScript("OnHide", function()
+          ConsumableTrackerAddon:UpdateSettingsOnClose()
+        end)
+      end
     end
   end)
 
