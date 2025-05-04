@@ -5,6 +5,8 @@ Each row can contain items, enchants (temporary weapon enchants, such as poisons
 
 Aside from displaying active buffs, it also indexes all the items you track so you can easily get an overview of your current _preparation level_.
 
+_Note: This addon will add a line to your game tooltip that displays Item and Spell IDs on hover. If you already have this presented by another addon (such as ElvUI), you can disable this in the addon options._
+
 ### Normal List
 ![Buff list](https://media.forgecdn.net/attachments/1170/344/wowscrnshot_042725_021559-jpg.jpg)
 ### Compressed
