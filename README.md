@@ -57,11 +57,14 @@ The name of the buff row. This is used only when no item, enchant or buff is act
 ## <span style="color:#236FA1;">`warning`</span>
 The global warning threshold (see options) can be overridden for each row. This is useful if you want different thresholds. You can set this to zero to disable a warning entirely for that row. This parameter is optional.
 
+## <span style="color:#236FA1;">`hidden`</span>
+Hides the row if `true`. This can be easily toggled in the UI by selecting the row in row selection mode. This parameter is optional.
+
 ## <span style="color:#236FA1;">`items`</span>
 
 `items` must be a list of consumable items that grant a buff. For instance, if you wanted to track your defense potions:
 
-```
+```lua
 {
   name = "Defense Elixirs",
   items = {
@@ -74,7 +77,7 @@ The global warning threshold (see options) can be overridden for each row. This 
 
 **\--or** if an item does not map to a buff directly, such as with foods, you provide objects instead with a list of `ids` (items) and a `buff` property that indicates which buffs the foods give. This example maps all the +12 Stamina foods to the [Well Fed](https://www.wowhead.com/classic/spell=19710/well-fed) buff (19710) and the Chimera Chops and the Desert Dumplings to their respective buffs. Since none of these stack, they all go on the same row (which we called "Food").
 
-```
+```lua
 {
   name = "Food",
   items = {
