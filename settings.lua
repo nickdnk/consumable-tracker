@@ -101,6 +101,10 @@ function ConsumableTrackerAddon:OpenSettings()
     return
   end
 
+  if ConsumableTrackerAddon.addonState.rowSelectionOpen then
+    ConsumableTrackerAddon:ToggleSelectionRow()
+  end
+
   mainConfigPanel = CreateFrame("Frame", nil, UIParent, "BackdropTemplate")
   mainConfigPanel:EnableMouse(true)
   mainConfigPanel:SetMovable(true)
@@ -116,10 +120,14 @@ function ConsumableTrackerAddon:OpenSettings()
   mainConfigPanel:SetScript("OnKeyDown", function(s, key)
     if key == "ESCAPE" then
       closeSettings(false)
-      s:SetPropagateKeyboardInput(false)
+      if not InCombatLockdown() then
+        s:SetPropagateKeyboardInput(false)
+      end
     else
       -- or you can't move when options is open!
-      s:SetPropagateKeyboardInput(true)
+      if not InCombatLockdown() then
+        s:SetPropagateKeyboardInput(true)
+      end
     end
   end)
 
@@ -158,12 +166,6 @@ function ConsumableTrackerAddon:OpenSettings()
     -- Only hook the OnHide functon once, as the frame remains.
     local widget = acd.OpenFrames["ConsumableTracker"]
     if widget and widget.frame then
-      -- Override background transparency and width
-      local bg = widget.frame:CreateTexture(nil, "BACKGROUND")
-      bg:SetAllPoints()
-      bg:SetColorTexture(0, 0, 0, 1)
-      bg:SetDrawLayer("BACKGROUND", 0)
-      widget.frame:SetWidth(720)
       if not widget._wasHooked then
         widget._wasHooked = true
         widget.frame:HookScript("OnHide", function()

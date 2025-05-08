@@ -1,11 +1,11 @@
 ## Interface: 11507
 ## Title: ConsumableTracker
 ## Notes: Tracks buffs for you.
-## Version: 1.5.0
+## Version: 1.7.0
 
 ## LoadSavedVariablesFirst 1
 ## SavedVariables: ConsumableTrackerWindowPosition
-## SavedVariablesPerCharacter: ConsumableTrackerConfiguration
+## SavedVariablesPerCharacter: ConsumableTrackerConfiguration,ConsumableTrackerAddonProtections
 
 Libs\LibStub\LibStub.lua
 Libs\CallbackHandler-1.0\CallbackHandler-1.0.xml
@@ -18,4 +18,5 @@ Libs\AceConfig-3.0\AceConfig-3.0.xml
 util.lua
 undoEditBox.lua
 core.lua
+protections.lua
 settings.lua
