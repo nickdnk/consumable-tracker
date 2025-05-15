@@ -26,9 +26,9 @@ ns.utils.NoItemColor = { r = 227 / 255, g = 7 / 255, b = 51 / 255 }
 ---@param b number
 ---@return string
 function ns.utils.RgbToHex(r, g, b)
-    r = math.floor(min(r,1) * 255 + 0.5)
-    g = math.floor(min(g,1) * 255 + 0.5)
-    b = math.floor(min(b,1) * 255 + 0.5)
+    r = math.floor(min(r, 1) * 255 + 0.5)
+    g = math.floor(min(g, 1) * 255 + 0.5)
+    b = math.floor(min(b, 1) * 255 + 0.5)
     return string.format("%02X%02X%02X", r, g, b)
 end
 
@@ -137,7 +137,7 @@ function ns.utils.CreateTooltipForRow(row)
             for _, item in ipairs(buff.item) do
                 val = val .. printForItem(item)
             end
-        else
+        elseif buff.item then
             val = val .. printForItem(buff.item)
         end
     end
@@ -265,7 +265,38 @@ function ns.utils.PrintWarningText(text)
 end
 
 ---@type table<integer,ResolvedEnchant>
+ns.mappedEnchantSpells = {
+
+    [8234]  = { duration = 5, id = 283 },  -- Windfury Weapon 1
+    [8235]  = { duration = 5, id = 284 },  -- Windfury Weapon 2
+    [10486] = { duration = 5, id = 525 },  -- Windfury Weapon 3
+    [16362] = { duration = 5, id = 1669 }, -- Windfury Weapon 4
+
+    [8024]  = { duration = 5, id = 5 },    -- Flametongue Weapon 1
+    [8027]  = { duration = 5, id = 4 },    -- Flametongue Weapon 2
+    [8030]  = { duration = 5, id = 3 },    -- Flametongue Weapon 3
+    [16339] = { duration = 5, id = 523 },  -- Flametongue Weapon 4
+    [16341] = { duration = 5, id = 1665 }, -- Flametongue Weapon 5
+    [16342] = { duration = 5, id = 1666 }, -- Flametongue Weapon 6
+
+    [8017]  = { duration = 5, id = 29 },   -- Rockbiter Weapon 1
+    [8018]  = { duration = 5, id = 6 },    -- Rockbiter Weapon 2
+    [8019]  = { duration = 5, id = 1 },    -- Rockbiter Weapon 3
+    [10399] = { duration = 5, id = 503 },  -- Rockbiter Weapon 4
+    [16314] = { duration = 5, id = 1663 }, -- Rockbiter Weapon 5
+    [16315] = { duration = 5, id = 683 },  -- Rockbiter Weapon 6
+    [16316] = { duration = 5, id = 1664 }, -- Rockbiter Weapon 7
+
+    [8033]  = { duration = 5, id = 2 },    -- Frostbrand Weapon 1
+    [8038]  = { duration = 5, id = 12 },   -- Frostbrand Weapon 2
+    [10456] = { duration = 5, id = 524 },  -- Frostbrand Weapon 3
+    [16355] = { duration = 5, id = 1667 }, -- Frostbrand Weapon 4
+    [16356] = { duration = 5, id = 1668 }, -- Frostbrand Weapon 5
+
+}
+---@type table<integer,ResolvedEnchant>
 ns.mappedEnchantItems = {
+
     [6947]   = { duration = 30, charges = 40, id = 323 },   -- Instant Poison
     [6949]   = { duration = 30, charges = 55, id = 324 },   -- Instant Poison II
     [6950]   = { duration = 30, charges = 70, id = 325 },   -- Instant Poison III

@@ -16,6 +16,9 @@ _Note: This addon will add a line to your game tooltip that displays Item and Sp
 
 The configuration is LUA-based and hence portable, so sharing a debuff config with your friends is fairly convenient.
 
+# Defaults
+The addon ships with some reasonable defaults for each class, which you can customize to your liking. You can reset your configuration to the class default using `/consumabletracker reset`. **Note that this will wipe your current configuration.**
+
 # Sample Configuration
 ```lua
 {
@@ -108,7 +111,7 @@ Hides the row if `true`. This can be easily toggled in the UI by selecting the r
 
 ## <span style="color:#236FA1;">`enchants`</span>
 
-`enchants` must be a list of item IDs that provide a temporary weapon enchant, such as Wizard Oils, Sharpening Stones or rogue poisons. The items in this list **must** be a valid item for a temporary enchant.
+`enchants` must be a list of item IDs that provide a temporary weapon enchant, such as Wizard Oils, Sharpening Stones, Rogue poisons or Shaman imbues. The IDs in this list **must** be a valid item for a temporary enchant or a Shaman imbue spell. You are allowed to mix poisons and imbues with regular enchant items for the same slot.
 
 If you click any of the items in the fold-out menu, they will automatically apply to the slot they are mapped to (i.e. mainhand or offhand.)
 

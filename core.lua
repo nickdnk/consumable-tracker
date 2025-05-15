@@ -520,7 +520,7 @@ local function createBar(index, resolvedRow, barCount, rightAlign)
     -- if there are no usable spells/items (index still at 1), remain at 0x0 size and dont enable hover logic
     if btnIndex > 1 then
         local itemSize = ConsumableTrackerConfiguration.itemIconSize
-        local height = btnIndex > 4 and (math.ceil(btnIndex / 3) * itemSize) or itemSize
+        local height = math.ceil((btnIndex - 1) / 3) * itemSize
         local width = min((btnIndex - 1), 3) * itemSize
         itemContainer:SetSize(width, height)
 
@@ -882,7 +882,6 @@ local function buildMainContainers()
     resizeButton:SetHighlightTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Highlight")
     resizeButton:SetPushedTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Down")
     resizeButton:RegisterForDrag("LeftButton")
-    resizeButton:SetFrameStrata("HIGH")
 
     resizeButton:SetScript("OnDragStart", function()
         mainConsumablesContainer:StartSizing("RIGHT")
@@ -992,6 +991,7 @@ local function buildMainContainers()
     local buffContainer = CreateFrame("Frame", nil, mainConsumablesContainer, "BackdropTemplate")
     buffContainer:SetBackdrop({ bgFile = "Interface/Tooltips/UI-Tooltip-Background" })
     buffContainer:SetBackdropColor(0, 0, 0, 0.8)
+    resizeButton:SetFrameLevel(buffContainer:GetFrameLevel() + 3)
 
     return {
         mainConsumablesContainer = mainConsumablesContainer,
@@ -1055,7 +1055,7 @@ function ConsumableTrackerAddon:ValidateConfiguration(ignoreItemError, config)
     ---@type table<string,integer>
     local spellSchoolAbsorbFoundAtRow = {}
 
-    -- checks that the root object is a proper sequence, not a dictionary.
+    -- Checks that the root object is a proper sequence, not a dictionary.
     local dictCount, dictionaryError = 0, false
     for k in pairs(config) do
         if not utils.ValidateInteger(k) then
@@ -1180,6 +1180,8 @@ function ConsumableTrackerAddon:ValidateConfiguration(ignoreItemError, config)
 
         ---@type table<integer,boolean>
         local duplicateEnchantItemCheck = {}
+        ---@type table<integer,boolean>
+        local duplicateEnchantSpellCheck = {}
 
         for i, data in ipairs(rowData[iterateKey]) do
             ---@type ResolvedBuff
@@ -1194,37 +1196,59 @@ function ConsumableTrackerAddon:ValidateConfiguration(ignoreItemError, config)
             ---@cast data integer
 
             if iterateKey == "enchants" then
-                local foundItem = utils.ValidateItem(data)
-                if not foundItem then
-                    itemError = true
-                    if not ignoreItemError then
-                        return 1, nil,
-                            string.format("Buff at index %d (%s) has invalid item '%s' at index %d.", row,
-                                rowData.name, (type(data) == "table" and "<table>" or tostring(data)), i)
-                    end
-                else
-                    if duplicateEnchantItemCheck[foundItem.itemID] then
-                        return 2, nil,
-                            string.format("Buff at index %d (%s) has duplicate enchant item '%d' at index %d.",
-                                row,
-                                rowData.name, foundItem.itemID, i)
-                    end
-                    duplicateEnchantItemCheck[foundItem.itemID] = true
-                    resolvedBuff.item = foundItem
+                if type(data) ~= "number" then
+                    return 2, nil,
+                        string.format("Buff at index %d (%s) has invalid enchant item '%s' at index %d.",
+                            row,
+                            rowData.name, (type(data) == "table" and "<table>" or tostring(data)), i)
                 end
+                ---@type ResolvedEnchant?,ResolvedEnchant?
+                local enchantItem, enchantSpell = ns.mappedEnchantItems[data], ns.mappedEnchantSpells[data]
+                if enchantItem then
+                    local foundItem = utils.ValidateItem(data)
+                    if not foundItem then
+                        itemError = true
+                        if not ignoreItemError then
+                            return 1, nil,
+                                string.format("Buff at index %d (%s) has invalid item '%s' at index %d.", row,
+                                    rowData.name, (type(data) == "table" and "<table>" or tostring(data)), i)
+                        end
+                    else
+                        if duplicateEnchantItemCheck[foundItem.itemID] then
+                            return 2, nil,
+                                string.format("Buff at index %d (%s) has duplicate enchant item '%d' at index %d.",
+                                    row,
+                                    rowData.name, foundItem.itemID, i)
+                        end
+                        duplicateEnchantItemCheck[foundItem.itemID] = true
+                        resolvedBuff.item = foundItem
+                    end
 
-                ---@type ResolvedEnchant?
-                local enchant = ns.mappedEnchantItems[data]
-
-                if not enchant and foundItem then
+                    resolvedBuff.enchant = enchantItem
+                elseif enchantSpell then
+                    local foundSpell = utils.ValidateSpell(data)
+                    if not foundSpell then
+                        return 2, nil,
+                            string.format("Buff at index %d (%s) has invalid spell '%s' at index %d.", row,
+                                rowData.name, (type(data) == "table" and "<table>" or tostring(data)), i)
+                    else
+                        if duplicateEnchantSpellCheck[foundSpell.spellID] then
+                            return 2, nil,
+                                string.format("Buff at index %d (%s) has duplicate enchant spell '%d' at index %d.",
+                                    row,
+                                    rowData.name, foundSpell.spellID, i)
+                        end
+                        duplicateEnchantSpellCheck[foundSpell.spellID] = true
+                        resolvedBuff.spell = foundSpell
+                    end
+                    resolvedBuff.enchant = enchantSpell
+                else
                     return 2, nil,
                         string.format(
-                            "Buff at index %d (%s) contains item '%d' ('%s') at index %d which does not map to a known enchant.",
+                            "Buff at index %d (%s) contains item/spell '%s' at index %d which does not map to a known enchant, poison or weapon imbue.",
                             row,
-                            rowData.name, foundItem.itemID, foundItem.name, i)
+                            rowData.name, (type(data) == "table" and "<table>" or tostring(data)), i)
                 end
-
-                resolvedBuff.enchant = enchant
             elseif iterateKey == "items" then
                 if type(data) == "table" then
                     resolvedBuff.item = {}
@@ -1418,12 +1442,22 @@ function ConsumableTrackerAddon:ValidateConfiguration(ignoreItemError, config)
 end
 
 ---@param resolvedRow ResolvedRow
----@return integer,string,Color
+---@return integer,string,Color,boolean
 local function determineIconForNonActiveSpell(resolvedRow)
     ---@type integer,string,integer,Color
     local icon, name, iconIfNoCount, textColor
 
-    if #resolvedRow.buffs > 1 and resolvedRow.buffs[1].item == nil then
+    local hasUseableSpell, itemCount = false, 0
+    for _, v in ipairs(resolvedRow.buffs) do
+        if v.item then
+            itemCount = itemCount + 1
+        end
+        if v.spell and v.spell.isUseable then
+            hasUseableSpell = true
+        end
+    end
+
+    if #resolvedRow.buffs > 1 and itemCount == 0 then
         local b = resolvedRow.buffs[1]
         -- for rows with multiple spells, we use the name
         -- defined in the configuration and the icon at index 1
@@ -1431,11 +1465,8 @@ local function determineIconForNonActiveSpell(resolvedRow)
         icon = b.spell.icon
         textColor = utils.NoItemColor
         -- if any of the spells are castable by self, we set the color to yellow over red.
-        for _, s in ipairs(resolvedRow.buffs) do
-            if s.spell.isUseable then
-                textColor = utils.ActiveBarWarningColor
-                break
-            end
+        if hasUseableSpell then
+            textColor = utils.ActiveBarWarningColor
         end
     else
         for i, buff in ipairs(resolvedRow.buffs) do
@@ -1446,7 +1477,6 @@ local function determineIconForNonActiveSpell(resolvedRow)
             if not buff.item then
                 icon = buff.spell.icon
                 name = buff.spell.name
-                textColor = buff.spell.isUseable and utils.ActiveBarWarningColor or utils.NoItemColor
             elseif buff.isMultiItem then
                 for ii, item in ipairs(buff.item) do
                     if item.count > 0 then
@@ -1469,11 +1499,11 @@ local function determineIconForNonActiveSpell(resolvedRow)
         icon = iconIfNoCount
         name = resolvedRow.name
     end
-    if not name then
+    if not name or (itemCount > 1 or (itemCount > 0 and hasUseableSpell)) then
         name = resolvedRow.name
     end
     if not textColor then
-        textColor = (resolvedRow.totalItemCount ~= nil and resolvedRow.totalItemCount > 0) and
+        textColor = (hasUseableSpell or (resolvedRow.totalItemCount ~= nil and resolvedRow.totalItemCount > 0)) and
             utils.ActiveBarWarningColor or utils.NoItemColor
     end
 
@@ -1481,7 +1511,7 @@ local function determineIconForNonActiveSpell(resolvedRow)
         name = AddEnchantPrefix(resolvedRow.enchantSlot, name)
     end
 
-    return icon, name, textColor
+    return icon, name, textColor, hasUseableSpell
 end
 
 ---@param row integer
@@ -1489,7 +1519,7 @@ end
 local function resetBuff(row)
     local removedBuff = ConsumableTrackerAddon.addonState.resolvedConfiguration[row]
 
-    local icon, name, textColor = determineIconForNonActiveSpell(removedBuff)
+    local icon, name, textColor, hasUseableSpell = determineIconForNonActiveSpell(removedBuff)
 
     ---@type StateUpdate
     local state = {
@@ -1497,15 +1527,14 @@ local function resetBuff(row)
         name = name,
         icon = icon,
         textColor = textColor,
-        protection = { average = 0, min = 0, max = 0, absorbed = 0 }
+        protection = { average = 0, min = 0, max = 0, absorbed = 0 },
+        desaturateIcon = false
     }
 
     -- Only update itemCount if we have one for the key, otherwise nil
     if removedBuff.totalItemCount ~= nil then
         state.itemCount = removedBuff.totalItemCount
-        state.desaturateIcon = removedBuff.totalItemCount == 0
-    else
-        state.desaturateIcon = false
+        state.desaturateIcon = not hasUseableSpell and removedBuff.totalItemCount == 0
     end
 
     ConsumableTrackerAddon:updateState(row, state)
@@ -1527,6 +1556,7 @@ local function checkEnchants(chargesOnly)
         return {} -- return value ignored here.
     end
 
+    ---@type table<integer,true>
     local foundEnchantsAtRows = {}
 
     local function convertExpiration(msExpiration)
@@ -1554,24 +1584,32 @@ local function checkEnchants(chargesOnly)
                         maximum = (data.enchant and data.enchant.charges) or 0
                     }
 
-                    -- nil-check to satisfy intellisense only
-                    if data.item then
-                        if chargesOnly then
-                            ConsumableTrackerAddon:updateState(data.row, {
-                                charges = charges
-                            })
-                        else
-                            ConsumableTrackerAddon:updateState(data.row, {
-                                charges = charges,
-                                duration = {
-                                    duration = data.enchant.duration * 60, -- provided in minutes
-                                    expirationTime = expiration
-                                },
-                                name = AddEnchantPrefix(slot, data.item.name), -- use the name and icon of the applied item
-                                icon = data.item.icon,
-                                textColor = { r = 1, g = 1, b = 1 }
-                            })
+                    if chargesOnly then
+                        ConsumableTrackerAddon:updateState(data.row, {
+                            charges = charges
+                        })
+                    else
+                        ---@type StateUpdate
+                        local update = {
+                            charges = charges,
+                            duration = {
+                                duration = data.enchant.duration * 60, -- provided in minutes
+                                expirationTime = expiration
+                            },
+                            textColor = { r = 1, g = 1, b = 1 },
+                            desaturateIcon = false
+                        }
+                        if data.item then
+                            -- Use the name and icon of the applied item
+                            update.name = AddEnchantPrefix(slot, data.item.name)
+                            update.icon = data.item.icon
                         end
+                        if data.spell then
+                            -- Use the name and icon of the spell
+                            update.name = AddEnchantPrefix(slot, data.spell.name)
+                            update.icon = data.spell.icon
+                        end
+                        ConsumableTrackerAddon:updateState(data.row, update)
                     end
                 end
             end
@@ -1650,13 +1688,12 @@ local function countItems()
             }
 
             if rowsWithActiveBuffs[row] == nil then
-                local icon, name = determineIconForNonActiveSpell(ConsumableTrackerAddon.addonState
-                    .resolvedConfiguration[row])
+                local icon, name, textColor, hasUseableSpell = determineIconForNonActiveSpell(ConsumableTrackerAddon.addonState
+                .resolvedConfiguration[row])
                 state.name = name
                 state.icon = icon
-                state.textColor = data.totalItemCount > 0 and utils.ActiveBarWarningColor or
-                    utils.NoItemColor
-                state.desaturateIcon = data.totalItemCount == 0
+                state.textColor = textColor
+                state.desaturateIcon = not hasUseableSpell and data.totalItemCount == 0
                 state.fullBar = false
             end
 
@@ -1781,9 +1818,13 @@ local function removeBuffsFromAuras(auraIds)
         for auraInstanceId, spellId in pairs(ConsumableTrackerAddon.addonState.auraInstances) do
             local otherBuff = ConsumableTrackerAddon.addonState.spellIdToResolvedBuff[spellId]
             if otherBuff.row == row then
-                setBuffTimer(otherBuff, C_UnitAuras.GetAuraDataByAuraInstanceID("player", auraInstanceId))
-                replaced = true
-                break
+                -- In all cases, this aura should exist on the player at this point.
+                local replacingAura = C_UnitAuras.GetAuraDataByAuraInstanceID("player", auraInstanceId)
+                if replacingAura then
+                    setBuffTimer(otherBuff, replacingAura)
+                    replaced = true
+                    break
+                end
             end
         end
         if not replaced then
@@ -1843,7 +1884,9 @@ local function checkItemCooldowns()
             if btn.cooldown then
                 local item = btn:GetAttribute("item")
                 if item then
-                    local start, duration, enable, modrate = C_Container.GetItemCooldown(tonumber(item))
+                    ---@type number
+                    local itemAsNumber = tonumber(item)
+                    local start, duration, enable, modrate = C_Container.GetItemCooldown(itemAsNumber)
                     if enable and duration > 0 then
                         btn.cooldown:SetCooldown(start, duration, modrate)
                     else
@@ -1925,6 +1968,7 @@ function ConsumableTrackerAddon:LoadConfiguration(configuration)
     countItems()
     checkBuffs()
     checkEnchants(false)
+    checkItemCooldowns()
 end
 
 ---@param ignoreItemError boolean
@@ -1984,7 +2028,7 @@ local function initConfig()
             ConsumableTrackerConfiguration.playWarningAudio = #ConsumableTrackerConfiguration.alarmSound > 0
         end
 
-        if loadedConfigVersion < 4 then
+        if ConsumableTrackerConfiguration.showIdOnTooltip == nil then
             ConsumableTrackerConfiguration.showIdOnTooltip = true
         end
 
@@ -2019,67 +2063,7 @@ local function initConfig()
             initialProtectionValue = 'avg',
             protectionPortionWarning = 40,
             itemIconSize = 30,
-            trackedBuffs = {
-                {
-                    name = "Demon Armor",
-                    buffs = {
-                        11735
-                    },
-                    warning = 300
-                },
-                {
-                    slot = "mainhand",
-                    enchants = {
-                        20749,
-                        20750
-                    },
-                    name = "Wizard Oil Main-hand"
-                },
-                {
-                    slot = "offhand",
-                    enchants = {
-                        20749,
-                        20750
-                    },
-                    name = "Wizard Oil Off-hand"
-                },
-                {
-                    name = "Elixir of Fortitude",
-                    items = {
-                        3825
-                    }
-                },
-                {
-                    name = "Fire Protection",
-                    items = {
-                        13457,
-                        6049
-                    }
-                },
-                {
-                    name = "Nature Protection",
-                    items = {
-                        13458,
-                        6052
-                    }
-                },
-                {
-                    name = "Food",
-                    items = {
-                        { ids = { 16971, 12215, 12218, 12216, 17222, 18045 }, buff = 19710 },
-                        { ids = { 21023 },                                    buff = 25661 },
-                        { ids = { 20452 },                                    buff = 24799 }
-                    }
-                },
-                {
-                    name = "Blasted Lands",
-                    items = {
-                        8411,
-                        8410,
-                        8412
-                    }
-                }
-            },
+            trackedBuffs = ConsumableTrackerAddon:BuildDefaultConfig(),
             version = currentConfigVersion
         }
 
@@ -2217,6 +2201,27 @@ function ConsumableTrackerAddon:OnInitialize()
     local ACD = LibStub("AceConfigDialog-3.0")
 
     local folder = "Interface\\AddOns\\ConsumableTracker\\sounds\\"
+
+    selectedUnappliedSettings = {
+        hideInCombat = ConsumableTrackerConfiguration.hideInCombat,
+        alarmSound = ConsumableTrackerConfiguration.alarmSound,
+        alarmChannel = ConsumableTrackerConfiguration.alarmChannel,
+        warnInChat = ConsumableTrackerConfiguration.warnInChat,
+        remainingTimeWarning = ConsumableTrackerConfiguration.remainingTimeWarning,
+        rightAlign = ConsumableTrackerConfiguration.rightAlign,
+        rowSize = ConsumableTrackerConfiguration.rowSize,
+        playWarningAudio = ConsumableTrackerConfiguration.playWarningAudio,
+        showIdOnTooltip = ConsumableTrackerConfiguration.showIdOnTooltip,
+        initialProtectionValue = ConsumableTrackerConfiguration.initialProtectionValue,
+        protectionPotionMode = ConsumableTrackerConfiguration.protectionPotionMode,
+        protectionPortionWarning = ConsumableTrackerConfiguration.protectionPortionWarning,
+        itemIconSize = ConsumableTrackerConfiguration.itemIconSize,
+    }
+
+    -- default to first sound; can take this away in later version
+    if #selectedUnappliedSettings.alarmSound == 0 then
+        selectedUnappliedSettings.alarmSound = folder .. "alarm_bell.ogg"
+    end
 
     local options = {
         name = "ConsumableTracker",
@@ -2513,34 +2518,13 @@ function ConsumableTrackerAddon:OnInitialize()
                         order = 170,
                         type = "description",
                         name =
-                        "The warning sound is played when a buff or consumable crosses the warning threshold for remaining duration. The sound is played only once per buff.",
+                        "The warning sound is played when a buff or consumable crosses the warning threshold. The sound is played only once per buff.",
                         width = "full",
                     },
                 },
             }
         }
     }
-
-    selectedUnappliedSettings = {
-        hideInCombat = ConsumableTrackerConfiguration.hideInCombat,
-        alarmSound = ConsumableTrackerConfiguration.alarmSound,
-        alarmChannel = ConsumableTrackerConfiguration.alarmChannel,
-        warnInChat = ConsumableTrackerConfiguration.warnInChat,
-        remainingTimeWarning = ConsumableTrackerConfiguration.remainingTimeWarning,
-        rightAlign = ConsumableTrackerConfiguration.rightAlign,
-        rowSize = ConsumableTrackerConfiguration.rowSize,
-        playWarningAudio = ConsumableTrackerConfiguration.playWarningAudio,
-        showIdOnTooltip = ConsumableTrackerConfiguration.showIdOnTooltip,
-        initialProtectionValue = ConsumableTrackerConfiguration.initialProtectionValue,
-        protectionPotionMode = ConsumableTrackerConfiguration.protectionPotionMode,
-        protectionPortionWarning = ConsumableTrackerConfiguration.protectionPortionWarning,
-        itemIconSize = ConsumableTrackerConfiguration.itemIconSize,
-    }
-
-    -- default to first sound; can take this away in later version
-    if #selectedUnappliedSettings.alarmSound == 0 then
-        selectedUnappliedSettings.alarmSound = folder .. "alarm_bell.ogg"
-    end
 
     frames = buildMainContainers()
     setBuffContainerSize()
@@ -2566,6 +2550,7 @@ function ConsumableTrackerAddon:OnEnable()
     self:RegisterEvent("PLAYER_REGEN_DISABLED")
     self:RegisterEvent("PLAYER_REGEN_ENABLED")
     self:RegisterEvent("COMBAT_LOG_EVENT_UNFILTERED")
+    self:RegisterChatCommand("consumabletracker", "SlashCommand")
 end
 
 function ConsumableTrackerAddon:UpdateSettingsOnClose()
@@ -2583,6 +2568,21 @@ function ConsumableTrackerAddon:UpdateSettingsOnClose()
             end
         end
         self:Print("Cannot update configuration in combat.")
+    end
+end
+
+function ConsumableTrackerAddon:SlashCommand(msg)
+    if msg == "reset" then
+        if not InCombatLockdown() then
+            ConsumableTrackerConfiguration.trackedBuffs = ConsumableTrackerAddon:BuildDefaultConfig()
+            init(false)
+            local className = UnitClass("player")
+            self:Print(string.format("Configuration reset to %s default.", className))
+        else
+            self:Print("Cannot reset configuration in combat.")
+        end
+    else
+        self:Print("Available commands: reset")
     end
 end
 

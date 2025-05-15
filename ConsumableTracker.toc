@@ -1,7 +1,7 @@
 ## Interface: 11507
 ## Title: ConsumableTracker
 ## Notes: Tracks buffs for you.
-## Version: 1.7.0
+## Version: 1.8.0
 
 ## LoadSavedVariablesFirst 1
 ## SavedVariables: ConsumableTrackerWindowPosition
@@ -20,3 +20,4 @@ undoEditBox.lua
 core.lua
 protections.lua
 settings.lua
+defaults.lua
