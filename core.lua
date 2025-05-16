@@ -2575,7 +2575,7 @@ function ConsumableTrackerAddon:SlashCommand(msg)
     if msg == "reset" then
         if not InCombatLockdown() then
             ConsumableTrackerConfiguration.trackedBuffs = ConsumableTrackerAddon:BuildDefaultConfig()
-            init(false)
+            init(true)
             local className = UnitClass("player")
             self:Print(string.format("Configuration reset to %s default.", className))
         else
