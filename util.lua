@@ -314,6 +314,8 @@ ns.mappedEnchantSpells = {
 ---@type table<integer,ResolvedEnchant>
 ns.mappedEnchantItems = {
 
+    [5654]   = { duration = 30, id = 42 },                  -- Instant Toxin
+
     [6947]   = { duration = 30, charges = 40, id = 323 },   -- Instant Poison
     [6949]   = { duration = 30, charges = 55, id = 324 },   -- Instant Poison II
     [6950]   = { duration = 30, charges = 70, id = 325 },   -- Instant Poison III

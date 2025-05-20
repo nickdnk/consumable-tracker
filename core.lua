@@ -1546,7 +1546,7 @@ end
 ---@return table<integer,true>
 local function checkEnchants(chargesOnly)
     if next(ConsumableTrackerAddon.addonState.enchantIdIdToResolvedBuff[utils.ENCHANT_SLOT_MAINHAND]) == nil
-        and next(ConsumableTrackerAddon.addonState.enchantIdIdToResolvedBuff[utils.ENCHANT_SLOT_MAINHAND]) == nil then
+        and next(ConsumableTrackerAddon.addonState.enchantIdIdToResolvedBuff[utils.ENCHANT_SLOT_OFFHAND]) == nil then
         -- No enchants mapped, nothing to do.
         return {}
     end
@@ -1573,12 +1573,6 @@ local function checkEnchants(chargesOnly)
                     -- used to prevent resetting updated rows after this function.
                     foundEnchantsAtRows[data.row] = true
 
-                    local expiration = convertExpiration(
-                        slot == utils.ENCHANT_SLOT_MAINHAND
-                        and mhExpiration
-                        or ohExpiration
-                    )
-
                     ---@type PoisonCharges
                     local charges = {
                         remaining = slot == utils.ENCHANT_SLOT_MAINHAND and mhCharges or ohCharges,
@@ -1595,7 +1589,11 @@ local function checkEnchants(chargesOnly)
                             charges = charges,
                             duration = {
                                 duration = data.enchant.duration * 60, -- provided in minutes
-                                expirationTime = expiration
+                                expirationTime = convertExpiration(
+                                    slot == utils.ENCHANT_SLOT_MAINHAND
+                                    and mhExpiration
+                                    or ohExpiration
+                                )
                             },
                             textColor = { r = 1, g = 1, b = 1 },
                             desaturateIcon = false
@@ -1690,7 +1688,7 @@ local function countItems()
 
             if rowsWithActiveBuffs[row] == nil then
                 local icon, name, textColor, hasUseableSpell = determineIconForNonActiveSpell(ConsumableTrackerAddon.addonState
-                .resolvedConfiguration[row])
+                    .resolvedConfiguration[row])
                 state.name = name
                 state.icon = icon
                 state.textColor = textColor
