@@ -140,6 +140,7 @@ local frames
 ---@field name string
 ---@field icon integer
 ---@field isUseable boolean
+---@field knownById boolean
 
 ---@class ResolvedItem
 ---@field itemID integer
@@ -441,7 +442,7 @@ local function createBar(index, resolvedRow, barCount, rightAlign)
     local function createSpellBtn(idx, parent, spell)
         local btn = createBtn(idx, parent, spell.icon)
         btn:SetAttribute("type", "spell")
-        btn:SetAttribute("spell", spell.spellID)
+        btn:SetAttribute("spell", spell.knownById and spell.spellID or spell.name)
         btn:EnableHighlight()
         btn:SetScript("OnEnter", function(self)
             GameTooltip:SetOwner(self, "ANCHOR_TOPLEFT")
@@ -716,7 +717,7 @@ function ConsumableTrackerAddon:updateState(row, state)
                 warnRemainingDamage = true
             else
                 b.durationText:SetText(utils.FormatDuration(remainingWholeSeconds))
-                value, warningLevel = durationPercentage, (configuredWarningLevel / duration) * 100
+                value, warningLevel = durationPercentage, duration > configuredWarningLevel and ((configuredWarningLevel / duration) * 100) or 0
             end
             b:SetValue(value)
 

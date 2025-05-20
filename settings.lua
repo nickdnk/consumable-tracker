@@ -183,7 +183,7 @@ function ConsumableTrackerAddon:OpenSettings()
   local versionString = headerBG:CreateFontString(nil, "OVERLAY")
   versionString:SetFont(utils.NotoSans, 8)
   versionString:SetPoint("TOPLEFT", header, "BOTTOMLEFT", 1, -1)
-  versionString:SetText(C_AddOns.GetAddOnMetadata(addonName, "Version"))
+  versionString:SetText(string.format("%s by %s", C_AddOns.GetAddOnMetadata(addonName, "Version"), "Nyxito, Nek'Rosh"));
   versionString:SetTextColor(0.7, 0.7, 0.7)
 
   local divider = headerBG:CreateTexture(nil, "OVERLAY")

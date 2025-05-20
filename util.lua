@@ -86,6 +86,21 @@ function ns.utils.ValidateItem(itemId)
     return nil
 end
 
+--We need this to detect rune spells. The normal APIs don't work for it.
+local function IsSpellKnownByName(spellName)
+    for i = 1, 200 do -- Arbitrary upper limit
+        ---@diagnostic disable-next-line: undefined-global
+        local name = GetSpellBookItemName(i, "spell")
+        if not name then
+            return false
+        end
+        if name == spellName then
+            return true
+        end
+    end
+    return false
+end
+
 ---@param spellId integer
 ---@return ResolvedSpell|nil
 function ns.utils.ValidateSpell(spellId)
@@ -95,12 +110,14 @@ function ns.utils.ValidateSpell(spellId)
 
     local spellInfo = C_Spell.GetSpellInfo(spellId)
     if spellInfo then
+        local isKnown = IsSpellKnown(spellInfo.spellID, false)
         ---@type ResolvedSpell
         local spell = {
             spellID = spellInfo.spellID,
             name = spellInfo.name,
             icon = spellInfo.iconID,
-            isUseable = IsSpellKnown(spellInfo.spellID, false)
+            knownById = isKnown,
+            isUseable = isKnown or (ns.isSoD and IsSpellKnownByName(spellInfo.name))
         }
         return spell
     end
@@ -328,9 +345,7 @@ ns.mappedEnchantItems = {
     [7964]   = { duration = 30, id = 483 },                 -- Solid Sharpening Stone
     [12404]  = { duration = 30, id = 1643 },                -- Dense Sharpening Stone
     [18262]  = { duration = 30, id = 2506 },                -- Elemental Sharpening Stone
-    [211845] = { duration = 30, id = 7098 },                -- Blackfathom Sharpening Stone
-    [237810] = { duration = 60, id = 7896 },                -- Weighted Consecrated Sharpening Stone
-    [238241] = { duration = 60, id = 2684 },                -- Consecrated Sharpening Stone
+    [23122]  = { duration = 60, id = 2684 },                -- Consecrated Sharpening Stone
 
     [3239]   = { duration = 30, id = 19 },                  -- Rough Weightstone
     [3240]   = { duration = 30, id = 20 },                  -- Coarse Weightstone
@@ -343,16 +358,60 @@ ns.mappedEnchantItems = {
     [20750]  = { duration = 30, id = 2627 },                -- Wizard Oil
     [20749]  = { duration = 30, id = 2628 },                -- Brilliant Wizard Oil
     [23123]  = { duration = 60, id = 2685 },                -- Blessed Wizard Oil
-    [22522]  = { duration = 60, id = 2678 },                -- Superior Wizard Oil (TBC)
-    [36900]  = { duration = 60, id = 3299 },                -- Exceptional Wizard Oil (WOTLK)
 
     [20745]  = { duration = 30, id = 2624 },                -- Minor Mana Oil
     [20747]  = { duration = 30, id = 2625 },                -- Lesser Mana Oil
     [20748]  = { duration = 30, id = 2629 },                -- Brilliant Mana Oil
     [211848] = { duration = 5, id = 7099 },                 -- Blackfathom Mana Oil
-    [22521]  = { duration = 60, id = 2677 },                -- Superior Mana Oil (TBC)
-    [36899]  = { duration = 60, id = 3298 },                -- Exceptional Mana Oil (WOTLK)
 
     [3829]   = { duration = 30, id = 26 },                  -- Frost Oil
     [3824]   = { duration = 30, id = 25 },                  -- Shadow Oil
 }
+
+local expansionLevel = GetExpansionLevel()
+-- Only SoD has engraving
+---@diagnostic disable-next-line: undefined-global
+if expansionLevel == 0 and (C_Engraving and C_Engraving.IsEngravingEnabled()) then
+    ns.isSoD = true
+    -- These have a new item ID in SoD.
+    ns.mappedEnchantItems[23122] = nil -- Consecrated Sharpening Stone
+    ns.mappedEnchantItems[23123] = nil -- Blessed Wizard Oil
+
+    for k, v in pairs({
+        [226374] = { duration = 30, id = 7542 }, -- Occult Poison I
+        [234444] = { duration = 30, id = 7651 }, -- Occult Poison II
+
+        [217345] = { duration = 30, id = 7254 }, -- Sebacious Poison
+        [217347] = { duration = 30, id = 7256 }, -- Atrophic Poison
+        [217346] = { duration = 30, id = 7255 }, -- Numbing Poison
+
+        [228980] = { duration = 30, id = 7602 }, -- Conductive Shield Coating
+        [233996] = { duration = 30, id = 7650 }, -- Enchanted Repellent
+
+        [232611] = { duration = 30, id = 7644 }, -- Magnificent Trollshine
+        [211845] = { duration = 30, id = 7098 }, -- Blackfathom Sharpening Stone
+        [238241] = { duration = 60, id = 2684 }, -- Consecrated Sharpening Stone (SoD version)
+        [237810] = { duration = 60, id = 7896 }, -- Weighted Consecrated Sharpening Stone
+        [238234] = { duration = 60, id = 2685 }  -- Blessed Wizard Oil (SoD version)
+    }) do
+        ns.mappedEnchantItems[k] = v
+    end
+else
+    ns.isSoD = false
+end
+if expansionLevel >= 1 then
+    for k, v in pairs({
+        [22522] = { duration = 60, id = 2678 }, -- Superior Wizard Oil (TBC)
+        [22521] = { duration = 60, id = 2677 }, -- Superior Mana Oil (TBC)
+    }) do
+        ns.mappedEnchantItems[k] = v
+    end
+end
+if expansionLevel >= 2 then
+    for k, v in pairs({
+        [36900] = { duration = 60, id = 3299 }, -- Exceptional Wizard Oil (WOTLK)
+        [36899] = { duration = 60, id = 3298 }, -- Exceptional Mana Oil (WOTLK)
+    }) do
+        ns.mappedEnchantItems[k] = v
+    end
+end
