@@ -1448,27 +1448,25 @@ local function determineIconForNonActiveSpell(resolvedRow)
     ---@type integer,string,integer,Color
     local icon, name, iconIfNoCount, textColor
 
-    local hasUseableSpell, itemCount = false, 0
+    local hasUseableSpell, itemCount, iconOfFirstUsableSpell = false, 0, nil
     for _, v in ipairs(resolvedRow.buffs) do
         if v.item then
             itemCount = itemCount + 1
         end
-        if v.spell and v.spell.isUseable then
+        if not hasUseableSpell and v.spell and v.spell.isUseable then
             hasUseableSpell = true
+            iconOfFirstUsableSpell = v.spell.icon
         end
     end
 
     if #resolvedRow.buffs > 1 and itemCount == 0 then
-        local b = resolvedRow.buffs[1]
         -- for rows with multiple spells, we use the name
-        -- defined in the configuration and the icon at index 1
+        -- defined in the configuration and the icon of the first spell we can use
         name = resolvedRow.name
-        icon = b.spell.icon
-        textColor = utils.NoItemColor
+        -- If we didn't find a spell we can use, use index 1 icon
+        icon = iconOfFirstUsableSpell or resolvedRow.buffs[1].spell.icon
         -- if any of the spells are castable by self, we set the color to yellow over red.
-        if hasUseableSpell then
-            textColor = utils.ActiveBarWarningColor
-        end
+        textColor = hasUseableSpell and utils.ActiveBarWarningColor or utils.NoItemColor
     else
         for i, buff in ipairs(resolvedRow.buffs) do
             -- break after first find.
@@ -1672,21 +1670,21 @@ local function countItems()
     end
 
     -- Now we can resolve icons and enchant status.
-    local foundEnchants = checkEnchants(false)
-    for row, _ in pairs(foundEnchants) do
+    for row, _ in pairs(checkEnchants(false)) do
         rowsWithActiveBuffs[row] = true
     end
 
     for row, data in ipairs(ConsumableTrackerAddon.addonState.resolvedConfiguration) do
-        -- only update rows with a count, i.e. not spells
-        if data.totalItemCount then
+        -- only update rows with a count, i.e. not spells, or enchant rows, since they can be only spells (shaman imbues)
+        if data.totalItemCount or data.enchantSlot then
             ---@type StateUpdate
             local state = {
-                tooltip = utils.CreateTooltipForRow(data),
+                tooltip = data.totalItemCount and utils.CreateTooltipForRow(data),
                 itemCount = data.totalItemCount,
             }
 
-            if rowsWithActiveBuffs[row] == nil then
+            -- Skip rows with active buffs/enchants
+            if not rowsWithActiveBuffs[row] then
                 local icon, name, textColor, hasUseableSpell = determineIconForNonActiveSpell(ConsumableTrackerAddon.addonState
                     .resolvedConfiguration[row])
                 state.name = name
@@ -1696,7 +1694,10 @@ local function countItems()
                 state.fullBar = false
             end
 
-            ConsumableTrackerAddon:updateState(row, state)
+            -- This might be an empty state object if it's a weapon imbue that is currenctly active.
+            if next(state) then
+                ConsumableTrackerAddon:updateState(row, state)
+            end
         end
     end
 end
