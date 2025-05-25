@@ -664,6 +664,7 @@ function ConsumableTrackerAddon:updateState(row, state)
 
     if state.charges ~= nil then
         wrapper.state.charges = state.charges.maximum > 0 and state.charges or nil
+        wrapper.state.lastWholeSecond = 0 -- trigger update of charges on next frame
     end
 
     if state.itemCount ~= nil then
@@ -887,7 +888,7 @@ function ConsumableTrackerAddon:updateState(row, state)
         onUpdate(bar, wrapper.state.lastWholeSecond, false) -- run script immediately
         bar:SetScript("OnUpdate", function(s)
             local timeLeft = math.ceil(wrapper.state.duration.expirationTime - GetTime())
-            -- state.lastWholeSecond gets set back to 0 on prot pot change, causing immediate update on next frame.
+            -- state.lastWholeSecond gets set back to 0 on prot pot/charges change, causing immediate update on next frame.
             if wrapper.state.lastWholeSecond == 0 or wrapper.state.lastWholeSecond > timeLeft then
                 wrapper.state.lastWholeSecond = timeLeft
                 onUpdate(s, timeLeft, true)
