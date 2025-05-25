@@ -312,7 +312,8 @@ function ConsumableTrackerAddon:BuildDefaultConfig()
                     {
                         name = "Aspect",
                         buffs = {
-                            25296,
+                            -- AQ20 book
+                            IsSpellKnown(25296) and 25296 or 14322,
                             13163,
                             20190,
                             13159,
