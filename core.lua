@@ -1,4 +1,4 @@
-ConsumableTrackerWindowPosition = ConsumableTrackerWindowPosition or { x = 0, y = 0, anchor = "CENTER", width = 190 }
+ConsumableTrackerWindowPosition = ConsumableTrackerWindowPosition or { x = 0, y = 0, width = 190 }
 
 ---@type string
 local addonName, ns = ...
@@ -14,7 +14,7 @@ ConsumableTrackerAddon = LibStub("AceAddon-3.0"):NewAddon("ConsumableTracker", "
 
 local spacing = 1              -- space between rows
 local durationWidth = 32       -- minimum width of the container holding the time remaining text
-local currentConfigVersion = 5 -- for migration purposes, we update this when changing the saved variables
+local currentConfigVersion = 6 -- for migration purposes, we update this when changing the saved variables
 
 --- This keeps track of the current state of the loaded configuration.
 ---@class ConsumableTrackerState
@@ -30,6 +30,7 @@ local currentConfigVersion = 5 -- for migration purposes, we update this when ch
 ---@field enchantIdIdToResolvedBuff table<16|17, table<integer, ResolvedBuff>>
 ---@field resolvedConfiguration ResolvedRow[]
 ---@field rowSelectionOpen boolean
+---@field requiresFrameUpdates boolean
 
 function ConsumableTrackerAddon:resetState()
     if ConsumableTrackerAddon.addonState then
@@ -86,6 +87,7 @@ function ConsumableTrackerAddon:resetState()
         didLoad = false,
         lastSoundPlayed = 0,
         initAfterCombatEnds = false,
+        requiresFrameUpdates = false,
         auraInstances = {},
         bars = {},
         spellIdToResolvedBuff = {},
@@ -118,11 +120,13 @@ local frames
 ---@field warnInChat boolean
 ---@field rowSize integer
 ---@field rightAlign boolean
+---@field mainAnchor 'TOPLEFT'|'BOTTOMLEFT'
 ---@field showIdOnTooltip boolean
 ---@field initialProtectionValue 'min'|'avg'|'max'
 ---@field protectionPotionMode 'auto'|'amount'|'both'
 ---@field protectionPortionWarning number
 ---@field itemIconSize integer
+---@field onlyShowMissingOrWarning boolean
 
 -- The config state that should be persisted
 ---@class ConsumableTrackerConfiguration : CurrentConfiguration
@@ -162,6 +166,7 @@ local frames
 ---@field buffs ResolvedBuff[]
 ---@field totalItemCount integer|nil
 ---@field isSelected boolean
+---@field isMissingOrBelowWarning boolean
 
 ---- Types for raw config to persist, i.e. user input.
 ---@class BuffEnchant
@@ -554,6 +559,81 @@ local function createBar(index, resolvedRow, barCount, rightAlign)
     return wrapper
 end
 
+local function setBuffContainerSize()
+    local minWidth = durationWidth + 1 + ConsumableTrackerConfiguration.rowSize
+    frames.mainConsumablesContainer:SetResizeBounds(minWidth, 100, 400, UIParent:GetHeight())
+    if frames.mainConsumablesContainer:GetWidth() < minWidth then
+        frames.mainConsumablesContainer:SetWidth(minWidth)
+    end
+
+    local rowSelectionOpen = ConsumableTrackerAddon.addonState.rowSelectionOpen
+    frames.minimizeButtonTexture:SetDesaturated(rowSelectionOpen)
+    frames.toggleRowTexture:SetDesaturated(not rowSelectionOpen)
+
+    if ConsumableTrackerConfiguration.collapsed then
+        frames.minimizeButtonTexture:SetTexture("Interface\\ChatFrame\\UI-ChatIcon-ScrollUp-Up")
+        frames.buffContainer:ClearAllPoints()
+        frames.buffContainer:SetHeight(0)
+        frames.mainConsumablesContainer:SetHeight(frames.headerRow:GetHeight())
+        frames.buffContainer:SetClipsChildren(true)
+        frames.resizeButton:Hide()
+    else
+        frames.minimizeButtonTexture:SetTexture("Interface\\ChatFrame\\UI-ChatIcon-ScrollDown-Up")
+
+        if #ConsumableTrackerAddon.addonState.resolvedConfiguration > 0 then
+            local height, hideActive = 0, ConsumableTrackerConfiguration.onlyShowMissingOrWarning
+            for index, v in ipairs(ConsumableTrackerAddon.addonState.resolvedConfiguration) do
+                local wrapper = ConsumableTrackerAddon.addonState.bars[index]
+
+                if rowSelectionOpen and not wrapper.selectionToggle:IsShown() then
+                    wrapper.selectionToggle:Show()
+                elseif not rowSelectionOpen and wrapper.selectionToggle:IsShown() then
+                    wrapper.selectionToggle:Hide()
+                end
+
+                wrapper:ClearAllPoints()
+                wrapper:SetPoint("TOPLEFT", frames.buffContainer, "TOPLEFT", 0, -height)
+                wrapper:SetPoint("RIGHT", frames.buffContainer, "RIGHT")
+                local enableMouse = true
+
+                if rowSelectionOpen or (v.isSelected and (not hideActive or v.isMissingOrBelowWarning)) then
+                    wrapper:SetHeight(ConsumableTrackerConfiguration.rowSize)
+                    wrapper:SetAlpha(1)
+                    height = height + ConsumableTrackerConfiguration.rowSize
+                else
+                    wrapper:SetHeight(1)         -- height 0 does not behave well
+                    wrapper:SetAlpha(0)          -- we use alpha 0 over hide as we need OnUpdate to still fire!
+                    enableMouse = false
+                    wrapper.itemContainer:Hide() -- hide item container if shown while getting the buff
+                end
+                wrapper.itemContainer:EnableMouse(enableMouse)
+                wrapper.hoverFrame:EnableMouse(enableMouse)
+                wrapper.absorbBar:EnableMouse(enableMouse)
+                wrapper.bar:EnableMouse(enableMouse)
+                wrapper:EnableMouse(enableMouse)
+            end
+            frames.mainConsumablesContainer:SetHeight(frames.headerRow:GetHeight() + height)
+            frames.buffContainer:SetHeight(height)
+            frames.buffContainer:SetPoint("TOPLEFT", frames.headerRow, "BOTTOMLEFT")
+            frames.buffContainer:SetPoint("BOTTOMRIGHT", frames.mainConsumablesContainer, "BOTTOMRIGHT")
+        else
+            frames.mainConsumablesContainer:SetHeight(frames.headerRow:GetHeight())
+        end
+        frames.buffContainer:SetClipsChildren(false)
+        frames.resizeButton:Show()
+    end
+    ConsumableTrackerAddon.addonState.requiresFrameUpdates = false
+end
+
+local function attemptToUpdateVisibleRows()
+    if not ConsumableTrackerConfiguration.onlyShowMissingOrWarning or not ConsumableTrackerAddon.addonState.requiresFrameUpdates then
+        return
+    end
+    if not InCombatLockdown() then
+        setBuffContainerSize()
+    end
+end
+
 ---@param row integer
 ---@param state StateUpdate
 function ConsumableTrackerAddon:updateState(row, state)
@@ -669,7 +749,9 @@ function ConsumableTrackerAddon:updateState(row, state)
         )) then
         wrapper.state.duration = state.duration
         ---@param b BuffStatusBar
-        local function onUpdate(b, remainingWholeSeconds)
+        ---@param remainingWholeSeconds integer
+        ---@param updateFrames boolean
+        local function onUpdate(b, remainingWholeSeconds, updateFrames)
             local t = GetTime()
 
             local duration, expirationTime = wrapper.state.duration.duration, wrapper.state.duration.expirationTime
@@ -696,8 +778,10 @@ function ConsumableTrackerAddon:updateState(row, state)
                 protectionPercentage = dmgRemaining / dmgMax * 100
             end
 
+            local resolvedRow = ConsumableTrackerAddon.addonState.resolvedConfiguration[row]
+
             -- Determine warning level, either explicit per row or option default.
-            local configuredWarningLevel = ConsumableTrackerAddon.addonState.resolvedConfiguration[row].warning or
+            local configuredWarningLevel = resolvedRow.warning or
                 ConsumableTrackerConfiguration.remainingTimeWarning
 
             local value, warningLevel
@@ -763,6 +847,13 @@ function ConsumableTrackerAddon:updateState(row, state)
                     utils.ActiveBarWarningColor.g,
                     utils.ActiveBarWarningColor.b
                 )
+                if not resolvedRow.isMissingOrBelowWarning then
+                    resolvedRow.isMissingOrBelowWarning = true
+                    ConsumableTrackerAddon.addonState.requiresFrameUpdates = true
+                    if updateFrames then
+                        attemptToUpdateVisibleRows()
+                    end
+                end
             elseif value > warningLevel and wrapper.state.value <= warningLevel then
                 -- change back to green if we were in the yellow on previous value
                 bar:SetStatusBarColor(
@@ -770,6 +861,15 @@ function ConsumableTrackerAddon:updateState(row, state)
                     utils.ActiveBarColor.g,
                     utils.ActiveBarColor.b
                 )
+                if resolvedRow.isMissingOrBelowWarning then
+                    resolvedRow.isMissingOrBelowWarning = false
+                    ConsumableTrackerAddon.addonState.requiresFrameUpdates = true
+                    if updateFrames then
+                        -- This probably never happens since we pass false here on first load?
+                        -- Unless somehow the duration went up.
+                        attemptToUpdateVisibleRows()
+                    end
+                end
             end
             -- Update state for comparison on next iteration
             wrapper.state.value = value
@@ -779,13 +879,13 @@ function ConsumableTrackerAddon:updateState(row, state)
         -- Remaining time cannot exceed total duration. This happens sometimes with ceil.
         wrapper.state.lastWholeSecond = min(wrapper.state.duration.duration,
             math.ceil(wrapper.state.duration.expirationTime - GetTime()))
-        onUpdate(bar, wrapper.state.lastWholeSecond) -- run script immediately
+        onUpdate(bar, wrapper.state.lastWholeSecond, false) -- run script immediately
         bar:SetScript("OnUpdate", function(s)
             local timeLeft = math.ceil(wrapper.state.duration.expirationTime - GetTime())
             -- state.lastWholeSecond gets set back to 0 on prot pot change, causing immediate update on next frame.
             if wrapper.state.lastWholeSecond == 0 or wrapper.state.lastWholeSecond > timeLeft then
                 wrapper.state.lastWholeSecond = timeLeft
-                onUpdate(s, timeLeft)
+                onUpdate(s, timeLeft, true)
             end
         end)
         bar.durationText:Show()
@@ -802,6 +902,15 @@ function ConsumableTrackerAddon:updateState(row, state)
         wrapper.state.duration = nil
         wrapper.state.value = 0
         wrapper.state.protection = nil
+
+        local resolvedRow = ConsumableTrackerAddon.addonState.resolvedConfiguration[row]
+        if state.fullBar and resolvedRow.isMissingOrBelowWarning then
+            resolvedRow.isMissingOrBelowWarning = false
+            ConsumableTrackerAddon.addonState.requiresFrameUpdates = true
+        elseif not state.fullBar and not resolvedRow.isMissingOrBelowWarning then
+            resolvedRow.isMissingOrBelowWarning = true
+            ConsumableTrackerAddon.addonState.requiresFrameUpdates = true
+        end
     end
 
     if state.textColor then
@@ -810,60 +919,21 @@ function ConsumableTrackerAddon:updateState(row, state)
     end
 end
 
-local function setBuffContainerSize()
-    local minWidth = durationWidth + 1 + ConsumableTrackerConfiguration.rowSize
-    frames.mainConsumablesContainer:SetResizeBounds(minWidth, 100, 400, UIParent:GetHeight())
-    if frames.mainConsumablesContainer:GetWidth() < minWidth then
-        frames.mainConsumablesContainer:SetWidth(minWidth)
-    end
-
-    local rowSelectionOpen = ConsumableTrackerAddon.addonState.rowSelectionOpen
-    frames.minimizeButtonTexture:SetDesaturated(rowSelectionOpen)
-    frames.toggleRowTexture:SetDesaturated(not rowSelectionOpen)
-
-    if ConsumableTrackerConfiguration.collapsed then
-        frames.minimizeButtonTexture:SetTexture("Interface\\ChatFrame\\UI-ChatIcon-ScrollUp-Up")
-        frames.buffContainer:ClearAllPoints()
-        frames.buffContainer:SetHeight(0)
-        frames.mainConsumablesContainer:SetHeight(frames.headerRow:GetHeight())
-        frames.buffContainer:SetClipsChildren(true)
-        frames.resizeButton:Hide()
+local function reanchorMainContainer()
+    local mainConsumablesContainer = frames.mainConsumablesContainer
+    local parentCenterX, parentCenterY = mainConsumablesContainer:GetParent():GetCenter()
+    local x, y = 0, 0
+    if ConsumableTrackerConfiguration.mainAnchor == "TOPLEFT" then
+        x, y = mainConsumablesContainer:GetLeft() - parentCenterX,
+            mainConsumablesContainer:GetTop() - parentCenterY
     else
-        frames.minimizeButtonTexture:SetTexture("Interface\\ChatFrame\\UI-ChatIcon-ScrollDown-Up")
-
-        if #ConsumableTrackerAddon.addonState.resolvedConfiguration > 0 then
-            local height = 0
-            for index, v in ipairs(ConsumableTrackerAddon.addonState.resolvedConfiguration) do
-                local wrapper = ConsumableTrackerAddon.addonState.bars[index]
-
-                if rowSelectionOpen and not wrapper.selectionToggle:IsShown() then
-                    wrapper.selectionToggle:Show()
-                elseif not rowSelectionOpen and wrapper.selectionToggle:IsShown() then
-                    wrapper.selectionToggle:Hide()
-                end
-
-                if v.isSelected or rowSelectionOpen then
-                    wrapper:ClearAllPoints()
-                    wrapper:SetPoint("TOPLEFT", frames.buffContainer, "TOPLEFT", 0, -height)
-                    wrapper:SetPoint("RIGHT", frames.buffContainer, "RIGHT")
-                    wrapper:SetHeight(ConsumableTrackerConfiguration.rowSize)
-                    wrapper:Show()
-                    height = height + ConsumableTrackerConfiguration.rowSize
-                else
-                    wrapper:SetHeight(0)
-                    wrapper:Hide()
-                end
-            end
-            frames.mainConsumablesContainer:SetHeight(frames.headerRow:GetHeight() + height)
-            frames.buffContainer:SetHeight(height)
-            frames.buffContainer:SetPoint("TOPLEFT", frames.headerRow, "BOTTOMLEFT")
-            frames.buffContainer:SetPoint("BOTTOMRIGHT", frames.mainConsumablesContainer, "BOTTOMRIGHT")
-        else
-            frames.mainConsumablesContainer:SetHeight(frames.headerRow:GetHeight())
-        end
-        frames.buffContainer:SetClipsChildren(false)
-        frames.resizeButton:Show()
+        x, y = mainConsumablesContainer:GetLeft() - parentCenterX,
+            mainConsumablesContainer:GetBottom() - parentCenterY
     end
+    mainConsumablesContainer:ClearAllPoints()
+    mainConsumablesContainer:SetPoint(ConsumableTrackerConfiguration.mainAnchor, UIParent, "CENTER", x, y)
+    ConsumableTrackerWindowPosition.x = x
+    ConsumableTrackerWindowPosition.y = y
 end
 
 --- This function is run only once; it creates the UI elements we only create one time.
@@ -910,10 +980,7 @@ local function buildMainContainers()
     end)
     headerRow:SetScript("OnDragStop", function()
         mainConsumablesContainer:StopMovingOrSizing()
-        local p, _, _, x, y = mainConsumablesContainer:GetPoint()
-        ConsumableTrackerWindowPosition.x, ConsumableTrackerWindowPosition.y, ConsumableTrackerWindowPosition.anchor = x,
-            y,
-            p
+        reanchorMainContainer()
     end)
 
     local headerLabelFrame = CreateFrame("Frame", nil, headerRow)
@@ -1129,11 +1196,12 @@ function ConsumableTrackerAddon:ValidateConfiguration(ignoreItemError, config)
 
         ---@type ResolvedRow
         local resolvedRow = {
-            name        = rowData.name,
-            buffs       = {},
-            enchantSlot = nil,
-            warning     = rowData.warning,
-            isSelected  = (not rowData.hidden),
+            name                    = rowData.name,
+            buffs                   = {},
+            enchantSlot             = nil,
+            warning                 = rowData.warning,
+            isSelected              = (not rowData.hidden),
+            isMissingOrBelowWarning = true -- init this to true; assume the buff is not there.
         }
 
         if rowData.slot ~= nil then
@@ -1917,12 +1985,14 @@ local function pollEnchants()
 
     enchantPoller = C_Timer.NewTicker(1, function()
         checkEnchants(true)
+        attemptToUpdateVisibleRows()
     end)
 end
 
 local function stopEnchantPoller()
     if enchantPoller then
         enchantPoller:Cancel()
+        enchantPoller = nil
     end
 end
 
@@ -1963,12 +2033,13 @@ function ConsumableTrackerAddon:LoadConfiguration(configuration)
     -- make sure we never try anything before successful load.
     state.didLoad = true
 
-    -- Sets the height of the parent frame to match the number of rows loaded.
-    setBuffContainerSize()
-    countItems()
+    countItems() -- also checks enchants
     checkBuffs()
-    checkEnchants(false)
     checkItemCooldowns()
+
+    -- Sets the height of the parent frame to match the number of rows loaded, as well as shows/hides rows
+    -- Do this after count/check as we'll know which rows to hide.
+    setBuffContainerSize()
 end
 
 ---@param ignoreItemError boolean
@@ -2027,24 +2098,31 @@ local function initConfig()
             ConsumableTrackerConfiguration.rightAlign = false
             ConsumableTrackerConfiguration.playWarningAudio = #ConsumableTrackerConfiguration.alarmSound > 0
         end
-
-        if ConsumableTrackerConfiguration.showIdOnTooltip == nil then
-            ConsumableTrackerConfiguration.showIdOnTooltip = true
+        if loadedConfigVersion < 5 then
+            if ConsumableTrackerConfiguration.showIdOnTooltip == nil then
+                ConsumableTrackerConfiguration.showIdOnTooltip = true
+            end
+            if not ConsumableTrackerConfiguration.initialProtectionValue then
+                ConsumableTrackerConfiguration.initialProtectionValue = 'avg'
+            end
+            if not ConsumableTrackerConfiguration.protectionPotionMode then
+                ConsumableTrackerConfiguration.protectionPotionMode = 'both'
+            end
+            if not ConsumableTrackerConfiguration.protectionPortionWarning then
+                ConsumableTrackerConfiguration.protectionPortionWarning = 40
+            end
+            if not ConsumableTrackerConfiguration.itemIconSize then
+                ConsumableTrackerConfiguration.itemIconSize = 30
+            end
         end
-
-        if not ConsumableTrackerConfiguration.initialProtectionValue then
-            ConsumableTrackerConfiguration.initialProtectionValue = 'avg'
+        if loadedConfigVersion < 6 then
+            if ConsumableTrackerConfiguration.onlyShowMissingOrWarning == nil then
+                ConsumableTrackerConfiguration.onlyShowMissingOrWarning = false
+            end
+            if not ConsumableTrackerConfiguration.mainAnchor then
+                ConsumableTrackerConfiguration.mainAnchor = "TOPLEFT"
+            end
         end
-        if not ConsumableTrackerConfiguration.protectionPotionMode then
-            ConsumableTrackerConfiguration.protectionPotionMode = 'both'
-        end
-        if not ConsumableTrackerConfiguration.protectionPortionWarning then
-            ConsumableTrackerConfiguration.protectionPortionWarning = 40
-        end
-        if not ConsumableTrackerConfiguration.itemIconSize then
-            ConsumableTrackerConfiguration.itemIconSize = 30
-        end
-
         ConsumableTrackerConfiguration.version = currentConfigVersion
     else
         ---@type ConsumableTrackerConfiguration
@@ -2057,6 +2135,7 @@ local function initConfig()
             remainingTimeWarning = 90,
             showIdOnTooltip = true,
             rightAlign = false,
+            mainAnchor = "TOPLEFT",
             rowSize = 17,
             warnInChat = true,
             protectionPotionMode = 'both',
@@ -2064,6 +2143,7 @@ local function initConfig()
             protectionPortionWarning = 40,
             itemIconSize = 30,
             trackedBuffs = ConsumableTrackerAddon:BuildDefaultConfig(),
+            onlyShowMissingOrWarning = false,
             version = currentConfigVersion
         }
 
@@ -2120,13 +2200,16 @@ function ConsumableTrackerAddon:PLAYER_REGEN_ENABLED()
             end
         end)
         return
+    elseif not InCombatLockdown() then
+        if not frames.mainConsumablesContainer:IsShown() then
+            frames.mainConsumablesContainer:Show()
+        end
+        if ConsumableTrackerAddon.addonState.requiresFrameUpdates then
+            setBuffContainerSize()
+        end
     end
 
     stopEnchantPoller()
-
-    if not InCombatLockdown() and not frames.mainConsumablesContainer:IsShown() then
-        frames.mainConsumablesContainer:Show()
-    end
 end
 
 function ConsumableTrackerAddon:BAG_UPDATE_DELAYED()
@@ -2145,6 +2228,7 @@ function ConsumableTrackerAddon:BAG_UPDATE_DELAYED()
     ConsumableTrackerAddon.addonState.countDebounce = C_Timer.NewTimer(1, function()
         if ConsumableTrackerAddon.addonState.didLoad then
             countItems()
+            attemptToUpdateVisibleRows()
         end
         ConsumableTrackerAddon.addonState.countDebounce = nil
     end)
@@ -2184,6 +2268,7 @@ function ConsumableTrackerAddon:UNIT_AURA(_, target, data)
             end
         end
     end
+    attemptToUpdateVisibleRows()
 end
 
 function ConsumableTrackerAddon:OnInitialize()
@@ -2216,6 +2301,8 @@ function ConsumableTrackerAddon:OnInitialize()
         protectionPotionMode = ConsumableTrackerConfiguration.protectionPotionMode,
         protectionPortionWarning = ConsumableTrackerConfiguration.protectionPortionWarning,
         itemIconSize = ConsumableTrackerConfiguration.itemIconSize,
+        onlyShowMissingOrWarning = ConsumableTrackerConfiguration.onlyShowMissingOrWarning,
+        mainAnchor = ConsumableTrackerConfiguration.mainAnchor
     }
 
     -- default to first sound; can take this away in later version
@@ -2249,6 +2336,19 @@ function ConsumableTrackerAddon:OnInitialize()
                         end,
                         set = function(_, value)
                             selectedUnappliedSettings.hideInCombat = value
+                        end
+                    },
+                    onlyShowMissing = {
+                        order = 6,
+                        type = "toggle",
+                        name = "Hide active buffs",
+                        desc =
+                        "Hides bars for buffs you already have that are above their warning threshold. Note that these bars will not show or hide during combat; the bars will update when you exit combat.",
+                        get = function()
+                            return selectedUnappliedSettings.onlyShowMissingOrWarning
+                        end,
+                        set = function(_, value)
+                            selectedUnappliedSettings.onlyShowMissingOrWarning = value
                         end
                     },
                     showIds = {
@@ -2319,8 +2419,27 @@ function ConsumableTrackerAddon:OnInitialize()
                             selectedUnappliedSettings.rightAlign = value > 0 and true or false
                         end
                     },
-                    initialProtValue = {
+                    mainAnchor = {
                         order = 22,
+                        type = "select",
+                        style = "dropdown",
+                        name = "Main Anchor",
+                        desc =
+                        "Whether to anchor the main container frame at its top or bottom. If anchored at the bottom, the frame will collapse downwards and grow upwards.",
+                        values = {
+                            ["TOPLEFT"] = "Top",
+                            ["BOTTOMLEFT"] = "Bottom",
+                        },
+                        get = function()
+                            return selectedUnappliedSettings.mainAnchor
+                        end,
+                        set = function(_, value)
+                            ---@cast value 'TOPLEFT'|'BOTTOMLEFT'
+                            selectedUnappliedSettings.mainAnchor = value
+                        end
+                    },
+                    initialProtValue = {
+                        order = 23,
                         type = "select",
                         style = "dropdown",
                         name = "Assumed Protection Potion Value",
@@ -2340,7 +2459,7 @@ function ConsumableTrackerAddon:OnInitialize()
                         end
                     },
                     protectionMode = {
-                        order = 23,
+                        order = 24,
                         type = "select",
                         style = "dropdown",
                         name = "Protection Potion Display",
@@ -2536,9 +2655,19 @@ function ConsumableTrackerAddon:OnInitialize()
     end)
 
     frames.mainConsumablesContainer:Show()
-    frames.mainConsumablesContainer:SetPoint(ConsumableTrackerWindowPosition.anchor, UIParent,
-        ConsumableTrackerWindowPosition.anchor,
-        ConsumableTrackerWindowPosition.x, ConsumableTrackerWindowPosition.y)
+    -- Legacy anchoring logic
+    if ConsumableTrackerWindowPosition.anchor then
+        if ConsumableTrackerWindowPosition.anchor == "BOTTOM"
+            or ConsumableTrackerWindowPosition.anchor == "BOTTOMLEFT"
+            or ConsumableTrackerWindowPosition.anchor == "BOTTOMRIGHT" then
+            ConsumableTrackerConfiguration.mainAnchor = "BOTTOMLEFT"
+            selectedUnappliedSettings.mainAnchor = ConsumableTrackerConfiguration.mainAnchor
+        end
+        ConsumableTrackerWindowPosition.x = 0
+        ConsumableTrackerWindowPosition.y = 0
+        ConsumableTrackerWindowPosition.anchor = nil
+    end
+    frames.mainConsumablesContainer:SetPoint(ConsumableTrackerConfiguration.mainAnchor, UIParent, "CENTER", ConsumableTrackerWindowPosition.x, ConsumableTrackerWindowPosition.y)
     frames.mainConsumablesContainer:SetWidth(ConsumableTrackerWindowPosition.width or 190)
 end
 
@@ -2560,6 +2689,7 @@ function ConsumableTrackerAddon:UpdateSettingsOnClose()
             ConsumableTrackerConfiguration[k] = v
         end
         self:LoadConfiguration(nil)
+        reanchorMainContainer() -- if top/bottom anchor was changed, we need to store the correct value
     else
         -- Reset selections as they won't have been applied.
         for k, v in pairs(ConsumableTrackerConfiguration) do
