@@ -801,52 +801,57 @@ function ConsumableTrackerAddon:updateState(row, state)
                 warnRemainingDamage = true
             else
                 b.durationText:SetText(utils.FormatDuration(remainingWholeSeconds))
-                value, warningLevel = durationPercentage, duration > configuredWarningLevel and ((configuredWarningLevel / duration) * 100) or 0
+                value, warningLevel = durationPercentage, ((configuredWarningLevel / duration) * 100)
             end
             b:SetValue(value)
 
             -- Only if previous value was above and current/new value is below do we trigger the alert
             if value > 0 and value <= warningLevel and (wrapper.state.value == 0 or wrapper.state.value > warningLevel) then
                 -- prevent triggering audio and text warnings when closing settings.
-                if ns.settingsClosedAt < t - 0.1 and ConsumableTrackerAddon.addonState.resolvedConfiguration[row].isSelected then
-                    if frames.mainConsumablesContainer:IsShown()
-                        and ConsumableTrackerConfiguration.playWarningAudio
-                        and ConsumableTrackerConfiguration.alarmSound
-                        and #ConsumableTrackerConfiguration.alarmSound > 0 then
-                        -- prevent playing sounds too close to each other.
-                        if ConsumableTrackerAddon.addonState.lastSoundPlayed == 0 or t - ConsumableTrackerAddon.addonState.lastSoundPlayed > 0.3 then
-                            PlaySoundFile(ConsumableTrackerConfiguration.alarmSound,
-                                ConsumableTrackerConfiguration.alarmChannel)
-                            ConsumableTrackerAddon.addonState.lastSoundPlayed = t
-                        end
-                    end
-                    if ConsumableTrackerConfiguration.warnInChat then
-                        local colorRed, colorSpell = { r = 1, g = 0.4, b = 0.4 },
-                            { r = 50 / 255, g = 177 / 255, b = 212 / 255 }
 
-                        if warnRemainingCharges then
-                            utils.PrintWarningText(string.format("%s %s has only %s charges remaining.",
-                                utils.EncapsulateIconString(wrapper.state.icon, 12),
-                                utils.EncapsulateStringInColor(wrapper.state.name, colorSpell),
-                                utils.EncapsulateStringInColor(tostring(wrapper.state.charges.remaining), colorRed)))
-                        elseif warnRemainingDamage then
-                            utils.PrintWarningText(string.format("%s %s has only %s damage remaining.",
-                                utils.EncapsulateIconString(wrapper.state.icon, 12),
-                                utils.EncapsulateStringInColor(wrapper.state.name, colorSpell),
-                                utils.EncapsulateStringInColor(tostring(dmgRemaining), colorRed)))
-                        else
-                            utils.PrintWarningText(string.format("%s %s is running out in %s.",
-                                utils.EncapsulateIconString(wrapper.state.icon, 12),
-                                utils.EncapsulateStringInColor(wrapper.state.name, colorSpell),
-                                utils.EncapsulateStringInColor(utils.FormatDuration(remainingWholeSeconds), colorRed)))
+                -- For buffs that are shorter or equalto the warning level at full duration, we don't emit a warning or sound,
+                -- but we still want to show it if required, so we check this in here!
+                if duration > configuredWarningLevel then
+                     if ns.settingsClosedAt < t - 0.1 and ConsumableTrackerAddon.addonState.resolvedConfiguration[row].isSelected then
+                        if frames.mainConsumablesContainer:IsShown()
+                            and ConsumableTrackerConfiguration.playWarningAudio
+                            and ConsumableTrackerConfiguration.alarmSound
+                            and #ConsumableTrackerConfiguration.alarmSound > 0 then
+                            -- prevent playing sounds too close to each other.
+                            if ConsumableTrackerAddon.addonState.lastSoundPlayed == 0 or t - ConsumableTrackerAddon.addonState.lastSoundPlayed > 0.3 then
+                                PlaySoundFile(ConsumableTrackerConfiguration.alarmSound,
+                                    ConsumableTrackerConfiguration.alarmChannel)
+                                ConsumableTrackerAddon.addonState.lastSoundPlayed = t
+                            end
+                        end
+                        if ConsumableTrackerConfiguration.warnInChat then
+                            local colorRed, colorSpell = { r = 1, g = 0.4, b = 0.4 },
+                                { r = 50 / 255, g = 177 / 255, b = 212 / 255 }
+
+                            if warnRemainingCharges then
+                                utils.PrintWarningText(string.format("%s %s has only %s charges remaining.",
+                                    utils.EncapsulateIconString(wrapper.state.icon, 12),
+                                    utils.EncapsulateStringInColor(wrapper.state.name, colorSpell),
+                                    utils.EncapsulateStringInColor(tostring(wrapper.state.charges.remaining), colorRed)))
+                            elseif warnRemainingDamage then
+                                utils.PrintWarningText(string.format("%s %s has only %s damage remaining.",
+                                    utils.EncapsulateIconString(wrapper.state.icon, 12),
+                                    utils.EncapsulateStringInColor(wrapper.state.name, colorSpell),
+                                    utils.EncapsulateStringInColor(tostring(dmgRemaining), colorRed)))
+                            else
+                                utils.PrintWarningText(string.format("%s %s is running out in %s.",
+                                    utils.EncapsulateIconString(wrapper.state.icon, 12),
+                                    utils.EncapsulateStringInColor(wrapper.state.name, colorSpell),
+                                    utils.EncapsulateStringInColor(utils.FormatDuration(remainingWholeSeconds), colorRed)))
+                            end
                         end
                     end
                 end
                 bar:SetStatusBarColor(
-                    utils.ActiveBarWarningColor.r,
-                    utils.ActiveBarWarningColor.g,
-                    utils.ActiveBarWarningColor.b
-                )
+                        utils.ActiveBarWarningColor.r,
+                        utils.ActiveBarWarningColor.g,
+                        utils.ActiveBarWarningColor.b
+                    )
                 if not resolvedRow.isMissingOrBelowWarning then
                     resolvedRow.isMissingOrBelowWarning = true
                     ConsumableTrackerAddon.addonState.requiresFrameUpdates = true
