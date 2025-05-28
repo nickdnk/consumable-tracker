@@ -10,11 +10,14 @@ local selectedUnappliedSettings
 local utils = ns.utils
 
 ---@class ConsumableTrackerAddon : AceAddon-3.0,AceEvent-3.0,AceConsole-3.0
+---@field addonState ConsumableTrackerState
+---@field protectionPots table<integer, ProtectionPotion>
+---@field frames UIElements
 ConsumableTrackerAddon = LibStub("AceAddon-3.0"):NewAddon("ConsumableTracker", "AceEvent-3.0", "AceConsole-3.0")
 
 local spacing = 1              -- space between rows
 local durationWidth = 32       -- minimum width of the container holding the time remaining text
-local currentConfigVersion = 6 -- for migration purposes, we update this when changing the saved variables
+local currentConfigVersion = 7 -- for migration purposes, we update this when changing the saved variables
 
 --- This keeps track of the current state of the loaded configuration.
 ---@class ConsumableTrackerState
@@ -31,6 +34,19 @@ local currentConfigVersion = 6 -- for migration purposes, we update this when ch
 ---@field resolvedConfiguration ResolvedRow[]
 ---@field rowSelectionOpen boolean
 ---@field requiresFrameUpdates boolean
+---@field requiresVisibilityUpdate boolean
+---@field groupType 'solo'|'party'|'raid'
+
+---@return 'raid'|'party'|'solo'
+local function getGroupType()
+    if IsInRaid() then
+        return 'raid'
+    end
+    if IsInGroup() then
+        return 'party'
+    end
+    return 'solo'
+end
 
 function ConsumableTrackerAddon:resetState()
     if ConsumableTrackerAddon.addonState then
@@ -88,6 +104,7 @@ function ConsumableTrackerAddon:resetState()
         lastSoundPlayed = 0,
         initAfterCombatEnds = false,
         requiresFrameUpdates = false,
+        requiresVisibilityUpdate = false,
         auraInstances = {},
         bars = {},
         spellIdToResolvedBuff = {},
@@ -96,7 +113,8 @@ function ConsumableTrackerAddon:resetState()
             [utils.ENCHANT_SLOT_OFFHAND] = {}
         },
         resolvedConfiguration = {},
-        rowSelectionOpen = false
+        rowSelectionOpen = false,
+        groupType = getGroupType()
     }
 end
 
@@ -109,7 +127,6 @@ end
 ---@field toggleRowTexture Texture
 ---@field resizeButton Button
 ---@field headerRow Frame
-local frames
 
 ---@class CurrentConfiguration
 ---@field alarmSound string
@@ -127,12 +144,14 @@ local frames
 ---@field protectionPortionWarning number
 ---@field itemIconSize integer
 ---@field onlyShowMissingOrWarning boolean
+---@field mainVisibility 'always'|'raid_party'|'raid'
 
 -- The config state that should be persisted
 ---@class ConsumableTrackerConfiguration : CurrentConfiguration
 ---@field collapsed boolean
 ---@field trackedBuffs BuffConfig[]
 ---@field version integer
+---@field minimap any
 
 ---@class ResolvedEnchant
 ---@field id integer
@@ -250,6 +269,29 @@ local frames
 ---@class ItemContainer : Frame
 ---@field buttons BarButton[]
 
+local function determineVisibility()
+
+    ---@return boolean
+    local function shouldBeVisible()
+        local groupType = ConsumableTrackerAddon.addonState.groupType
+        if ConsumableTrackerConfiguration.mainVisibility == 'raid_party' and (groupType == 'raid' or groupType == 'party') then
+            return true
+        end
+        if ConsumableTrackerConfiguration.mainVisibility == 'raid' and groupType == 'raid' then
+            return true
+        end
+        return ConsumableTrackerConfiguration.mainVisibility == 'always'
+    end
+
+    local visible = shouldBeVisible()
+    if ConsumableTrackerAddon.frames.mainConsumablesContainer:IsShown() and not visible then
+        ConsumableTrackerAddon.frames.mainConsumablesContainer:Hide()
+    elseif not ConsumableTrackerAddon.frames.mainConsumablesContainer:IsShown() and visible then
+        ConsumableTrackerAddon.frames.mainConsumablesContainer:Show()
+    end
+    ConsumableTrackerAddon.addonState.requiresVisibilityUpdate = false
+end
+
 ---@param wrapper BuffBarWrapper
 ---@param rightAlign boolean
 ---@param showProtectionBar boolean
@@ -294,7 +336,7 @@ end
 ---@return BuffBarWrapper
 local function createBar(index, resolvedRow, barCount, rightAlign)
     ---@type BuffBarWrapper
-    local wrapper = CreateFrame("Frame", nil, frames.buffContainer)
+    local wrapper = CreateFrame("Frame", nil, ConsumableTrackerAddon.frames.buffContainer)
     wrapper.index = index
 
     ---@type BuffStatusBar
@@ -561,6 +603,7 @@ end
 
 local function setBuffContainerSize()
     local minWidth = durationWidth + 1 + ConsumableTrackerConfiguration.rowSize
+    local frames = ConsumableTrackerAddon.frames
     frames.mainConsumablesContainer:SetResizeBounds(minWidth, 100, 400, UIParent:GetHeight())
     if frames.mainConsumablesContainer:GetWidth() < minWidth then
         frames.mainConsumablesContainer:SetWidth(minWidth)
@@ -813,8 +856,8 @@ function ConsumableTrackerAddon:updateState(row, state)
                 -- For buffs that are shorter or equalto the warning level at full duration, we don't emit a warning or sound,
                 -- but we still want to show it if required, so we check this in here!
                 if duration > configuredWarningLevel then
-                     if ns.settingsClosedAt < t - 0.1 and ConsumableTrackerAddon.addonState.resolvedConfiguration[row].isSelected then
-                        if frames.mainConsumablesContainer:IsShown()
+                    if ns.settingsClosedAt < t - 0.1 and ConsumableTrackerAddon.addonState.resolvedConfiguration[row].isSelected then
+                        if ConsumableTrackerAddon.frames.mainConsumablesContainer:IsShown()
                             and ConsumableTrackerConfiguration.playWarningAudio
                             and ConsumableTrackerConfiguration.alarmSound
                             and #ConsumableTrackerConfiguration.alarmSound > 0 then
@@ -849,10 +892,10 @@ function ConsumableTrackerAddon:updateState(row, state)
                     end
                 end
                 bar:SetStatusBarColor(
-                        utils.ActiveBarWarningColor.r,
-                        utils.ActiveBarWarningColor.g,
-                        utils.ActiveBarWarningColor.b
-                    )
+                    utils.ActiveBarWarningColor.r,
+                    utils.ActiveBarWarningColor.g,
+                    utils.ActiveBarWarningColor.b
+                )
                 if not resolvedRow.isMissingOrBelowWarning then
                     resolvedRow.isMissingOrBelowWarning = true
                     ConsumableTrackerAddon.addonState.requiresFrameUpdates = true
@@ -926,7 +969,7 @@ function ConsumableTrackerAddon:updateState(row, state)
 end
 
 local function reanchorMainContainer()
-    local mainConsumablesContainer = frames.mainConsumablesContainer
+    local mainConsumablesContainer = ConsumableTrackerAddon.frames.mainConsumablesContainer
     local parentCenterX, parentCenterY = mainConsumablesContainer:GetParent():GetCenter()
     local x, y = 0, 0
     if ConsumableTrackerConfiguration.mainAnchor == "TOPLEFT" then
@@ -1013,7 +1056,7 @@ local function buildMainContainers()
     settingsBtn:SetSize(15, 15)
     settingsBtn:SetPoint("RIGHT")
     settingsBtn:SetScript("OnClick", function()
-        ConsumableTrackerAddon:OpenSettings()
+        ConsumableTrackerAddon:ShowSettingsDropdownMenu()
     end)
     settingsBtn:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square")
     settingsBtn:SetScript("OnEnter", function()
@@ -1075,6 +1118,42 @@ local function buildMainContainers()
         resizeButton = resizeButton,
         toggleRowTexture = rowToggleTexture,
     }
+end
+
+function ConsumableTrackerAddon:ShowSettingsDropdownMenu()
+    local menuFrame = CreateFrame("Frame", nil, UIParent, "UIDropDownMenuTemplate")
+
+    local function InitMenu(_, level)
+        if level ~= 1 then return end
+
+        local title = UIDropDownMenu_CreateInfo()
+        title.text = "ConsumableTracker"
+        title.isTitle = true
+        title.notCheckable = true
+        UIDropDownMenu_AddButton(title, level)
+
+        local settings = UIDropDownMenu_CreateInfo()
+        settings.text = "Addon Settings"
+        settings.func = function()
+            ConsumableTrackerAddon:OpenBlizzardSettings()
+            menuFrame:ClearAllPoints()
+            menuFrame:SetParent(nil)
+        end
+        settings.notCheckable = true
+        UIDropDownMenu_AddButton(settings, level)
+
+        local conf = UIDropDownMenu_CreateInfo()
+        conf.text = "Edit Configuration"
+        conf.func = function()
+            menuFrame:ClearAllPoints()
+            menuFrame:SetParent(nil)
+            ConsumableTrackerAddon:OpenSettings()
+        end
+        conf.notCheckable = true
+        UIDropDownMenu_AddButton(conf, level)
+    end
+    UIDropDownMenu_Initialize(menuFrame, InitMenu, "MENU")
+    ToggleDropDownMenu(1, nil, menuFrame, "cursor", 0, 0)
 end
 
 function ConsumableTrackerAddon:ToggleCollapse()
@@ -2077,6 +2156,7 @@ local function init(ignoreItemError)
     else
         ConsumableTrackerAddon:LoadConfiguration(configuration)
     end
+    determineVisibility()
 end
 
 local function initConfig()
@@ -2129,6 +2209,16 @@ local function initConfig()
                 ConsumableTrackerConfiguration.mainAnchor = "TOPLEFT"
             end
         end
+        if loadedConfigVersion < 7 then
+            if not ConsumableTrackerConfiguration.mainVisibility then
+                ConsumableTrackerConfiguration.mainVisibility = 'always'
+            end
+            if not ConsumableTrackerConfiguration.minimap then
+                ConsumableTrackerConfiguration.minimap = {
+                    hide = false
+                }
+            end
+        end
         ConsumableTrackerConfiguration.version = currentConfigVersion
     else
         ---@type ConsumableTrackerConfiguration
@@ -2150,7 +2240,11 @@ local function initConfig()
             itemIconSize = 30,
             trackedBuffs = ConsumableTrackerAddon:BuildDefaultConfig(),
             onlyShowMissingOrWarning = false,
-            version = currentConfigVersion
+            version = currentConfigVersion,
+            mainVisibility = 'always',
+            minimap = {
+                hide = false
+            }
         }
 
         ConsumableTrackerConfiguration = sample
@@ -2191,7 +2285,7 @@ function ConsumableTrackerAddon:PLAYER_REGEN_DISABLED()
             setBuffContainerSize()
         end
         if ConsumableTrackerConfiguration.hideInCombat then
-            frames.mainConsumablesContainer:Hide()
+            ConsumableTrackerAddon.frames.mainConsumablesContainer:Hide()
         end
     end
 end
@@ -2207,9 +2301,7 @@ function ConsumableTrackerAddon:PLAYER_REGEN_ENABLED()
         end)
         return
     elseif not InCombatLockdown() then
-        if not frames.mainConsumablesContainer:IsShown() then
-            frames.mainConsumablesContainer:Show()
-        end
+        determineVisibility() -- always call this because of "hide in combat" feature.
         if ConsumableTrackerAddon.addonState.requiresFrameUpdates then
             setBuffContainerSize()
         end
@@ -2238,6 +2330,20 @@ function ConsumableTrackerAddon:BAG_UPDATE_DELAYED()
         end
         ConsumableTrackerAddon.addonState.countDebounce = nil
     end)
+end
+
+function ConsumableTrackerAddon:GROUP_ROSTER_UPDATE()
+    local groupType = getGroupType()
+    if ConsumableTrackerAddon.addonState.groupType == groupType then
+        -- No changes
+        return
+    end
+    ConsumableTrackerAddon.addonState.groupType = groupType
+    if not InCombatLockdown() then
+        determineVisibility()
+    else
+        ConsumableTrackerAddon.addonState.requiresVisibilityUpdate = true
+    end
 end
 
 function ConsumableTrackerAddon:BAG_UPDATE_COOLDOWN()
@@ -2290,6 +2396,31 @@ function ConsumableTrackerAddon:OnInitialize()
 
     local AC = LibStub("AceConfig-3.0")
     local ACD = LibStub("AceConfigDialog-3.0")
+    local LDB = LibStub("LibDataBroker-1.1")
+    local LDBIcon = LibStub("LibDBIcon-1.0")
+
+    -- Create data object
+    local minimapButton = LDB:NewDataObject("ConsumableTracker", {
+        type = "launcher",
+        icon = "Interface\\Icons\\Ability_paladin_beaconoflight",
+        OnClick = function(_, button)
+            if button == "RightButton" then
+                ConsumableTrackerAddon:OpenBlizzardSettings()
+            else
+                ConsumableTrackerAddon:OpenSettings()
+            end
+        end,
+        OnTooltipShow = function(tooltip)
+            tooltip:AddLine(string.format("%s %s", addonName, C_AddOns.GetAddOnMetadata(addonName, "Version")))
+            tooltip:AddLine("")
+            tooltip:AddLine(string.format("%s | Open consumable configuration",
+                utils.EncapsulateStringInColor("Left-click", { r = 0, g = 1, b = 1 })))
+            tooltip:AddLine(string.format("%s | Open addon settings",
+                utils.EncapsulateStringInColor("Right-click", { r = 0, g = 1, b = 1 })))
+        end
+    })
+
+    LDBIcon:Register("MyAddon", minimapButton, ConsumableTrackerConfiguration.minimap)
 
     local folder = "Interface\\AddOns\\ConsumableTracker\\sounds\\"
 
@@ -2308,7 +2439,8 @@ function ConsumableTrackerAddon:OnInitialize()
         protectionPortionWarning = ConsumableTrackerConfiguration.protectionPortionWarning,
         itemIconSize = ConsumableTrackerConfiguration.itemIconSize,
         onlyShowMissingOrWarning = ConsumableTrackerConfiguration.onlyShowMissingOrWarning,
-        mainAnchor = ConsumableTrackerConfiguration.mainAnchor
+        mainAnchor = ConsumableTrackerConfiguration.mainAnchor,
+        mainVisibility = ConsumableTrackerConfiguration.mainVisibility
     }
 
     -- default to first sound; can take this away in later version
@@ -2329,8 +2461,28 @@ function ConsumableTrackerAddon:OnInitialize()
                     headerLayout = {
                         order = 0,
                         type = "header",
-                        name = "Layout & Display",
+                        name = "Visibility & Display",
                         width = "full",
+                    },
+                    showInParty = {
+                        order = 4,
+                        type = "select",
+                        style = "dropdown",
+                        name = "Visibility",
+                        desc =
+                        "When to show the addon. If the addon is hidden, alerts will not fire either.\n\nType '/ct show' to bring the addon back without being in a group.\n\nType '/ct settings' to bring up the settings.",
+                        values = {
+                            ['always'] = "Always show",
+                            ['raid_party'] = "Show in party or raid",
+                            ['raid'] = "Show in raid",
+                        },
+                        get = function()
+                            return selectedUnappliedSettings.mainVisibility
+                        end,
+                        set = function(_, value)
+                            ---@cast value 'always'|'raid'|'raid_party'
+                            selectedUnappliedSettings.mainVisibility = value
+                        end
                     },
                     hideInCombat = {
                         order = 5,
@@ -2369,6 +2521,12 @@ function ConsumableTrackerAddon:OnInitialize()
                             selectedUnappliedSettings.showIdOnTooltip = value
                         end
                     },
+                    sizeAnchorHeader = {
+                        order = 11,
+                        type = "header",
+                        name = "Size & Anchors",
+                        width = "full",
+                    },
                     spacer1 = {
                         order = 12,
                         type = "description",
@@ -2382,7 +2540,7 @@ function ConsumableTrackerAddon:OnInitialize()
                         max = 30,
                         step = 1,
                         name = "Row Size",
-                        desc = "The size of the icons and height of the buff bars.",
+                        desc = "The size of the icons and height of the buff duration bars.",
                         get = function()
                             return selectedUnappliedSettings.rowSize
                         end,
@@ -2398,7 +2556,7 @@ function ConsumableTrackerAddon:OnInitialize()
                         max = 40,
                         step = 1,
                         name = "Item Icon Size",
-                        desc = "The size of the clickable item icons.",
+                        desc = "The size of the clickable item icons in the fold-out menu.",
                         get = function()
                             return selectedUnappliedSettings.itemIconSize
                         end,
@@ -2412,7 +2570,8 @@ function ConsumableTrackerAddon:OnInitialize()
                         type = "select",
                         style = "dropdown",
                         name = "Icon Anchor",
-                        desc = "Whether to anchor icons to the left or right of the buff duration bars.",
+                        desc =
+                        "Whether to anchor icons and the foldout-menu to the left or right of the buff duration bars.",
                         values = {
                             [0] = "Left",
                             [1] = "Right",
@@ -2431,7 +2590,7 @@ function ConsumableTrackerAddon:OnInitialize()
                         style = "dropdown",
                         name = "Main Anchor",
                         desc =
-                        "Whether to anchor the main container frame at its top or bottom. If anchored at the bottom, the frame will collapse downwards and grow upwards.",
+                        "Whether to anchor the main container frame at its top or bottom.\n\nIf anchored at the bottom, the frame will collapse downwards and grow upwards.\n\nIf anchored at the top, the frame will collapse upwards and grow downwards.",
                         values = {
                             ["TOPLEFT"] = "Top",
                             ["BOTTOMLEFT"] = "Bottom",
@@ -2444,8 +2603,14 @@ function ConsumableTrackerAddon:OnInitialize()
                             selectedUnappliedSettings.mainAnchor = value
                         end
                     },
-                    initialProtValue = {
+                    protectionPotionsHeader = {
                         order = 23,
+                        type = "header",
+                        name = "Protection Potions",
+                        width = "full",
+                    },
+                    initialProtValue = {
+                        order = 24,
                         type = "select",
                         style = "dropdown",
                         name = "Assumed Protection Potion Value",
@@ -2465,7 +2630,7 @@ function ConsumableTrackerAddon:OnInitialize()
                         end
                     },
                     protectionMode = {
-                        order = 24,
+                        order = 25,
                         type = "select",
                         style = "dropdown",
                         name = "Protection Potion Display",
@@ -2483,8 +2648,15 @@ function ConsumableTrackerAddon:OnInitialize()
                             ---@cast value 'auto'|'amount'|'both'
                             selectedUnappliedSettings.protectionPotionMode = value
                         end
-                    },
-                    warningLevelsHeader = {
+                    }
+                },
+            },
+            sounds = {
+                type = "group",
+                name = "Sounds & Warnings",
+                order = 1,
+                args = {
+                    headerWarnings = {
                         order = 30,
                         type = "header",
                         name = "Warning Levels",
@@ -2531,7 +2703,7 @@ function ConsumableTrackerAddon:OnInitialize()
                         min = 0,
                         max = 600,
                         step = 1,
-                        name = "Warning Threshold",
+                        name = "Duration Warning Threshold",
                         desc =
                         "The threshold at which to color a row yellow and optionally emit a sound or text warning, given in remaining seconds. Set to 0 to disable. This can be overridden per buff by specifying a 'warning' property in the configuration.",
                         get = function()
@@ -2651,16 +2823,15 @@ function ConsumableTrackerAddon:OnInitialize()
         }
     }
 
-    frames = buildMainContainers()
+    ConsumableTrackerAddon.frames = buildMainContainers()
     setBuffContainerSize()
 
     AC:RegisterOptionsTable("ConsumableTracker", options)
-    frames.optionsFrame, frames.optionsFrameId = ACD:AddToBlizOptions("ConsumableTracker", "ConsumableTracker")
-    frames.optionsFrame:HookScript("OnHide", function()
+    ConsumableTrackerAddon.frames.optionsFrame, ConsumableTrackerAddon.frames.optionsFrameId = ACD:AddToBlizOptions("ConsumableTracker")
+    ConsumableTrackerAddon.frames.optionsFrame:HookScript("OnHide", function()
         self:UpdateSettingsOnClose()
     end)
 
-    frames.mainConsumablesContainer:Show()
     -- Legacy anchoring logic
     if ConsumableTrackerWindowPosition.anchor then
         if ConsumableTrackerWindowPosition.anchor == "BOTTOM"
@@ -2673,8 +2844,10 @@ function ConsumableTrackerAddon:OnInitialize()
         ConsumableTrackerWindowPosition.y = 0
         ConsumableTrackerWindowPosition.anchor = nil
     end
-    frames.mainConsumablesContainer:SetPoint(ConsumableTrackerConfiguration.mainAnchor, UIParent, "CENTER", ConsumableTrackerWindowPosition.x, ConsumableTrackerWindowPosition.y)
-    frames.mainConsumablesContainer:SetWidth(ConsumableTrackerWindowPosition.width or 190)
+    ConsumableTrackerAddon.frames.mainConsumablesContainer:SetPoint(ConsumableTrackerConfiguration.mainAnchor, UIParent, "CENTER",
+        ConsumableTrackerWindowPosition.x, ConsumableTrackerWindowPosition.y)
+    ConsumableTrackerAddon.frames.mainConsumablesContainer:SetWidth(ConsumableTrackerWindowPosition.width or 190)
+    determineVisibility()
 end
 
 function ConsumableTrackerAddon:OnEnable()
@@ -2685,7 +2858,9 @@ function ConsumableTrackerAddon:OnEnable()
     self:RegisterEvent("PLAYER_REGEN_DISABLED")
     self:RegisterEvent("PLAYER_REGEN_ENABLED")
     self:RegisterEvent("COMBAT_LOG_EVENT_UNFILTERED")
+    self:RegisterEvent("GROUP_ROSTER_UPDATE")
     self:RegisterChatCommand("consumabletracker", "SlashCommand")
+    self:RegisterChatCommand("ct", "SlashCommand")
 end
 
 function ConsumableTrackerAddon:UpdateSettingsOnClose()
@@ -2696,6 +2871,7 @@ function ConsumableTrackerAddon:UpdateSettingsOnClose()
         end
         self:LoadConfiguration(nil)
         reanchorMainContainer() -- if top/bottom anchor was changed, we need to store the correct value
+        determineVisibility()
     else
         -- Reset selections as they won't have been applied.
         for k, v in pairs(ConsumableTrackerConfiguration) do
@@ -2713,12 +2889,24 @@ function ConsumableTrackerAddon:SlashCommand(msg)
             ConsumableTrackerConfiguration.trackedBuffs = ConsumableTrackerAddon:BuildDefaultConfig()
             init(true)
             local className = UnitClass("player")
-            self:Print(string.format("Configuration reset to %s default.", className))
+            self:Print(string.format("Configuration reset to %s default.", utils.EncapsulateStringInColor(className, { r = 1, g = 1, b = 0 })))
         else
             self:Print("Cannot reset configuration in combat.")
         end
+    elseif msg == "show" then
+        if not InCombatLockdown() then
+            if not ConsumableTrackerAddon.frames.mainConsumablesContainer:IsShown() then
+                ConsumableTrackerAddon.frames.mainConsumablesContainer:Show()
+            end
+        else
+            self:Print("Cannot show or hide in combat.")
+        end
+    elseif msg == "settings" then
+        ConsumableTrackerAddon:OpenBlizzardSettings()
+    elseif msg == "config" then
+        ConsumableTrackerAddon:OpenSettings()
     else
-        self:Print("Available commands: reset")
+        self:Print("Available commands: reset, show, settings, config")
     end
 end
 

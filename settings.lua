@@ -55,6 +55,26 @@ local function checkConfiguration(inputObject, ignoreItemError)
   shouldEnableSaveButton()
 end
 
+function ConsumableTrackerAddon:OpenBlizzardSettings()
+  local acd = LibStub("AceConfigDialog-3.0")
+    -- Only hook the OnHide functon once, as the frame remains.
+  local widget = acd.OpenFrames["ConsumableTracker"]
+  if widget and widget.frame and widget.frame:IsShown() then
+     widget.frame:Hide()
+     return
+  end
+  acd:Open("ConsumableTracker")
+  widget = acd.OpenFrames["ConsumableTracker"]
+  if widget and widget.frame then
+    if not widget._wasHooked then
+      widget._wasHooked = true
+      widget.frame:HookScript("OnHide", function()
+        ConsumableTrackerAddon:UpdateSettingsOnClose()
+      end)
+    end
+  end
+end
+
 ---@param save boolean
 local function closeSettings(save)
   if not mainConfigPanel then
@@ -132,13 +152,12 @@ function ConsumableTrackerAddon:OpenSettings()
   end)
 
   mainConfigPanel:SetBackdrop({
-    bgFile = "Interface\\FrameGeneral\\UI-Background-Marble",
-    edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border",
-    tile = true,
-    tileSize = 100,
-    edgeSize = 10,
-    insets = { left = 2, right = 2, top = 2, bottom = 2 }
+    bgFile = "Interface\\Buttons\\WHITE8x8",
+    tile = false,
+    insets = { left = 1, right = 1, top = 1, bottom = 1 }
   })
+  mainConfigPanel:SetBackdropColor(0, 0, 0, 0.9) -- r, g, b, alpha
+  mainConfigPanel:SetBackdropBorderColor(0, 0, 0, 1)
 
   -- Header container
   local headerBG = CreateFrame("Frame", nil, mainConfigPanel, "BackdropTemplate")
@@ -154,27 +173,6 @@ function ConsumableTrackerAddon:OpenSettings()
     closeSettings(false)
   end)
 
-  local settingsBtn = CreateFrame("Button", nil, mainConfigPanel, "UIPanelButtonTemplate")
-  settingsBtn:SetSize(64, 24)
-  settingsBtn:SetFrameLevel(51)
-  settingsBtn:SetText("Options")
-  settingsBtn:SetPoint("RIGHT", closeBtn, "LEFT", -2, 0)
-  settingsBtn:SetScript("OnClick", function()
-    local acd = LibStub("AceConfigDialog-3.0")
-    acd:Open("ConsumableTracker")
-
-    -- Only hook the OnHide functon once, as the frame remains.
-    local widget = acd.OpenFrames["ConsumableTracker"]
-    if widget and widget.frame then
-      if not widget._wasHooked then
-        widget._wasHooked = true
-        widget.frame:HookScript("OnHide", function()
-          ConsumableTrackerAddon:UpdateSettingsOnClose()
-        end)
-      end
-    end
-  end)
-
   local header = headerBG:CreateFontString(nil, "OVERLAY")
   header:SetFont(utils.NotoSans, 12)
   header:SetPoint("TOPLEFT", 10, -5)
@@ -188,8 +186,8 @@ function ConsumableTrackerAddon:OpenSettings()
 
   local divider = headerBG:CreateTexture(nil, "OVERLAY")
   divider:SetTexture("Interface\\Buttons\\WHITE8x8")
-  divider:SetPoint("BOTTOMLEFT", headerBG, "BOTTOMLEFT", 3, 0)
-  divider:SetPoint("BOTTOMRIGHT", headerBG, "BOTTOMRIGHT", -3, 0)
+  divider:SetPoint("BOTTOMLEFT", headerBG, "BOTTOMLEFT", 2, 0)
+  divider:SetPoint("BOTTOMRIGHT", headerBG, "BOTTOMRIGHT", -2, 0)
   divider:SetHeight(2)
   divider:SetVertexColor(0.2, 0.2, 0.2, 0.5)
 

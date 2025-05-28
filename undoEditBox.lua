@@ -19,22 +19,31 @@ local utils = ns.utils
 ---@param initialText string
 ---@return UndoEditBox
 function CreateUndoEditBox(parent, topAnchor, bottomAnchor, initialText)
-    local borderWidth = 3
+    local borderWidth = 2
 
     ---@type UndoEditBox
     local scrollContainer = CreateFrame("Frame", nil, parent, "BackdropTemplate")
     scrollContainer:SetBackdrop({
         bgFile = "Interface\\Buttons\\WHITE8x8",
-        edgeFile = "Interface/Tooltips/UI-Tooltip-Border",
         edgeSize = 12,
         insets = { left = borderWidth, right = borderWidth, top = borderWidth, bottom = borderWidth },
     })
-    scrollContainer:SetBackdropColor(0, 0, 0, 1)
+    scrollContainer:SetBackdropColor(0, 0, 0, 0.8)
     scrollContainer:SetClipsChildren(true)
 
     -- you should think we could do this outside creating the frame, but it has to be done before adding the scroll children
     scrollContainer:SetPoint("TOPLEFT", topAnchor, "BOTTOMLEFT", 20, -18)
     scrollContainer:SetPoint("BOTTOMRIGHT", bottomAnchor, "BOTTOMRIGHT", -20, 60)
+
+    local border = CreateFrame("Frame", nil, scrollContainer, "BackdropTemplate")
+    border:SetPoint("TOPLEFT", -1, 1)
+    border:SetPoint("BOTTOMRIGHT", 1, -1)
+    border:SetBackdrop({
+        bgFile = "Interface\\Buttons\\WHITE8x8",
+    })
+    border:SetBackdropColor(0.1, 0.1, 0.1, 1)
+
+    scrollContainer:SetFrameLevel(border:GetFrameLevel() + 1)
 
     scrollContainer.previousCursor = 0
     scrollContainer.previousOffset = 0
