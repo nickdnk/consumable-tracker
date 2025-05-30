@@ -3,6 +3,8 @@ ConsumableTrackerWindowPosition = ConsumableTrackerWindowPosition or { x = 0, y 
 ---@type string
 local addonName, ns = ...
 
+BINDING_NAME_CONSUMABLETRACKER_TOGGLECOLLAPSE = "Collapse buff container"
+
 ---@type CurrentConfiguration
 local selectedUnappliedSettings
 
@@ -269,8 +271,36 @@ end
 ---@class ItemContainer : Frame
 ---@field buttons BarButton[]
 
-local function determineVisibility()
+local keybindCommand = "CONSUMABLETRACKER_TOGGLECOLLAPSE"
 
+---@param newKey string?
+local function setKeybind(newKey)
+
+    for i = 1, GetNumBindings() do
+        local cmd, _, key1, _ = GetBinding(i)
+        if cmd == keybindCommand then
+            if key1 then SetBinding(key1, nil) end
+        end
+    end
+
+    if newKey and newKey ~= "" then
+        SetBinding(newKey, keybindCommand)
+    end
+
+    SaveBindings(GetCurrentBindingSet())
+end
+
+---@return string?
+local function getKeybind()
+    for i = 1, GetNumBindings() do
+        local cmd, _, key1, _ = GetBinding(i)
+        if cmd == keybindCommand then
+            return key1
+        end
+    end
+end
+
+local function determineVisibility()
     ---@return boolean
     local function shouldBeVisible()
         local groupType = ConsumableTrackerAddon.addonState.groupType
@@ -1159,7 +1189,7 @@ end
 function ConsumableTrackerAddon:ToggleCollapse()
     -- We don't allow minimizing the container when row selection is enabled.
     if InCombatLockdown() then
-        ConsumableTrackerAddon:Print("Cannot modify options in combat.")
+        ConsumableTrackerAddon:Print("Cannot toggle collapse in combat.")
         return
     end
     if not ConsumableTrackerAddon.addonState.rowSelectionOpen then
@@ -2509,8 +2539,21 @@ function ConsumableTrackerAddon:OnInitialize()
                             selectedUnappliedSettings.onlyShowMissingOrWarning = value
                         end
                     },
+                    keybind = {
+                        order = 7,
+                        type = "keybinding",
+                        name = "Collapse Keybinding",
+                        desc =
+                        "Sets a keybind for collapsing/expanding the buff container. Note that this cannot be done in combat.",
+                        get = function()
+                            return getKeybind()
+                        end,
+                        set = function(_, key)
+                            setKeybind(key)
+                        end,
+                    },
                     showIds = {
-                        order = 9,
+                        order = 8,
                         type = "toggle",
                         name = "Show IDs on Tooltip",
                         desc = "Adds item and spell IDs to the game tooltip on hover.",

@@ -1,0 +1,5 @@
+<Bindings>
+    <Binding name="CONSUMABLETRACKER_TOGGLECOLLAPSE" category="ConsumableTracker">
+        ConsumableTrackerAddon:ToggleCollapse()
+    </Binding>
+</Bindings>
