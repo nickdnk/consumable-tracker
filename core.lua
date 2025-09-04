@@ -228,6 +228,7 @@ end
 ---@field protection ProtectionState|nil
 ---@field value number
 ---@field lastWholeSecond integer
+---@field belowThreshold boolean|nil
 
 ---@class ProtectionState
 ---@field max integer
@@ -246,6 +247,7 @@ end
 ---@field desaturateIcon boolean|nil
 ---@field value nil -- cannot be passed as update
 ---@field lastWholeSecond nil -- cannot be passed as update
+---@field belowThreshold nil -- cannot be passed as update
 
 ---@class BuffBarWrapper : Frame
 ---@field bar BuffStatusBar
@@ -623,7 +625,8 @@ local function createBar(index, resolvedRow, barCount, rightAlign)
         fullBar = false,
         name = "",
         value = 0,
-        lastWholeSecond = 0
+        lastWholeSecond = 0,
+        belowThreshold = nil
     }
 
     setConstraintsForProtectionBar(wrapper, rightAlign, false)
@@ -785,7 +788,7 @@ function ConsumableTrackerAddon:updateState(row, state)
         if wrapper.state.protection then
             local value, maxValue = ConsumableTrackerAddon:ResolveProtectionFromPotion(state.protection)
             wrapper.absorbBar:SetMinMaxValues(0, maxValue)
-            wrapper.absorbBar:SetValue(value)
+            wrapper.absorbBar:SetValue(max(0, value))
             wrapper.absorbBar.durationText:SetText(tostring(value))
             wrapper.absorbBar:SetScript("OnEnter", function(s)
                 GameTooltip:SetOwner(s, "ANCHOR_CURSOR_RIGHT")
@@ -839,7 +842,7 @@ function ConsumableTrackerAddon:updateState(row, state)
 
             -- Assume that charges and protection starts at 0 percent on evert iteration.
             local durationPercentage, chargesPercentage, protectionPercentage = remaining / duration * 100, 0, 0
-            local dmgRemaining, dmgMax, warnRemainingDamage, warnRemainingCharges = 0, 0, false, false
+            local dmgRemaining, dmgMax, warnRemainingDamage, warnRemainingCharges, haveProtectionPotion = 0, 0, false, false, false
 
             -- Check if we have charges in the state.
             if wrapper.state.charges and wrapper.state.charges.maximum > 0 then
@@ -849,7 +852,8 @@ function ConsumableTrackerAddon:updateState(row, state)
             -- Check if we have protection potion status in the state.
             if wrapper.state.protection and wrapper.state.protection.max > 0 then
                 dmgRemaining, dmgMax = ConsumableTrackerAddon:ResolveProtectionFromPotion(wrapper.state.protection)
-                protectionPercentage = dmgRemaining / dmgMax * 100
+                protectionPercentage = max(0, dmgRemaining) / dmgMax * 100
+                haveProtectionPotion = true
             end
 
             local resolvedRow = ConsumableTrackerAddon.addonState.resolvedConfiguration[row]
@@ -863,29 +867,29 @@ function ConsumableTrackerAddon:updateState(row, state)
                 b.durationText:SetText(string.format("%d/%d", wrapper.state.charges.remaining,
                     wrapper.state.charges.maximum))
                 value, warningLevel = chargesPercentage,
-                    (configuredWarningLevel / duration) * wrapper.state.charges.maximum
+                (configuredWarningLevel / duration) * wrapper.state.charges.maximum
                 warnRemainingCharges = true
-            elseif protectionPercentage > 0
+            elseif haveProtectionPotion
                 and (
                     (protectionPercentage < durationPercentage and ConsumableTrackerConfiguration.protectionPotionMode == 'auto')
                     or ConsumableTrackerConfiguration.protectionPotionMode == 'amount'
                 ) then
                 b.durationText:SetText(tostring(dmgRemaining))
                 value, warningLevel = protectionPercentage, ConsumableTrackerConfiguration.protectionPortionWarning
-                warnRemainingDamage = true
             else
                 b.durationText:SetText(utils.FormatDuration(remainingWholeSeconds))
                 value, warningLevel = durationPercentage, ((configuredWarningLevel / duration) * 100)
             end
             b:SetValue(value)
 
-            -- Only if previous value was above and current/new value is below do we trigger the alert
-            if value > 0 and value <= warningLevel and (wrapper.state.value == 0 or wrapper.state.value > warningLevel) then
-                -- prevent triggering audio and text warnings when closing settings.
-
+            --We have this out here as we want to do this for all protection potion modes, not just (auto + lower percentage) and amount.
+            warnRemainingDamage = haveProtectionPotion and protectionPercentage <= ConsumableTrackerConfiguration.protectionPortionWarning
+            local belowThreshold = value <= warningLevel or warnRemainingDamage
+            if belowThreshold and not wrapper.state.belowThreshold then
                 -- For buffs that are shorter or equalto the warning level at full duration, we don't emit a warning or sound,
                 -- but we still want to show it if required, so we check this in here!
                 if duration > configuredWarningLevel then
+                    -- prevent triggering audio and text warnings when closing settings.
                     if ns.settingsClosedAt < t - 0.1 and ConsumableTrackerAddon.addonState.resolvedConfiguration[row].isSelected then
                         if ConsumableTrackerAddon.frames.mainConsumablesContainer:IsShown()
                             and ConsumableTrackerConfiguration.playWarningAudio
@@ -926,32 +930,29 @@ function ConsumableTrackerAddon:updateState(row, state)
                     utils.ActiveBarWarningColor.g,
                     utils.ActiveBarWarningColor.b
                 )
-                if not resolvedRow.isMissingOrBelowWarning then
-                    resolvedRow.isMissingOrBelowWarning = true
-                    ConsumableTrackerAddon.addonState.requiresFrameUpdates = true
-                    if updateFrames then
-                        attemptToUpdateVisibleRows()
-                    end
+                resolvedRow.isMissingOrBelowWarning = true
+                ConsumableTrackerAddon.addonState.requiresFrameUpdates = true
+                if updateFrames then
+                    attemptToUpdateVisibleRows()
                 end
-            elseif value > warningLevel and wrapper.state.value <= warningLevel then
+            elseif not belowThreshold and wrapper.state.belowThreshold ~= false then
                 -- change back to green if we were in the yellow on previous value
                 bar:SetStatusBarColor(
                     utils.ActiveBarColor.r,
                     utils.ActiveBarColor.g,
                     utils.ActiveBarColor.b
                 )
-                if resolvedRow.isMissingOrBelowWarning then
-                    resolvedRow.isMissingOrBelowWarning = false
-                    ConsumableTrackerAddon.addonState.requiresFrameUpdates = true
-                    if updateFrames then
-                        -- This probably never happens since we pass false here on first load?
-                        -- Unless somehow the duration went up.
-                        attemptToUpdateVisibleRows()
-                    end
+                resolvedRow.isMissingOrBelowWarning = false
+                ConsumableTrackerAddon.addonState.requiresFrameUpdates = true
+                if updateFrames then
+                    -- This probably never happens since we pass false here on first load?
+                    -- Unless somehow the duration went up.
+                    attemptToUpdateVisibleRows()
                 end
             end
             -- Update state for comparison on next iteration
             wrapper.state.value = value
+            wrapper.state.belowThreshold = belowThreshold
         end
         -- Set min/max must go before SetValue, or it doesn't render right.
         bar:SetMinMaxValues(0, 100)

@@ -124,7 +124,7 @@ end
 ---@param protectionPotion ProtectionState
 ---@return integer, integer
 function ConsumableTrackerAddon:ResolveProtectionFromPotion(protectionPotion)
-    local value, maxValue
+    local maxValue
     if ConsumableTrackerConfiguration.initialProtectionValue == "min" then
         maxValue = protectionPotion.min
     elseif ConsumableTrackerConfiguration.initialProtectionValue == "avg" then
@@ -132,8 +132,7 @@ function ConsumableTrackerAddon:ResolveProtectionFromPotion(protectionPotion)
     elseif ConsumableTrackerConfiguration.initialProtectionValue == "max" then
         maxValue = protectionPotion.max
     end
-    value = maxValue - protectionPotion.absorbed
-    return max(0, value), maxValue
+    return maxValue - protectionPotion.absorbed, maxValue
 end
 
 local playerGuid = UnitGUID("player")
