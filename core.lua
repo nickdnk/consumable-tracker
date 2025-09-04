@@ -982,6 +982,7 @@ function ConsumableTrackerAddon:updateState(row, state)
         wrapper.state.duration = nil
         wrapper.state.value = 0
         wrapper.state.protection = nil
+        wrapper.state.belowThreshold = nil
 
         local resolvedRow = ConsumableTrackerAddon.addonState.resolvedConfiguration[row]
         if state.fullBar and resolvedRow.isMissingOrBelowWarning then
