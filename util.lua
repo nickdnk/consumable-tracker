@@ -412,8 +412,27 @@ if expansionLevel >= 1 then
     for k, v in pairs({
         [22522] = { duration = 60, id = 2678, level = 58 }, -- Superior Wizard Oil (TBC)
         [22521] = { duration = 60, id = 2677, level = 52 }, -- Superior Mana Oil (TBC)
+
+        [21927] = { duration = 60, id = 2641, level = 68 }, -- Instant Poison VII
+        [22053] = { duration = 60, id = 2642, level = 62 }, -- Deadly Poison VI
+        [22054] = { duration = 60, id = 2643, level = 70 }, -- Deadly Poison VII
+        [22055] = { duration = 60, id = 2644, level = 64 }, -- Wound Poison V
+
+        [23529] = { duration = 60, id = 2713, level = 60 }, -- Adamantite Sharpening Stone
+        [23528] = { duration = 60, id = 2712, level = 50 }, -- Fel Sharpening Stone
+
+        [28421] = { duration = 60, id = 2955, level = 60 }, -- Adamantite Weightstone
+
     }) do
         ns.mappedEnchantItems[k] = v
+    end
+
+    for k, v in pairs({
+        [25505] = { duration = 30, id = 2636, level = 70 },  -- Windfury Weapon 5
+        [25489] = { duration = 30, id = 2634, level = 64 },  -- Flametongue Weapon 7
+        [25500] = { duration = 30, id = 2635, level = 66 },  -- Frostbrand Weapon 6
+    }) do
+        ns.mappedEnchantSpells[k] = v
     end
 end
 if expansionLevel >= 2 then

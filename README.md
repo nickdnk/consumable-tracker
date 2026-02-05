@@ -1,7 +1,7 @@
 # <span style="color:#E03E2D;">ConsumableTracker</span>
 A nifty little tool that helps you keep track of your active buffs and consumables, which is especially useful when you go raiding with a lot of stuff to always keep up.
 
-Each row can contain items, enchants (temporary weapon enchants, such as poisons, oils, imbues or sharpening tones) or buffs that you simply click to reapply (even in combat). You can easily customize which items or buffs to track, set different warning levels and various other options.
+Each row can contain items, enchants (temporary weapon enchants, such as poisons, oils, imbues or sharpening stones) or buffs that you simply click to reapply (even in combat). You can easily customize which items or buffs to track, set different warning levels and various other options.
 
 Aside from displaying active buffs, it also indexes all the items you track so you can easily get an overview of your current _preparation level_.
 
