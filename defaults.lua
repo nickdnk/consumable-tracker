@@ -303,33 +303,33 @@ function ConsumableTrackerAddon:BuildDefaultConfig()
         elseif classIndex == 3 then
             -- Hunter
             return concatTables({
-                    {
-                        name = "Trueshot Aura",
-                        buffs = {
-                            20906
-                        }
-                    },
-                    {
-                        name = "Aspect",
-                        buffs = {
-                            -- AQ20 book
-                            IsSpellKnown(25296) and 25296 or 14322,
-                            13163,
-                            20190,
-                            13159,
-                            5118
-                        }
-                    },
-                    {
-                        name = "Juju Might",
-                        items = {
-                            12460,
-                        }
-                    },
-                    titans,
-                    mongoose,
-                    meleeBLZanza
-                }
+                {
+                    name = "Trueshot Aura",
+                    buffs = {
+                        20906
+                    }
+                },
+                {
+                    name = "Aspect",
+                    buffs = {
+                        -- AQ20 book
+                        IsSpellKnown(25296) and 25296 or 14322,
+                        13163,
+                        20190,
+                        13159,
+                        5118
+                    }
+                },
+                {
+                    name = "Juju Might",
+                    items = {
+                        12460,
+                    }
+                },
+                titans,
+                mongoose,
+                meleeBLZanza
+            }
             )
         elseif classIndex == 4 then
             -- Rogue

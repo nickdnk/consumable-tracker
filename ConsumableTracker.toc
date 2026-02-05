@@ -1,7 +1,7 @@
 ## Interface: 11508
 ## Title: ConsumableTracker
 ## Notes: Tracks buffs for you.
-## Version: 1.12.4
+## Version: 1.12.5
 
 ## LoadSavedVariablesFirst 1
 ## SavedVariablesPerCharacter: ConsumableTrackerWindowPosition,ConsumableTrackerConfiguration,ConsumableTrackerAddonProtections

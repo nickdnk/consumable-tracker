@@ -1,7 +1,7 @@
 # <span style="color:#E03E2D;">ConsumableTracker</span>
 A nifty little tool that helps you keep track of your active buffs and consumables, which is especially useful when you go raiding with a lot of stuff to always keep up.
 
-Each row can contain items, enchants (temporary weapon enchants, such as poisons, oils or sharpening tones) or buffs that you simply click to reapply (even in combat). You can easily customize which items or buffs to track, set different warning levels and various other options.
+Each row can contain items, enchants (temporary weapon enchants, such as poisons, oils, imbues or sharpening tones) or buffs that you simply click to reapply (even in combat). You can easily customize which items or buffs to track, set different warning levels and various other options.
 
 Aside from displaying active buffs, it also indexes all the items you track so you can easily get an overview of your current _preparation level_.
 
@@ -39,7 +39,6 @@ The addon ships with some reasonable defaults for each class, which you can cust
     }
   }
 }
-
 ```
 
 # Configuration Rules
@@ -97,7 +96,7 @@ Hides the row if `true`. This can be easily toggled in the UI by selecting the r
 
 **Be sure to use the ID for the correct rank of the spell you want to track - you can add multiple ranks of course, as they would not stack.**
 
-```
+```lua
 {
   name = "Blood Pact/Sacrifice",
   buffs = {
@@ -117,7 +116,7 @@ If you click any of the items in the fold-out menu, they will automatically appl
 
 Rogue poisons will track either the remaining charges or the remaining duration, whichever is lower (percentage-wise).
 
-```
+```lua
 {
   name = "Wizard Oil",
   enchants = {
