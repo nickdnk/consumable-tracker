@@ -3,14 +3,11 @@ local _, ns = ...
 ns.utils = {
     ENCHANT_SLOT_MAINHAND = 16,
     ENCHANT_SLOT_OFFHAND = 17,
+    NotoSans = "Interface\\AddOns\\ConsumableTracker\\NotoSans-SemiCondensedBold.ttf",
+    SpaceMono = "Interface\\AddOns\\ConsumableTracker\\SpaceMono-Bold.ttf"
 }
 
 ns.settingsClosedAt = 0
-
----@type string
-ns.utils.NotoSans = "Interface\\AddOns\\ConsumableTracker\\NotoSans-SemiCondensedBold.ttf"
----@type string
-ns.utils.SpaceMono = "Interface\\AddOns\\ConsumableTracker\\SpaceMono-Bold.ttf"
 
 ---@type Color
 ns.utils.EnchantColor = { r = 15 / 255, g = 123 / 255, b = 255 / 255 }
@@ -230,8 +227,12 @@ function ns.utils.PrettyPrintTable(tbl, indent)
         end
         table.sort(keys, function(a, b)
             -- always put name first
-            if a == "name" then return true end
-            if b == "name" then return false end
+            if a == "name" then
+                return true
+            end
+            if b == "name" then
+                return false
+            end
             -- compare the rest strings A-Z
             return tostring(a) < tostring(b)
         end)
