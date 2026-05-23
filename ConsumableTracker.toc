@@ -1,7 +1,9 @@
-## Interface: 11508
+## Interface: 11508, 20505
 ## Title: ConsumableTracker
 ## Notes: Tracks buffs for you.
-## Version: 1.12.5
+## Version: 2.0.0
+## Author: Nyxito
+## IconTexture: Interface\Icons\INV_Potion_135
 
 ## LoadSavedVariablesFirst 1
 ## SavedVariablesPerCharacter: ConsumableTrackerWindowPosition,ConsumableTrackerConfiguration,ConsumableTrackerAddonProtections
