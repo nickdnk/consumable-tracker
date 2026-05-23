@@ -19,7 +19,7 @@ ConsumableTrackerAddon = LibStub("AceAddon-3.0"):NewAddon("ConsumableTracker", "
 
 local spacing = 1              -- space between rows
 local durationWidth = 32       -- minimum width of the container holding the time remaining text
-local currentConfigVersion = 7 -- for migration purposes, we update this when changing the saved variables
+local currentConfigVersion = 8 -- for migration purposes, we update this when changing the saved variables
 
 --- This keeps track of the current state of the loaded configuration.
 ---@class ConsumableTrackerState
@@ -38,6 +38,7 @@ local currentConfigVersion = 7 -- for migration purposes, we update this when ch
 ---@field requiresFrameUpdates boolean
 ---@field requiresVisibilityUpdate boolean
 ---@field groupType 'solo'|'party'|'raid'
+---@field lockTracker boolean
 
 ---@return 'raid'|'party'|'solo'
 local function getGroupType()
@@ -1036,10 +1037,16 @@ local function buildMainContainers()
     resizeButton:RegisterForDrag("LeftButton")
 
     resizeButton:SetScript("OnDragStart", function()
+        if ConsumableTrackerConfiguration.lockTracker then
+            return
+        end
         mainConsumablesContainer:StartSizing("RIGHT")
     end)
 
     resizeButton:SetScript("OnDragStop", function()
+        if ConsumableTrackerConfiguration.lockTracker then
+            return
+        end
         mainConsumablesContainer:StopMovingOrSizing()
         ConsumableTrackerWindowPosition.width = mainConsumablesContainer:GetWidth()
     end)
@@ -1057,9 +1064,15 @@ local function buildMainContainers()
     headerRow:SetMovable(true)
     headerRow:RegisterForDrag("LeftButton")
     headerRow:SetScript("OnDragStart", function()
+        if ConsumableTrackerConfiguration.lockTracker then
+            return
+        end
         mainConsumablesContainer:StartMoving()
     end)
     headerRow:SetScript("OnDragStop", function()
+        if ConsumableTrackerConfiguration.lockTracker then
+            return
+        end
         mainConsumablesContainer:StopMovingOrSizing()
         reanchorMainContainer()
     end)
@@ -2251,6 +2264,11 @@ local function initConfig()
                 }
             end
         end
+        if loadedConfigVersion < 8 then
+            if ConsumableTrackerConfiguration.lockTracker == nil then
+                ConsumableTrackerConfiguration.lockTracker = false
+            end
+        end
         ConsumableTrackerConfiguration.version = currentConfigVersion
     else
         ---@type ConsumableTrackerConfiguration
@@ -2274,6 +2292,7 @@ local function initConfig()
             onlyShowMissingOrWarning = false,
             version = currentConfigVersion,
             mainVisibility = 'always',
+            lockTracker = false,
             minimap = {
                 hide = false
             }
@@ -2472,7 +2491,8 @@ function ConsumableTrackerAddon:OnInitialize()
         itemIconSize = ConsumableTrackerConfiguration.itemIconSize,
         onlyShowMissingOrWarning = ConsumableTrackerConfiguration.onlyShowMissingOrWarning,
         mainAnchor = ConsumableTrackerConfiguration.mainAnchor,
-        mainVisibility = ConsumableTrackerConfiguration.mainVisibility
+        mainVisibility = ConsumableTrackerConfiguration.mainVisibility,
+        lockTracker = ConsumableTrackerConfiguration.lockTracker
     }
 
     -- default to first sound; can take this away in later version
@@ -2539,6 +2559,18 @@ function ConsumableTrackerAddon:OnInitialize()
                         end,
                         set = function(_, value)
                             selectedUnappliedSettings.onlyShowMissingOrWarning = value
+                        end
+                    },
+                    lockTracker = {
+                        order = 6.5,
+                        type = "toggle",
+                        name = "Lock Window",
+                        desc = "Prevents the window from being moved or resized.",
+                        get = function()
+                            return selectedUnappliedSettings.lockTracker
+                        end,
+                        set = function(_, value)
+                            selectedUnappliedSettings.lockTracker = value
                         end
                     },
                     keybind = {
