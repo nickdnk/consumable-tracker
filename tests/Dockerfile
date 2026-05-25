@@ -25,7 +25,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
 COPY tests/package.sh /usr/local/bin/package
-RUN chmod +x /usr/local/bin/package
+RUN sed -i 's/\r$//' /usr/local/bin/package && chmod +x /usr/local/bin/package
 
 WORKDIR /work
 ENTRYPOINT ["busted"]
