@@ -6,6 +6,9 @@ set -euo pipefail
 
 IMAGE=consumable-tracker-test
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# Disable MSYS/Cygwin path mangling under git-bash on Windows; on Unix this is a no-op.
+export MSYS_NO_PATHCONV=1
+export MSYS2_ARG_CONV_EXCL='*'
 MOUNT=(-v "${ROOT}:/work")
 
 cmd_build() {
