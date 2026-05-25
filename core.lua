@@ -173,6 +173,7 @@ end
 ---@field name string
 ---@field icon integer
 ---@field count integer|nil
+---@field equipmentSlot|nil
 
 ---@class ResolvedBuff
 ---@field row integer
@@ -571,12 +572,12 @@ local function createBar(index, resolvedRow, barCount, rightAlign)
             if buff.isMultiItem then
                 for _, item in ipairs(buff.item) do
                     itemContainer.buttons[item.itemID] = createItemBtn(btnIndex, itemContainer, item,
-                        resolvedRow.enchantSlot)
+                        resolvedRow.enchantSlot or item.equipmentSlot)
                     btnIndex = btnIndex + 1
                 end
             else
                 itemContainer.buttons[buff.item.itemID] = createItemBtn(btnIndex, itemContainer, buff.item,
-                    resolvedRow.enchantSlot)
+                    resolvedRow.enchantSlot or buff.item.equipmentSlot)
                 btnIndex = btnIndex + 1
             end
         elseif (buff.spell.isUseable) then
@@ -1524,6 +1525,7 @@ function ConsumableTrackerAddon:ValidateConfiguration(ignoreItemError, config)
                             itemIdsFoundAtRow[item.itemID] = row
                         end
 
+                        item.equipmentSlot = ns.mappedItemUseSlots[item.itemID]
                         resolvedBuff.item[#resolvedBuff.item + 1] = item
                     end
                     if #resolvedBuff.item == 1 then
@@ -1564,12 +1566,19 @@ function ConsumableTrackerAddon:ValidateConfiguration(ignoreItemError, config)
                         end
                         itemIdsFoundAtRow[foundItem.itemID] = row
 
+                        foundItem.equipmentSlot = ns.mappedItemUseSlots[foundItem.itemID]
+
                         -- nil-check comment; checked above
                         ---@cast foundItem ResolvedItem
 
                         resolvedBuff.item = foundItem
 
-                        local _, spellId = C_Item.GetItemSpell(foundItem.itemID)
+                        local spellId
+                        if ns.mappedItemBuffs[foundItem.itemID] then
+                            spellId = ns.mappedItemBuffs[foundItem.itemID]
+                        else
+                            spellId = select(2, C_Item.GetItemSpell(foundItem.itemID))
+                        end
                         if not spellId then
                             return 2, nil,
                                 string.format(
@@ -1585,7 +1594,7 @@ function ConsumableTrackerAddon:ValidateConfiguration(ignoreItemError, config)
                                 if spellSchoolAbsorbFoundAtRow[potion.school] and spellSchoolAbsorbFoundAtRow[potion.school] ~= row then
                                     return 2, nil,
                                         string.format(
-                                            "Buff at index %d (%s) has protection potion '%s' for magic school '%s' already mapped in row %d. You must put all protection potions for the same school on the same row.",
+                                            "Buff at index %d (%s) has protection item '%s' for damage type '%s' already mapped in row %d. You must put all protection items for the same damage type on the same row.",
                                             row,
                                             rowData.name, foundItem.name, potion.school,
                                             spellSchoolAbsorbFoundAtRow[potion.school])
@@ -1924,13 +1933,6 @@ local function setBuffTimer(resolvedBuff, auraData)
 
     if auraData.duration == 0 then
         state.fullBar = true
-        -- Always clear protection status for full bar
-        state.protection = {
-            min = 0,
-            max = 0,
-            average = 0,
-            absorbed = 0
-        }
     else
         state.duration = {
             duration = auraData.duration,
@@ -1941,38 +1943,37 @@ local function setBuffTimer(resolvedBuff, auraData)
             maximum = 0,
             remaining = 0
         }
-
-        local potion = ConsumableTrackerAddon.protectionPots[resolvedBuff.spell.spellID]
-        if potion then
-            -- If we just applied this, reset the counter.
-            -- We don't do this in combat log because it loses the state when you log back in
-            -- as it will broadcast SPELL_AURA_APPLIED on login, resettting it.
-            -- Due to inaccuricies in the GetTime() call, we add 5ms. In theory, this leaves a 5ms
-            -- window where you can get hit after applying a potion which will then be reset to 0.
-            -- But we will live with that given that it's already not 100% accurate.
-            local absorbed = 0
-            if not ConsumableTrackerAddonProtections[resolvedBuff.spell.spellID]
+    end
+    local potion = ConsumableTrackerAddon.protectionPots[resolvedBuff.spell.spellID]
+    if potion then
+        -- If we just applied this, reset the counter.
+        -- We don't do this in combat log because it loses the state when you log back in
+        -- as it will broadcast SPELL_AURA_APPLIED on login, resettting it.
+        -- Due to inaccuricies in the GetTime() call, we add 5ms. In theory, this leaves a 5ms
+        -- window where you can get hit after applying a potion which will then be reset to 0.
+        -- But we will live with that given that it's already not 100% accurate.
+        local absorbed = 0
+        if not ConsumableTrackerAddonProtections[resolvedBuff.spell.spellID]
                 or (auraData.expirationTime + 0.005) - GetTime() >= auraData.duration then
-                ConsumableTrackerAddonProtections[resolvedBuff.spell.spellID] = 0
-            else
-                -- Else we read the current value.
-                absorbed = ConsumableTrackerAddonProtections[resolvedBuff.spell.spellID]
-            end
-            state.protection = {
-                min = potion.min_value,
-                max = potion.max_value,
-                average = ConsumableTrackerAddon:getAverageForProtection(potion),
-                absorbed = absorbed
-            }
+            ConsumableTrackerAddonProtections[resolvedBuff.spell.spellID] = 0
         else
-            -- if no potion mapped to this spell, remove any protection logic for this row.
-            state.protection = {
-                min = 0,
-                max = 0,
-                average = 0,
-                absorbed = 0
-            }
+            -- Else we read the current value.
+            absorbed = ConsumableTrackerAddonProtections[resolvedBuff.spell.spellID]
         end
+        state.protection = {
+            min = potion.min_value,
+            max = potion.max_value,
+            average = ConsumableTrackerAddon:getAverageForProtection(potion),
+            absorbed = absorbed
+        }
+    else
+        -- if no potion mapped to this spell, remove any protection logic for this row.
+        state.protection = {
+            min = 0,
+            max = 0,
+            average = 0,
+            absorbed = 0
+        }
     end
 
     ConsumableTrackerAddon:updateState(resolvedBuff.row, state)

@@ -282,99 +282,431 @@ function ns.utils.PrintWarningText(text)
     }) .. text)
 end
 
+ns.mappedClassSpells = {
+
+    -- Warlock
+    ['DEMON_ARMOR_5'] = 11735,
+    ['DEMON_ARMOR_6'] = 27260,
+
+    ['BLOOD_PACT_5'] = 11767,
+    ['BLOOD_PACT_6'] = 27268,
+    ['BURNING_WISH'] = 18789,
+    ['FEL_STAMINA'] = 18790,
+    ['TOUCH_OF_SHADOW_SUCCUBUS'] = 18791,
+    ['TOUCH_OF_SHADOW_FELGUARD'] = 35701,
+    ['FEL_ENERGY'] = 18792,
+    ['SOUL_LINK'] = 19028,
+    ['MASTER_DEMONOLOGIST'] = 23825,
+
+    -- Hunter
+    ['TRUESHOT_AURA_3'] = 20906,
+    ['TRUESHOT_AURA_4'] = 27066,
+    ['ASPECT_HAWK_6'] = 14322,
+    ['ASPECT_HAWK_7'] = 25296,
+    ['ASPECT_HAWK_8'] = 27044,
+    ['ASPECT_MONKEY'] = 13163,
+    ['ASPECT_WILD'] = 20190,
+    ['ASPECT_PACK'] = 13159,
+    ['ASPECT_CHEETAH'] = 5118,
+
+    -- Priest
+    ['INNER_FIRE_6'] = 10952,
+    ['INNER_FIRE_7'] = 25431,
+
+    ['DIVINE_SPIRIT_4'] = 27841,
+    ['DIVINE_SPIRIT_5'] = 25312,
+
+    ['PRAYER_SPIRIT_1'] = 27681,
+    ['PRAYER_SPIRIT_2'] = 32999,
+
+    ['PW_FORTITUDE_6'] = 10938,
+    ['PW_FORTITUDE_7'] = 25389,
+
+    ['PRAYER_FORTITUDE_2'] = 21564,
+    ['PRAYER_FORTITUDE_3'] = 25392,
+
+    ['PRAYER_SHADOW_PROTECTION_2'] = 27683,
+    ['PRAYER_SHADOW_PROTECTION_3'] = 39374,
+
+    ['SHADOW_PROTECTION_3'] = 10958,
+    ['SHADOW_PROTECTION_4'] = 25433,
+
+    -- Paladin
+    ['GREATER_SALVATION'] = 25895,
+    ['SALVATION'] = 1038,
+
+    ['AURA_SHADOW_RESISTANCE_3'] = 19896,
+    ['AURA_SHADOW_RESISTANCE_4'] = 27151,
+
+    ['AURA_RETRIBUTION_5'] = 10301,
+    ['AURA_RETRIBUTION_6'] = 27150,
+
+    ['AURA_DEVOTION_7'] = 10293,
+    ['AURA_DEVOTION_8'] = 27149,
+
+    ['AURA_FIRE_RESISTANCE_3'] = 19900,
+    ['AURA_FIRE_RESISTANCE_4'] = 27153,
+
+    ['AURA_FROST_RESISTANCE_3'] = 19898,
+    ['AURA_FROST_RESISTANCE_4'] = 27152,
+
+    ['AURA_CONCENTRATION'] = 19746,
+    ['AURA_CRUSADER'] = 32223,
+
+    -- Shaman
+    ['LIGHTNING_SHIELD_9'] = 25472,
+    ['LIGHTNING_SHIELD_7'] = 10432,
+
+    -- Druid
+    ['MARK_WILD_8'] = 26990,
+    ['MARK_WILD_7'] = 9885,
+
+    ['GIFT_WILD_2'] = 21850,
+    ['GIFT_WILD_3'] = 26991,
+
+    ['THORNS_7'] = 26992,
+    ['THORNS_6'] = 9910,
+    ['OMEN_CLARITY'] = 16864,
+
+    -- Mage
+    ['ARCANE_INTELLECT_5'] = 10157,
+    ['ARCANE_INTELLECT_6'] = 27126,
+
+    ['ARCANE_BRILLIANCE_1'] = 23028,
+    ['ARCANE_BRILLIANCE_2'] = 27127,
+
+    ['MAGE_ARMOR_3'] = 22783,
+    ['MAGE_ARMOR_4'] = 27125,
+
+    ['ICE_ARMOR_4'] = 10220,
+    ['ICE_ARMOR_5'] = 27124,
+
+    ['FROST_ARMOR_3'] = 7301,
+    ['FROST_ARMOR_4'] = 31256
+
+}
+
+ns.mappedItems = {
+
+    -- Attack Power
+    ['JUJU_MIGHT'] = 12460,
+    ['WINTERFALL_FIREWATER'] = 12820,
+    ['ONSLAUGHT_ELIXIR'] = 28102,
+
+    -- Strength
+    ['ELIXIR_OF_GIANTS'] = 9206,
+    ['JUJU_POWER'] = 12451,
+    ['ELIXIR_OF_MAJOR_STRENGTH'] = 22824,
+
+    ['JUJU_FLURRY'] = 12450,
+
+    ['GIFT_OF_ARTHAS'] = 9088,
+
+    ['ELIXIR_OF_THE_MONGOOSE'] = 13452,
+    ['ELIXIR_OF_MAJOR_AGILITY'] = 22831,
+    ['ELIXIR_OF_HEALING_POWER'] = 22825,
+    ['ELIXIR_OF_DEMONSLAYING'] = 9224,
+
+    -- Mana regen
+    ['ELIXIR_OF_DRAENIC_WISDOM'] = 32067,
+    ['MAGEBLOOD_POTION'] = 20007,
+    ['ELIXIR_OF_MAJOR_MAGEBLOOD'] = 22840,
+
+    -- Spell power
+    ['ADEPTS_ELIXIR'] = 28103,
+    ['GREATER_ARCANE_ELIXIR'] = 13454,
+    ['ARCANE_ELIXIR'] = 9155,
+
+    -- Fire
+    ['ELIXIR_OF_MAJOR_FIREPOWER'] = 22833,
+    ['ELIXIR_OF_GREATER_FIREPOWER'] = 21546,
+
+    -- Frost
+    ['ELIXIR_OF_FROST_POWER'] = 17708,
+    ['ELIXIR_OF_MAJOR_FROST_POWER'] = 22827,
+
+    -- Shadow
+    ['ELIXIR_OF_SHADOW_POWER'] = 9264,
+    ['ELIXIR_OF_MAJOR_SHADOW_POWER'] = 22835,
+
+    -- Health
+    ['ELIXIR_OF_MAJOR_FORTITUDE'] = 32062,
+    ['ELIXIR_OF_FORTITUDE'] = 3825,
+
+    -- Defense
+    ['ELIXIR_OF_GREATER_DEFENSE'] = 8951,
+    ['ELIXIR_OF_SUPERIOR_DEFENSE'] = 13445,
+    ['ELIXIR_OF_MAJOR_DEFENSE'] = 22834,
+
+    -- Regen
+    ['MAJOR_TROLLS_BLOOD_POTION'] = 20004,
+    ['MIGHTY_TROLLS_BLOOD_POTION'] = 3826,
+
+    -- Classic flasks
+    ['FLASK_OF_SUPREME_POWER'] = 13512,
+    ['FLASK_OF_THE_TITANS'] = 13510,
+    ['FLASK_OF_DISTILLED_WISDOM'] = 13511,
+
+    -- TBC flasks
+    ['FLASK_OF_PURE_DEATH'] = 22866,
+    ['FLASK_OF_RELENTLESS_ASSAULT'] = 22854,
+    ['FLASK_OF_MIGHTY_RESTORATION'] = 22853,
+    ['FLASK_OF_BLINDING_LIGHT'] = 22861,
+    ['FLASK_OF_FORTIFICATION'] = 22851,
+
+    ['SHATTRATH_FLASK_OF_PURE_DEATH'] = 35716,
+    ['SHATTRATH_FLASK_OF_SUPREME_POWER'] = 32900,
+    ['SHATTRATH_FLASK_OF_RELENTLESS_ASSAULT'] = 32901,
+    ['SHATTRATH_FLASK_OF_MIGHTY_RESTORATION'] = 32899,
+    ['SHATTRATH_FLASK_OF_BLINDING_LIGHT'] = 35717,
+    ['SHATTRATH_FLASK_OF_FORTIFICATION'] = 32898,
+
+    -- Wizard oils
+    ['MINOR_WIZARD_OIL'] = 20744,
+    ['WIZARD_OIL'] = 20750,
+    ['BRILLIANT_WIZARD_OIL'] = 20749,
+    ['LESSER_WIZARD_OIL'] = 20746,
+    ['SUPERIOR_WIZARD_OIL'] = 22522,
+    ['BLESSED_WIZARD_OIL'] = 23123,
+    ['BLESSED_WIZARD_OIL_SOD'] = 238234,
+    ['EXCEPTIONAL_WIZARD_OIL'] = 36900,
+
+    -- Mana oils
+    ['MINOR_MANA_OIL'] = 20745,
+    ['BRILLIANT_MANA_OIL'] = 20748,
+    ['LESSER_MANA_OIL'] = 20747,
+    ['SUPERIOR_MANA_OIL'] = 22521,
+    ['BLACKFATHOM_MANA_OIL'] = 211848,
+    ['EXCEPTIONAL_MANA_OIL'] = 36899,
+
+    -- Weapon oils
+    ['FROST_OIL'] = 3829,
+    ['SHADOW_OIL'] = 3824,
+
+    -- Sharpening stones
+    ['ADAMANTITE_SHARPENING_STONE'] = 23529,
+    ['ELEMENTAL_SHARPENING_STONE'] = 18262,
+    ['DENSE_SHARPENING_STONE'] = 12404,
+    ['COARSE_SHARPENING_STONE'] = 2863,
+    ['ROUGH_SHARPENING_STONE'] = 2862,
+    ['SOLID_SHARPENING_STONE'] = 7964,
+    ['HEAVY_SHARPENING_STONE'] = 2871,
+    ['FEL_SHARPENING_STONE'] = 23528,
+    ['CONSECRATED_SHARPENING_STONE'] = 23122,
+    ['BLACKFATHOM_SHARPENING_STONE'] = 211845,
+    ['CONSECRATED_SHARPENING_STONE_SOD'] = 238241,
+    ['WEIGHTED_CONSECRATED_SHARPENING_STONE'] = 237810,
+
+    -- Weightstones
+    ['ADAMANTITE_WEIGHTSTONE'] = 28421,
+    ['DENSE_WEIGHTSTONE'] = 12643,
+    ['COARSE_WEIGHTSTONE'] = 3240,
+    ['SOLID_WEIGHTSTONE'] = 7965,
+    ['ROUGH_WEIGHTSTONE'] = 3239,
+    ['HEAVY_WEIGHTSTONE'] = 3241,
+    ['FEL_WEIGHTSTONE'] = 34607,
+
+    -- Protection potions
+    ['FROST_PROTECTION_POTION'] = 6050,
+    ['FIRE_PROTECTION_POTION'] = 6049,
+    ['NATURE_PROTECTION_POTION'] = 6052,
+    ['SHADOW_PROTECTION_POTION'] = 6048,
+    ['HOLY_PROTECTION_POTION'] = 6051,
+
+    -- Greater protection potions
+    ['GREATER_FROST_PROTECTION_POTION'] = 13456,
+    ['GREATER_FIRE_PROTECTION_POTION'] = 13457,
+    ['GREATER_NATURE_PROTECTION_POTION'] = 13458,
+    ['GREATER_SHADOW_PROTECTION_POTION'] = 13459,
+    ['GREATER_ARCANE_PROTECTION_POTION'] = 13461,
+    ['GREATER_HOLY_PROTECTION_POTION'] = 13460,
+
+    -- Major protection potions
+    ['MAJOR_FROST_PROTECTION_POTION'] = 32847,
+    ['MAJOR_FIRE_PROTECTION_POTION'] = 22841,
+    ['MAJOR_NATURE_PROTECTION_POTION'] = 32844,
+    ['MAJOR_SHADOW_PROTECTION_POTION'] = 22846,
+    ['MAJOR_ARCANE_PROTECTION_POTION'] = 32840,
+    ['MAJOR_HOLY_PROTECTION_POTION'] = 22847,
+
+    -- Poisons
+    ['INSTANT_TOXIN'] = 5654,
+    ['INSTANT_POISON_1'] = 6947,
+    ['INSTANT_POISON_2'] = 6949,
+    ['INSTANT_POISON_3'] = 6950,
+    ['INSTANT_POISON_4'] = 8926,
+    ['INSTANT_POISON_5'] = 8927,
+    ['INSTANT_POISON_6'] = 8928,
+    ['INSTANT_POISON_7'] = 21927,
+
+    ['DEADLY_POISON_1'] = 2892,
+    ['DEADLY_POISON_2'] = 2893,
+    ['DEADLY_POISON_3'] = 8984,
+    ['DEADLY_POISON_4'] = 8985,
+    ['DEADLY_POISON_5'] = 20844,
+    ['DEADLY_POISON_6'] = 22053,
+    ['DEADLY_POISON_7'] = 22054,
+
+    ['WOUND_POISON_1'] = 10918,
+    ['WOUND_POISON_2'] = 10920,
+    ['WOUND_POISON_3'] = 10921,
+    ['WOUND_POISON_4'] = 10922,
+    ['WOUND_POISON_5'] = 22055,
+
+    ['CRIPPLING_POISON'] = 3775,
+    ['CRIPPLING_POISON_2'] = 3776,
+
+    ['MIND_NUMBING_POISON'] = 5237,
+    ['MIND_NUMBING_POISON_2'] = 6951,
+    ['MIND_NUMBING_POISON_3'] = 9186,
+
+    -- Sod-specific poisons
+    ['OCCULT_POISON_1'] = 226374,
+    ['OCCULT_POISON_2'] = 234444,
+    ['SEBACIUOS_POISON'] = 217345,
+    ['ANTHROPIC_POISON'] = 217347,
+    ['NUMBING_POISON'] = 217346,
+
+    -- Shield coating (SOD + TBC)
+    ['CONDUCTIVE_SHIELD_COATING'] = 228980,
+    ['ENCHANTED_REPELLENT'] = 233996,
+    ['MAGNIFICENT_TROLLSHINE'] = 232611,
+    ['GREATER_WARD_OF_SHIELDING'] = 23576,
+    ['LESSER_WARD_OF_SHIELDING'] = 23575,
+
+    -- Imbues
+    ['ROCKBITER_WEAPON_1'] = 8017,
+    ['ROCKBITER_WEAPON_2'] = 8018,
+    ['ROCKBITER_WEAPON_3'] = 8019,
+    ['ROCKBITER_WEAPON_4'] = 10399,
+    ['ROCKBITER_WEAPON_5'] = 16314,
+    ['ROCKBITER_WEAPON_6'] = 16315,
+    ['ROCKBITER_WEAPON_7'] = 16316,
+
+    ['WINDFURY_WEAPON_1'] = 8232,
+    ['WINDFURY_WEAPON_2'] = 8235,
+    ['WINDFURY_WEAPON_3'] = 10486,
+    ['WINDFURY_WEAPON_4'] = 16362,
+    ['WINDFURY_WEAPON_5'] = 25505,
+
+    ['FLAMETONGUE_WEAPON_1'] = 8024,
+    ['FLAMETONGUE_WEAPON_2'] = 8027,
+    ['FLAMETONGUE_WEAPON_3'] = 8030,
+    ['FLAMETONGUE_WEAPON_4'] = 16339,
+    ['FLAMETONGUE_WEAPON_5'] = 16341,
+    ['FLAMETONGUE_WEAPON_6'] = 16342,
+    ['FLAMETONGUE_WEAPON_7'] = 25489,
+
+    ['FROSTBRAND_WEAPON_1'] = 8033,
+    ['FROSTBRAND_WEAPON_2'] = 8038,
+    ['FROSTBRAND_WEAPON_3'] = 10456,
+    ['FROSTBRAND_WEAPON_4'] = 16355,
+    ['FROSTBRAND_WEAPON_5'] = 16356,
+    ['FROSTBRAND_WEAPON_6'] = 25500,
+
+    -- Fishing
+    ['BRIGHT_BAUBLES'] = 6532,
+    ['NIGHTCRAWLERS'] = 6530,
+    ['SHINY_BAUBLE'] = 6529,
+    ['FLESH_EATING_WORM'] = 7307,
+    ['AQUADYNAMIC_FISH_LENS'] = 6811,
+    ['AQUADYNAMIC_FISH_ATTRACTOR'] = 6533,
+    ['SHARPENED_FISHING_HOOK'] = 34861,
+}
+
 ---@type table<integer,ResolvedEnchant>
 ns.mappedEnchantSpells = {
 
-    [8232]  = { duration = 5, id = 283, level = 30 },  -- Windfury Weapon 1
-    [8235]  = { duration = 5, id = 284, level = 40 },  -- Windfury Weapon 2
-    [10486] = { duration = 5, id = 525, level = 50 },  -- Windfury Weapon 3
-    [16362] = { duration = 5, id = 1669, level = 60 }, -- Windfury Weapon 4
+    [ns.mappedItems.WINDFURY_WEAPON_1] = { duration = 5, id = 283, level = 30 },
+    [ns.mappedItems.WINDFURY_WEAPON_2] = { duration = 5, id = 284, level = 40 },
+    [ns.mappedItems.WINDFURY_WEAPON_3] = { duration = 5, id = 525, level = 50 },
+    [ns.mappedItems.WINDFURY_WEAPON_4] = { duration = 5, id = 1669, level = 60 },
 
-    [8024]  = { duration = 5, id = 5, level = 10 },    -- Flametongue Weapon 1
-    [8027]  = { duration = 5, id = 4, level = 18 },    -- Flametongue Weapon 2
-    [8030]  = { duration = 5, id = 3, level = 26 },    -- Flametongue Weapon 3
-    [16339] = { duration = 5, id = 523, level = 36 },  -- Flametongue Weapon 4
-    [16341] = { duration = 5, id = 1665, level = 46 }, -- Flametongue Weapon 5
-    [16342] = { duration = 5, id = 1666, level = 56 }, -- Flametongue Weapon 6
+    [ns.mappedItems.FLAMETONGUE_WEAPON_1] = { duration = 5, id = 5, level = 10 },
+    [ns.mappedItems.FLAMETONGUE_WEAPON_2] = { duration = 5, id = 4, level = 18 },
+    [ns.mappedItems.FLAMETONGUE_WEAPON_3] = { duration = 5, id = 3, level = 26 },
+    [ns.mappedItems.FLAMETONGUE_WEAPON_4] = { duration = 5, id = 523, level = 36 },
+    [ns.mappedItems.FLAMETONGUE_WEAPON_5] = { duration = 5, id = 1665, level = 46 },
+    [ns.mappedItems.FLAMETONGUE_WEAPON_6] = { duration = 5, id = 1666, level = 56 },
 
-    [8017]  = { duration = 5, id = 29, level = nil },  -- Rockbiter Weapon 1
-    [8018]  = { duration = 5, id = 6, level = 8 },     -- Rockbiter Weapon 2
-    [8019]  = { duration = 5, id = 1, level = 16 },    -- Rockbiter Weapon 3
-    [10399] = { duration = 5, id = 503, level = 24 },  -- Rockbiter Weapon 4
-    [16314] = { duration = 5, id = 1663, level = 34 }, -- Rockbiter Weapon 5
-    [16315] = { duration = 5, id = 683, level = 44 },  -- Rockbiter Weapon 6
-    [16316] = { duration = 5, id = 1664, level = 54 }, -- Rockbiter Weapon 7
+    [ns.mappedItems.ROCKBITER_WEAPON_1] = { duration = 5, id = 29, level = nil },
+    [ns.mappedItems.ROCKBITER_WEAPON_2] = { duration = 5, id = 6, level = 8 },
+    [ns.mappedItems.ROCKBITER_WEAPON_3] = { duration = 5, id = 1, level = 16 },
+    [ns.mappedItems.ROCKBITER_WEAPON_4] = { duration = 5, id = 503, level = 24 },
+    [ns.mappedItems.ROCKBITER_WEAPON_5] = { duration = 5, id = 1663, level = 34 },
+    [ns.mappedItems.ROCKBITER_WEAPON_6] = { duration = 5, id = 683, level = 44 },
+    [ns.mappedItems.ROCKBITER_WEAPON_7] = { duration = 5, id = 1664, level = 54 },
 
-    [8033]  = { duration = 5, id = 2, level = 20 },    -- Frostbrand Weapon 1
-    [8038]  = { duration = 5, id = 12, level = 28 },   -- Frostbrand Weapon 2
-    [10456] = { duration = 5, id = 524, level = 38 },  -- Frostbrand Weapon 3
-    [16355] = { duration = 5, id = 1667, level = 48 }, -- Frostbrand Weapon 4
-    [16356] = { duration = 5, id = 1668, level = 58 }, -- Frostbrand Weapon 5
+    [ns.mappedItems.FROSTBRAND_WEAPON_1] = { duration = 5, id = 2, level = 20 },
+    [ns.mappedItems.FROSTBRAND_WEAPON_2] = { duration = 5, id = 12, level = 28 },
+    [ns.mappedItems.FROSTBRAND_WEAPON_3] = { duration = 5, id = 524, level = 38 },
+    [ns.mappedItems.FROSTBRAND_WEAPON_4] = { duration = 5, id = 1667, level = 48 },
+    [ns.mappedItems.FROSTBRAND_WEAPON_5] = { duration = 5, id = 1668, level = 58 },
 
 }
 ---@type table<integer,ResolvedEnchant>
 ns.mappedEnchantItems = {
 
-    [5654]  = { duration = 30, id = 42, level = 24 },                  -- Instant Toxin
+    [ns.mappedItems.INSTANT_TOXIN] = { duration = 30, id = 42, level = 24 },
 
-    [6947]  = { duration = 30, charges = 40, id = 323, level = 20 },   -- Instant Poison
-    [6949]  = { duration = 30, charges = 55, id = 324, level = 28 },   -- Instant Poison II
-    [6950]  = { duration = 30, charges = 70, id = 325, level = 36 },   -- Instant Poison III
-    [8926]  = { duration = 30, charges = 85, id = 623, level = 44 },   -- Instant Poison IV
-    [8927]  = { duration = 30, charges = 100, id = 624, level = 52 },  -- Instant Poison V
-    [8928]  = { duration = 30, charges = 115, id = 625, level = 60 },  -- Instant Poison VI
+    [ns.mappedItems.INSTANT_POISON_1] = { duration = 30, charges = 40, id = 323, level = 20 },
+    [ns.mappedItems.INSTANT_POISON_2] = { duration = 30, charges = 55, id = 324, level = 28 },
+    [ns.mappedItems.INSTANT_POISON_3] = { duration = 30, charges = 70, id = 325, level = 36 },
+    [ns.mappedItems.INSTANT_POISON_4] = { duration = 30, charges = 85, id = 623, level = 44 },
+    [ns.mappedItems.INSTANT_POISON_5] = { duration = 30, charges = 100, id = 624, level = 52 },
+    [ns.mappedItems.INSTANT_POISON_6] = { duration = 30, charges = 115, id = 625, level = 60 },
 
-    [2892]  = { duration = 30, charges = 60, id = 7, level = 30 },     -- Deadly Poison
-    [2893]  = { duration = 30, charges = 75, id = 8, level = 38 },     -- Deadly Poison II
-    [8984]  = { duration = 30, charges = 90, id = 626, level = 46 },   -- Deadly Poison III
-    [8985]  = { duration = 30, charges = 105, id = 627, level = 54 },  -- Deadly Poison IV
-    [20844] = { duration = 30, charges = 120, id = 2630, level = 60 }, -- Deadly Poison V
+    [ns.mappedItems.DEADLY_POISON_1] = { duration = 30, charges = 60, id = 7, level = 30 },
+    [ns.mappedItems.DEADLY_POISON_2] = { duration = 30, charges = 75, id = 8, level = 38 },
+    [ns.mappedItems.DEADLY_POISON_3] = { duration = 30, charges = 90, id = 626, level = 46 },
+    [ns.mappedItems.DEADLY_POISON_4] = { duration = 30, charges = 105, id = 627, level = 54 },
+    [ns.mappedItems.DEADLY_POISON_5] = { duration = 30, charges = 120, id = 2630, level = 60 },
 
-    [10918] = { duration = 30, charges = 60, id = 703, level = 32 },   -- Wound Poison
-    [10920] = { duration = 30, charges = 75, id = 704, level = 40 },   -- Wound Poison II
-    [10921] = { duration = 30, charges = 90, id = 705, level = 48 },   -- Wound Poison III
-    [10922] = { duration = 30, charges = 105, id = 706, level = 56 },  -- Wound Poison IV
+    [ns.mappedItems.WOUND_POISON_1] = { duration = 30, charges = 60, id = 703, level = 32 },
+    [ns.mappedItems.WOUND_POISON_2] = { duration = 30, charges = 75, id = 704, level = 40 },
+    [ns.mappedItems.WOUND_POISON_3] = { duration = 30, charges = 90, id = 705, level = 48 },
+    [ns.mappedItems.WOUND_POISON_4] = { duration = 30, charges = 105, id = 706, level = 56 },
 
-    [5237]  = { duration = 30, charges = 50, id = 35, level = 24 },    -- Mind-numbing Poison
-    [6951]  = { duration = 30, charges = 75, id = 23, level = 38 },    -- Mind-numbing Poison II
-    [9186]  = { duration = 30, charges = 100, id = 643, level = 52 },  -- Mind-numbing Poison III
+    [ns.mappedItems.MIND_NUMBING_POISON] = { duration = 30, charges = 50, id = 35, level = 24 },
+    [ns.mappedItems.MIND_NUMBING_POISON_2] = { duration = 30, charges = 75, id = 23, level = 38 },
+    [ns.mappedItems.MIND_NUMBING_POISON_3] = { duration = 30, charges = 100, id = 643, level = 52 },
 
-    [3775]  = { duration = 30, id = 22, level = 20 },                  -- Crippling Poison
-    [3776]  = { duration = 30, id = 603, level = 50 },                 -- Crippling Poison II
+    [ns.mappedItems.CRIPPLING_POISON] = { duration = 30, id = 22, level = 20 },
+    [ns.mappedItems.CRIPPLING_POISON_2] = { duration = 30, id = 603, level = 50 },
 
-    [2862]  = { duration = 30, id = 40, level = nil },                 -- Rough Sharpening Stone
-    [2863]  = { duration = 30, id = 13, level = 5 },                   -- Coarse Sharpening Stone
-    [2871]  = { duration = 30, id = 14, level = 15 },                  -- Heavy Sharpening Stone
-    [7964]  = { duration = 30, id = 483, level = 25 },                 -- Solid Sharpening Stone
-    [12404] = { duration = 30, id = 1643, level = 35 },                -- Dense Sharpening Stone
-    [18262] = { duration = 30, id = 2506, level = 50 },                -- Elemental Sharpening Stone
-    [23122] = { duration = 60, id = 2684, level = 50 },                -- Consecrated Sharpening Stone
+    [ns.mappedItems.ROUGH_SHARPENING_STONE] = { duration = 30, id = 40, level = nil },
+    [ns.mappedItems.COARSE_SHARPENING_STONE] = { duration = 30, id = 13, level = 5 },
+    [ns.mappedItems.HEAVY_SHARPENING_STONE] = { duration = 30, id = 14, level = 15 },
+    [ns.mappedItems.SOLID_SHARPENING_STONE] = { duration = 30, id = 483, level = 25 },
+    [ns.mappedItems.DENSE_SHARPENING_STONE] = { duration = 30, id = 1643, level = 35 },
+    [ns.mappedItems.ELEMENTAL_SHARPENING_STONE] = { duration = 30, id = 2506, level = 50 },
+    [ns.mappedItems.CONSECRATED_SHARPENING_STONE] = { duration = 60, id = 2684, level = 50 },
 
-    [3239]  = { duration = 30, id = 19, level = nil },                 -- Rough Weightstone
-    [3240]  = { duration = 30, id = 20, level = 5 },                   -- Coarse Weightstone
-    [3241]  = { duration = 30, id = 21, level = 15 },                  -- Heavy Weightstone
-    [7965]  = { duration = 30, id = 484, level = 25 },                 -- Solid Weightstone
-    [12643] = { duration = 30, id = 1703, level = 35 },                -- Dense Weightstone
+    [ns.mappedItems.ROUGH_WEIGHTSTONE] = { duration = 30, id = 19, level = nil },
+    [ns.mappedItems.COARSE_WEIGHTSTONE] = { duration = 30, id = 20, level = 5 },
+    [ns.mappedItems.HEAVY_WEIGHTSTONE] = { duration = 30, id = 21, level = 15 },
+    [ns.mappedItems.SOLID_WEIGHTSTONE] = { duration = 30, id = 484, level = 25 },
+    [ns.mappedItems.DENSE_WEIGHTSTONE] = { duration = 30, id = 1703, level = 35 },
 
-    [20744] = { duration = 30, id = 2623, level = 5 },                 -- Minor Wizard Oil
-    [20746] = { duration = 30, id = 2626, level = 30 },                -- Lesser Wizard Oil
-    [20750] = { duration = 30, id = 2627, level = 40 },                -- Wizard Oil
-    [20749] = { duration = 30, id = 2628, level = 45 },                -- Brilliant Wizard Oil
-    [23123] = { duration = 60, id = 2685, level = 50 },                -- Blessed Wizard Oil
+    [ns.mappedItems.MINOR_WIZARD_OIL] = { duration = 30, id = 2623, level = 5 },
+    [ns.mappedItems.LESSER_WIZARD_OIL] = { duration = 30, id = 2626, level = 30 },
+    [ns.mappedItems.WIZARD_OIL] = { duration = 30, id = 2627, level = 40 },
+    [ns.mappedItems.BRILLIANT_WIZARD_OIL] = { duration = 30, id = 2628, level = 45 },
+    [ns.mappedItems.BLESSED_WIZARD_OIL] = { duration = 60, id = 2685, level = 50 },
 
-    [20745] = { duration = 30, id = 2624, level = 20 },                -- Minor Mana Oil
-    [20747] = { duration = 30, id = 2625, level = 40 },                -- Lesser Mana Oil
-    [20748] = { duration = 30, id = 2629, level = 45 },                -- Brilliant Mana Oil
+    [ns.mappedItems.MINOR_MANA_OIL] = { duration = 30, id = 2624, level = 20 },
+    [ns.mappedItems.LESSER_MANA_OIL] = { duration = 30, id = 2625, level = 40 },
+    [ns.mappedItems.BRILLIANT_MANA_OIL] = { duration = 30, id = 2629, level = 45 },
 
-    [3829]  = { duration = 30, id = 26, level = 30 },                  -- Frost Oil
-    [3824]  = { duration = 30, id = 25, level = 24 },                  -- Shadow Oil
+    [ns.mappedItems.FROST_OIL] = { duration = 30, id = 26, level = 30 },
+    [ns.mappedItems.SHADOW_OIL] = { duration = 30, id = 25, level = 24 },
 
-    [6532]  = { duration = 10, id = 265, skill = 100 },                -- Bright Baubles
-    [6530]  = { duration = 10, id = 264, skill = 50 },                 -- Nightcrawlers
-    [6529]  = { duration = 10, id = 263, skill = nil },                -- Shiny Bauble
-    [7307]  = { duration = 10, id = 265, skill = 100 },                -- Flesh Eating Worm
-    [6811]  = { duration = 10, id = 264, skill = 50 },                 -- Aquadynamic Fish Lens
-    [6533]  = { duration = 5, id = 266, skill = 100 },                 -- Aquadynamic Fish Attractor
+    [ns.mappedItems.BRIGHT_BAUBLES] = { duration = 10, id = 265, skill = 100 },
+    [ns.mappedItems.NIGHTCRAWLERS] = { duration = 10, id = 264, skill = 50 },
+    [ns.mappedItems.SHINY_BAUBLE] = { duration = 10, id = 263, skill = nil },
+    [ns.mappedItems.FLESH_EATING_WORM] = { duration = 10, id = 265, skill = 100 },
+    [ns.mappedItems.AQUADYNAMIC_FISH_LENS] = { duration = 10, id = 264, skill = 50 },
+    [ns.mappedItems.AQUADYNAMIC_FISH_ATTRACTOR] = { duration = 5, id = 266, skill = 100 },
 }
 
 local expansionLevel = GetExpansionLevel()
@@ -383,26 +715,26 @@ local expansionLevel = GetExpansionLevel()
 if expansionLevel == 0 and (C_Engraving and C_Engraving.IsEngravingEnabled()) then
     ns.isSoD = true
     -- These have a new item ID in SoD.
-    ns.mappedEnchantItems[23122] = nil -- Consecrated Sharpening Stone
-    ns.mappedEnchantItems[23123] = nil -- Blessed Wizard Oil
+    ns.mappedEnchantItems[ns.mappedItems.CONSECRATED_SHARPENING_STONE] = nil
+    ns.mappedEnchantItems[ns.mappedItems.BLESSED_WIZARD_OIL] = nil
 
     for k, v in pairs({
-        [226374] = { duration = 30, id = 7542, level = 54 },  -- Occult Poison I
-        [234444] = { duration = 30, id = 7651, level = 60 },  -- Occult Poison II
+        [ns.mappedItems.OCCULT_POISON_1] = { duration = 30, id = 7542, level = 54 },
+        [ns.mappedItems.OCCULT_POISON_2] = { duration = 30, id = 7651, level = 60 },
 
-        [217345] = { duration = 30, id = 7254, level = 60 },  -- Sebacious Poison
-        [217347] = { duration = 30, id = 7256, level = 60 },  -- Atrophic Poison
-        [217346] = { duration = 30, id = 7255, level = 60 },  -- Numbing Poison
+        [ns.mappedItems.SEBACIUOS_POISON] = { duration = 30, id = 7254, level = 60 },
+        [ns.mappedItems.ANTHROPIC_POISON] = { duration = 30, id = 7256, level = 60 },
+        [ns.mappedItems.NUMBING_POISON] = { duration = 30, id = 7255, level = 60 },
 
-        [228980] = { duration = 30, id = 7602, level = 40 },  -- Conductive Shield Coating
-        [233996] = { duration = 30, id = 7650, level = 60 },  -- Enchanted Repellent
-        [232611] = { duration = 30, id = 7644, level = 45 },  -- Magnificent Trollshine
+        [ns.mappedItems.CONDUCTIVE_SHIELD_COATING] = { duration = 30, id = 7602, level = 40 },
+        [ns.mappedItems.ENCHANTED_REPELLENT] = { duration = 30, id = 7650, level = 60 },
+        [ns.mappedItems.MAGNIFICENT_TROLLSHINE] = { duration = 30, id = 7644, level = 45 },
 
-        [211845] = { duration = 30, id = 7098, level = nil }, -- Blackfathom Sharpening Stone
-        [238241] = { duration = 60, id = 2684, level = 50 },  -- Consecrated Sharpening Stone (SoD version)
-        [237810] = { duration = 60, id = 7896, level = 50 },  -- Weighted Consecrated Sharpening Stone
-        [238234] = { duration = 60, id = 2685, level = 50 },  -- Blessed Wizard Oil (SoD version)
-        [211848] = { duration = 5, id = 7099, level = 25 },   -- Blackfathom Mana Oil
+        [ns.mappedItems.BLACKFATHOM_SHARPENING_STONE] = { duration = 30, id = 7098, level = nil },
+        [ns.mappedItems.CONSECRATED_SHARPENING_STONE_SOD] = { duration = 60, id = 2684, level = 50 },
+        [ns.mappedItems.WEIGHTED_CONSECRATED_SHARPENING_STONE] = { duration = 60, id = 7896, level = 50 },
+        [ns.mappedItems.BLESSED_WIZARD_OIL_SOD] = { duration = 60, id = 2685, level = 50 },
+        [ns.mappedItems.BLACKFATHOM_MANA_OIL] = { duration = 5, id = 7099, level = 25 },
     }) do
         ns.mappedEnchantItems[k] = v
     end
@@ -410,36 +742,90 @@ else
     ns.isSoD = false
 end
 if expansionLevel >= 1 then
+
+    -- duration changed for all these
+    ns.mappedEnchantItems[ns.mappedItems.ROUGH_SHARPENING_STONE].duration = 60
+    ns.mappedEnchantItems[ns.mappedItems.COARSE_SHARPENING_STONE].duration = 60
+    ns.mappedEnchantItems[ns.mappedItems.HEAVY_SHARPENING_STONE].duration = 60
+    ns.mappedEnchantItems[ns.mappedItems.SOLID_SHARPENING_STONE].duration = 60
+    ns.mappedEnchantItems[ns.mappedItems.DENSE_SHARPENING_STONE].duration = 60
+    ns.mappedEnchantItems[ns.mappedItems.ELEMENTAL_SHARPENING_STONE].duration = 60
+    ns.mappedEnchantItems[ns.mappedItems.CONSECRATED_SHARPENING_STONE].duration = 60
+
+    ns.mappedEnchantItems[ns.mappedItems.ROUGH_WEIGHTSTONE].duration = 60
+    ns.mappedEnchantItems[ns.mappedItems.COARSE_WEIGHTSTONE].duration = 60
+    ns.mappedEnchantItems[ns.mappedItems.HEAVY_WEIGHTSTONE].duration = 60
+    ns.mappedEnchantItems[ns.mappedItems.SOLID_WEIGHTSTONE].duration = 60
+    ns.mappedEnchantItems[ns.mappedItems.DENSE_WEIGHTSTONE].duration = 60
+
+    ns.mappedEnchantItems[ns.mappedItems.MINOR_WIZARD_OIL].duration = 60
+    ns.mappedEnchantItems[ns.mappedItems.LESSER_WIZARD_OIL].duration = 60
+    ns.mappedEnchantItems[ns.mappedItems.WIZARD_OIL].duration = 60
+    ns.mappedEnchantItems[ns.mappedItems.BRILLIANT_WIZARD_OIL].duration = 60
+    ns.mappedEnchantItems[ns.mappedItems.BLESSED_WIZARD_OIL].duration = 60
+
+    ns.mappedEnchantItems[ns.mappedItems.MINOR_MANA_OIL].duration = 60
+    ns.mappedEnchantItems[ns.mappedItems.LESSER_MANA_OIL].duration = 60
+    ns.mappedEnchantItems[ns.mappedItems.BRILLIANT_MANA_OIL].duration = 60
+
+    ns.mappedEnchantItems[ns.mappedItems.INSTANT_POISON_1].duration = 60
+    ns.mappedEnchantItems[ns.mappedItems.INSTANT_POISON_2].duration = 60
+    ns.mappedEnchantItems[ns.mappedItems.INSTANT_POISON_3].duration = 60
+    ns.mappedEnchantItems[ns.mappedItems.INSTANT_POISON_4].duration = 60
+    ns.mappedEnchantItems[ns.mappedItems.INSTANT_POISON_5].duration = 60
+    ns.mappedEnchantItems[ns.mappedItems.INSTANT_POISON_6].duration = 60
+
+    ns.mappedEnchantItems[ns.mappedItems.DEADLY_POISON_1].duration = 60
+    ns.mappedEnchantItems[ns.mappedItems.DEADLY_POISON_2].duration = 60
+    ns.mappedEnchantItems[ns.mappedItems.DEADLY_POISON_3].duration = 60
+    ns.mappedEnchantItems[ns.mappedItems.DEADLY_POISON_4].duration = 60
+    ns.mappedEnchantItems[ns.mappedItems.DEADLY_POISON_5].duration = 60
+
+    ns.mappedEnchantItems[ns.mappedItems.WOUND_POISON_1].duration = 60
+    ns.mappedEnchantItems[ns.mappedItems.WOUND_POISON_2].duration = 60
+    ns.mappedEnchantItems[ns.mappedItems.WOUND_POISON_3].duration = 60
+    ns.mappedEnchantItems[ns.mappedItems.WOUND_POISON_4].duration = 60
+
+    ns.mappedEnchantItems[ns.mappedItems.CRIPPLING_POISON].duration = 60
+    ns.mappedEnchantItems[ns.mappedItems.CRIPPLING_POISON_2].duration = 60
+
+    ns.mappedEnchantItems[ns.mappedItems.MIND_NUMBING_POISON].duration = 60
+    ns.mappedEnchantItems[ns.mappedItems.MIND_NUMBING_POISON_2].duration = 60
+    ns.mappedEnchantItems[ns.mappedItems.MIND_NUMBING_POISON_3].duration = 60
+
     for k, v in pairs({
-        [22522] = { duration = 60, id = 2678, level = 58 }, -- Superior Wizard Oil (TBC)
-        [22521] = { duration = 60, id = 2677, level = 52 }, -- Superior Mana Oil (TBC)
 
-        [21927] = { duration = 60, id = 2641, level = 68 }, -- Instant Poison VII
-        [22053] = { duration = 60, id = 2642, level = 62 }, -- Deadly Poison VI
-        [22054] = { duration = 60, id = 2643, level = 70 }, -- Deadly Poison VII
-        [22055] = { duration = 60, id = 2644, level = 64 }, -- Wound Poison V
+        [ns.mappedItems.SUPERIOR_WIZARD_OIL] = { duration = 60, id = 2678, level = 58 },
+        [ns.mappedItems.SUPERIOR_MANA_OIL] = { duration = 60, id = 2677, level = 52 },
 
-        [23529] = { duration = 60, id = 2713, level = 60 }, -- Adamantite Sharpening Stone
-        [23528] = { duration = 60, id = 2712, level = 50 }, -- Fel Sharpening Stone
+        [ns.mappedItems.INSTANT_POISON_7] = { duration = 60, id = 2641, level = 68 },
+        [ns.mappedItems.DEADLY_POISON_6] = { duration = 60, id = 2642, level = 62 },
+        [ns.mappedItems.DEADLY_POISON_7] = { duration = 60, id = 2643, level = 70 },
+        [ns.mappedItems.WOUND_POISON_5] = { duration = 60, id = 2644, level = 64 },
 
-        [28421] = { duration = 60, id = 2955, level = 60 }, -- Adamantite Weightstone
+        [ns.mappedItems.ADAMANTITE_SHARPENING_STONE] = { duration = 60, id = 2713, level = 60 },
+        [ns.mappedItems.FEL_SHARPENING_STONE] = { duration = 60, id = 2712, level = 50 },
+
+        [ns.mappedItems.ADAMANTITE_WEIGHTSTONE] = { duration = 60, id = 2955, level = 60 },
+
+        [ns.mappedItems.SHARPENED_FISHING_HOOK] = { duration = 10, id = 266, skill = 100 },
 
     }) do
         ns.mappedEnchantItems[k] = v
     end
 
     for k, v in pairs({
-        [25505] = { duration = 30, id = 2636, level = 70 },  -- Windfury Weapon 5
-        [25489] = { duration = 30, id = 2634, level = 64 },  -- Flametongue Weapon 7
-        [25500] = { duration = 30, id = 2635, level = 66 },  -- Frostbrand Weapon 6
+        [ns.mappedItems.WINDFURY_WEAPON_5] = { duration = 30, id = 2636, level = 68 },
+        [ns.mappedItems.FLAMETONGUE_WEAPON_7] = { duration = 30, id = 2634, level = 64 },
+        [ns.mappedItems.FROSTBRAND_WEAPON_6] = { duration = 30, id = 2635, level = 66 },
     }) do
         ns.mappedEnchantSpells[k] = v
     end
 end
 if expansionLevel >= 2 then
     for k, v in pairs({
-        [36900] = { duration = 60, id = 3299, level = 72 }, -- Exceptional Wizard Oil (WOTLK)
-        [36899] = { duration = 60, id = 3298, level = 72 }, -- Exceptional Mana Oil (WOTLK)
+        [ns.mappedItems.EXCEPTIONAL_WIZARD_OIL] = { duration = 60, id = 3299, level = 72 },
+        [ns.mappedItems.EXCEPTIONAL_MANA_OIL] = { duration = 60, id = 3298, level = 72 },
     }) do
         ns.mappedEnchantItems[k] = v
     end
@@ -447,23 +833,33 @@ end
 
 local ConsumableTrackerFoods = {
     { level = nil, buff = 19705, ids = { 2680, 6888, 17197, 5004, 12224, 17198, 5472, 2888 } },
-    { level = 5,   buff = 19706, ids = { 5525, 2684, 2687, 2683, 3220, 724, 5476, 5477, 3662, } },
-    { level = 10,  buff = 25703, ids = { 21072, } },
-    { level = 10,  buff = 19708, ids = { 1082, 5479 } },
-    { level = 12,  buff = 19708, ids = { 5479 } },
-    { level = 15,  buff = 19708, ids = { 5479, 5527, 12209, 3665, 3727, 3664, 3663, 1017, 3726, 5480, 3666 } },
-    { level = 20,  buff = 19709, ids = { 3728, 20074 } },
-    { level = 25,  buff = 19709, ids = { 4457, 3729, 12210, 12213, 12214, 13851, 6038, 12212 } },
-    { level = 30,  buff = 25889, ids = { 21217 } },
-    { level = 35,  buff = 18194, ids = { 13931 } },
-    { level = 35,  buff = 18192, ids = { 13928 } },
-    { level = 35,  buff = 19710, ids = { 16971, 12215, 17222 } },
-    { level = 35,  buff = 18222, ids = { 13932 } },
-    { level = 35,  buff = 18193, ids = { 13929 } },
-    { level = 35,  buff = 18191, ids = { 13927 } },
-    { level = 40,  buff = 19710, ids = { 12218, 18045, 12216 } },
-    { level = 45,  buff = 24799, ids = { 20452 } },
-    { level = 45,  buff = 22730, ids = { 18254 } },
-    { level = 45,  buff = 18191, ids = { 13934 } },
-    { level = 55,  buff = 25661, ids = { 21023 } },
+    { level = 5, buff = 19706, ids = { 5525, 2684, 2687, 2683, 3220, 724, 5476, 5477, 3662, } },
+    { level = 10, buff = 25703, ids = { 21072, } },
+    { level = 10, buff = 19708, ids = { 1082, 5479 } },
+    { level = 12, buff = 19708, ids = { 5479 } },
+    { level = 15, buff = 19708, ids = { 5479, 5527, 12209, 3665, 3727, 3664, 3663, 1017, 3726, 5480, 3666 } },
+    { level = 20, buff = 19709, ids = { 3728, 20074 } },
+    { level = 25, buff = 19709, ids = { 4457, 3729, 12210, 12213, 12214, 13851, 6038, 12212 } },
+    { level = 30, buff = 25889, ids = { 21217 } },
+    { level = 35, buff = 18194, ids = { 13931 } },
+    { level = 35, buff = 18192, ids = { 13928 } },
+    { level = 35, buff = 19710, ids = { 16971, 12215, 17222 } },
+    { level = 35, buff = 18222, ids = { 13932 } },
+    { level = 35, buff = 18193, ids = { 13929 } },
+    { level = 35, buff = 18191, ids = { 13927 } },
+    { level = 40, buff = 19710, ids = { 12218, 18045, 12216 } },
+    { level = 45, buff = 24799, ids = { 20452 } },
+    { level = 45, buff = 22730, ids = { 18254 } },
+    { level = 45, buff = 18191, ids = { 13934 } },
+    { level = 55, buff = 25661, ids = { 21023 } },
+}
+
+ns.mappedItemUseSlots = {
+    [ns.mappedItems.GREATER_WARD_OF_SHIELDING] = ns.utils.ENCHANT_SLOT_OFFHAND,
+    [ns.mappedItems.LESSER_WARD_OF_SHIELDING] = ns.utils.ENCHANT_SLOT_OFFHAND,
+}
+
+ns.mappedItemBuffs = {
+    [ns.mappedItems.GREATER_WARD_OF_SHIELDING] = 29719,
+    [ns.mappedItems.LESSER_WARD_OF_SHIELDING] = 29674,
 }

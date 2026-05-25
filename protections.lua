@@ -1,10 +1,20 @@
 ---@class ProtectionPotion
----@field school 'Fire'|'Shadow'|'Arcane'|'Frost'|'Nature'|'Holy'
+---@field school 'Fire'|'Shadow'|'Arcane'|'Frost'|'Nature'|'Holy'|'All'
 ---@field min_value integer
 ---@field max_value integer
 
 ---@type table<integer,ProtectionPotion>
 ConsumableTrackerAddon.protectionPots = {
+    [ns.mappedItemBuffs[ns.mappedItems.GREATER_WARD_OF_SHIELDING]] = {
+        school = "All",
+        min_value = 4000,
+        max_value = 4000,
+    },
+    [ns.mappedItemBuffs[ns.mappedItems.LESSER_WARD_OF_SHIELDING]] = {
+        school = "All",
+        min_value = 1000,
+        max_value = 1000,
+    },
     [17549] = {
         -- GAPP
         school = "Arcane",
