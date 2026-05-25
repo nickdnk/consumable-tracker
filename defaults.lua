@@ -119,6 +119,9 @@ function ConsumableTrackerAddon:BuildDefaultConfig()
         }
 
         --- Concat one or more set keys into a deduped list.
+        ---@param sets table<string,integer[]>
+        ---@param ... string
+        ---@return integer[]
         local function pickSets(sets, ...)
             local out, seen = {}, {}
             for _, key in ipairs({ ... }) do
@@ -132,12 +135,18 @@ function ConsumableTrackerAddon:BuildDefaultConfig()
             return out
         end
 
+        ---@param ... string
+        ---@return table
         local function flask(...)
             return { name = "Flask", items = pickSets(flaskSets, ...) }
         end
+        ---@param key string
+        ---@return table
         local function elixir(key)
             return { name = elixirNames[key], items = elixirSets[key] }
         end
+        ---@param key string
+        ---@return table
         local function zanza(key)
             return { name = "Blasted Lands/Zanza", items = zanzaSets[key] }
         end
@@ -148,6 +157,9 @@ function ConsumableTrackerAddon:BuildDefaultConfig()
             ns.mappedItems.DENSE_WEIGHTSTONE,
             ns.mappedItems.ELEMENTAL_SHARPENING_STONE,
         }
+        ---@param slot WeaponSlot
+        ---@param extraEnchants integer[]?
+        ---@return table
         local function sharpStone(slot, extraEnchants)
             local e = sharpStoneEnchants
             if extraEnchants then
@@ -161,6 +173,8 @@ function ConsumableTrackerAddon:BuildDefaultConfig()
             ns.mappedItems.WIZARD_OIL,
             ns.mappedItems.BRILLIANT_WIZARD_OIL,
         }
+        ---@param slot WeaponSlot
+        ---@return table
         local function wizardOil(slot)
             return { name = "Wizard Oil", enchants = wizardOilEnchants, slot = slot }
         end
@@ -169,6 +183,10 @@ function ConsumableTrackerAddon:BuildDefaultConfig()
             ns.mappedItems.LESSER_MANA_OIL,
             ns.mappedItems.BRILLIANT_MANA_OIL,
         }
+        ---@param slot WeaponSlot
+        ---@param name string?
+        ---@param extraEnchants integer[]?
+        ---@return table
         local function manaOil(slot, name, extraEnchants)
             local e = manaOilEnchants
             if extraEnchants then
@@ -517,6 +535,9 @@ function ConsumableTrackerAddon:BuildDefaultConfig()
         }
 
         --- Concat one or more set keys into a deduped list.
+        ---@param sets table<string,integer[]>
+        ---@param ... string
+        ---@return integer[]
         local function pickSets(sets, ...)
             local out, seen = {}, {}
             for _, key in ipairs({ ... }) do
@@ -530,12 +551,18 @@ function ConsumableTrackerAddon:BuildDefaultConfig()
             return out
         end
 
+        ---@param ... string
+        ---@return table
         local function flask(...)
             return { name = "Flask", items = pickSets(flaskSets, ...) }
         end
+        ---@param ... string
+        ---@return table
         local function battle(...)
             return { name = "Battle Elixir", items = pickSets(battleSets, ...) }
         end
+        ---@param ... string
+        ---@return table
         local function guardian(...)
             return { name = "Guardian Elixir", items = pickSets(guardianSets, ...) }
         end
@@ -548,6 +575,8 @@ function ConsumableTrackerAddon:BuildDefaultConfig()
             ns.mappedItems.FEL_WEIGHTSTONE,
             ns.mappedItems.ELEMENTAL_SHARPENING_STONE,
         }
+        ---@param slot WeaponSlot
+        ---@return table
         local function sharpStone(slot)
             return { name = "Sharpening/Weight Stone", enchants = sharpStoneEnchants, slot = slot }
         end
@@ -556,6 +585,8 @@ function ConsumableTrackerAddon:BuildDefaultConfig()
             ns.mappedItems.SUPERIOR_WIZARD_OIL,
             ns.mappedItems.BRILLIANT_WIZARD_OIL,
         }
+        ---@param slot WeaponSlot
+        ---@return table
         local function wizardOil(slot)
             return { name = "Wizard Oil", enchants = wizardOilEnchants, slot = slot }
         end
@@ -564,6 +595,8 @@ function ConsumableTrackerAddon:BuildDefaultConfig()
             ns.mappedItems.SUPERIOR_MANA_OIL,
             ns.mappedItems.BRILLIANT_MANA_OIL,
         }
+        ---@param slot WeaponSlot
+        ---@return table
         local function manaOil(slot)
             return { name = "Mana Oil", enchants = manaOilEnchants, slot = slot }
         end

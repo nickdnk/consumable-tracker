@@ -43,7 +43,7 @@ local function checkConfiguration(inputObject, ignoreItemError)
       end)
     else
       fontString:SetTextColor(1, 0, 0)
-      fontString:SetText(configErrorDescription)
+      fontString:SetText(configErrorDescription or "Unknown error")
     end
   else
     fontString:SetTextColor(0, 1, 0)
@@ -191,7 +191,7 @@ function ConsumableTrackerAddon:OpenSettings()
   divider:SetHeight(2)
   divider:SetVertexColor(0.2, 0.2, 0.2, 0.5)
 
-  local scrollContainer = CreateUndoEditBox(mainConfigPanel, divider, mainConfigPanel,
+  local scrollContainer = ns.CreateUndoEditBox(mainConfigPanel, divider, mainConfigPanel,
     utils.PrettyPrintTable(ConsumableTrackerConfiguration.trackedBuffs or {}))
 
   local configurationLabel = mainConfigPanel:CreateFontString(nil, "OVERLAY")
@@ -232,8 +232,8 @@ function ConsumableTrackerAddon:OpenSettings()
   local function checkConfigCallback(text)
     isWaiting = false
     local loadedObject, error = utils.ParseLuaInput(text)
-    if error then
-      resultText:SetText(error)
+    if error or not loadedObject then
+      resultText:SetText(error or "Unknown parse error")
       resultText:SetTextColor(1, 0, 0)
     else
       checkConfiguration(loadedObject, true)

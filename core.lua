@@ -38,17 +38,10 @@ local currentConfigVersion = 8 -- for migration purposes, we update this when ch
 ---@field requiresFrameUpdates boolean
 ---@field requiresVisibilityUpdate boolean
 ---@field groupType 'solo'|'party'|'raid'
----@field lockTracker boolean
 
 ---@return 'raid'|'party'|'solo'
 local function getGroupType()
-    if IsInRaid() then
-        return 'raid'
-    end
-    if IsInGroup() then
-        return 'party'
-    end
-    return 'solo'
+    return ns.Pure.GetGroupType(IsInRaid(), IsInGroup())
 end
 
 function ConsumableTrackerAddon:resetState()
@@ -148,6 +141,7 @@ end
 ---@field itemIconSize integer
 ---@field onlyShowMissingOrWarning boolean
 ---@field mainVisibility 'always'|'raid_party'|'raid'
+---@field lockTracker boolean
 
 -- The config state that should be persisted
 ---@class ConsumableTrackerConfiguration : CurrentConfiguration
@@ -173,11 +167,11 @@ end
 ---@field name string
 ---@field icon integer
 ---@field count integer|nil
----@field equipmentSlot|nil
+---@field equipmentSlot integer|nil
 
 ---@class ResolvedBuff
 ---@field row integer
----@field spell ResolvedSpell
+---@field spell ResolvedSpell|nil
 ---@field enchant ResolvedEnchant|nil
 ---@field item ResolvedItem|ResolvedItem[]|nil
 ---@field isMultiItem boolean
@@ -232,11 +226,7 @@ end
 ---@field lastWholeSecond integer
 ---@field belowThreshold boolean|nil
 
----@class ProtectionState
----@field max integer
----@field min integer
----@field average integer
----@field absorbed integer
+---@class ProtectionState : ProtectionStateLike
 
 --- State we pass as an update to modify BarState
 ---@class StateUpdate : BarState
@@ -260,7 +250,7 @@ end
 ---@field hoverFrame Frame
 ---@field rightAlign boolean
 ---@field showProtectionBar boolean
----@field selectionToggle Button
+---@field selectionToggle CheckButton
 
 ---@class BuffStatusBar : StatusBar
 ---@field text FontString
@@ -305,19 +295,10 @@ local function getKeybind()
 end
 
 local function determineVisibility()
-    ---@return boolean
-    local function shouldBeVisible()
-        local groupType = ConsumableTrackerAddon.addonState.groupType
-        if ConsumableTrackerConfiguration.mainVisibility == 'raid_party' and (groupType == 'raid' or groupType == 'party') then
-            return true
-        end
-        if ConsumableTrackerConfiguration.mainVisibility == 'raid' and groupType == 'raid' then
-            return true
-        end
-        return ConsumableTrackerConfiguration.mainVisibility == 'always'
-    end
-
-    local visible = shouldBeVisible()
+    local visible = ns.Pure.ShouldBeVisible(
+        ConsumableTrackerConfiguration.mainVisibility,
+        ConsumableTrackerAddon.addonState.groupType
+    )
     if ConsumableTrackerAddon.frames.mainConsumablesContainer:IsShown() and not visible then
         ConsumableTrackerAddon.frames.mainConsumablesContainer:Hide()
     elseif not ConsumableTrackerAddon.frames.mainConsumablesContainer:IsShown() and visible then
@@ -330,8 +311,7 @@ end
 ---@param rightAlign boolean
 ---@param showProtectionBar boolean
 local function setConstraintsForProtectionBar(wrapper, rightAlign, showProtectionBar)
-    -- Only update frames if necessary.
-    if (wrapper.rightAlign ~= nil and wrapper.showProtectionBar ~= nil) and (rightAlign == wrapper.rightAlign and showProtectionBar == wrapper.showProtectionBar) then
+    if ns.Pure.ShouldSkipConstraintUpdate(wrapper, rightAlign, showProtectionBar) then
         return
     end
 
@@ -519,7 +499,7 @@ local function createBar(index, resolvedRow, barCount, rightAlign)
     ---@param idx integer
     ---@param parent Frame
     ---@param spell ResolvedSpell
-    ---@type BarButton
+    ---@return BarButton
     local function createSpellBtn(idx, parent, spell)
         local btn = createBtn(idx, parent, spell.icon)
         btn:SetAttribute("type", "spell")
@@ -844,7 +824,8 @@ function ConsumableTrackerAddon:updateState(row, state)
 
             -- Assume that charges and protection starts at 0 percent on evert iteration.
             local durationPercentage, chargesPercentage, protectionPercentage = remaining / duration * 100, 0, 0
-            local dmgRemaining, dmgMax, warnRemainingDamage, warnRemainingCharges, haveProtectionPotion = 0, 0, false, false, false
+            local dmgRemaining, warnRemainingCharges, haveProtectionPotion = 0, false, false
+            local dmgMax, warnRemainingDamage
 
             -- Check if we have charges in the state.
             if wrapper.state.charges and wrapper.state.charges.maximum > 0 then
@@ -1005,7 +986,7 @@ end
 local function reanchorMainContainer()
     local mainConsumablesContainer = ConsumableTrackerAddon.frames.mainConsumablesContainer
     local parentCenterX, parentCenterY = mainConsumablesContainer:GetParent():GetCenter()
-    local x, y = 0, 0
+    local x, y
     if ConsumableTrackerConfiguration.mainAnchor == "TOPLEFT" then
         x, y = mainConsumablesContainer:GetLeft() - parentCenterX,
             mainConsumablesContainer:GetTop() - parentCenterY
@@ -1169,6 +1150,8 @@ end
 function ConsumableTrackerAddon:ShowSettingsDropdownMenu()
     local menuFrame = CreateFrame("Frame", nil, UIParent, "UIDropDownMenuTemplate")
 
+    ---@param _ any
+    ---@param level integer
     local function InitMenu(_, level)
         if level ~= 1 then return end
 
@@ -1238,509 +1221,22 @@ end
 ---@param config BuffConfig[]
 ---@return 0|1|2,ResolvedRow[]?,string?
 function ConsumableTrackerAddon:ValidateConfiguration(ignoreItemError, config)
-    local itemError = false
-    local foundMhEnchant, foundOhEnchant = 0, 0
-    ---@type ResolvedRow[]
-    local resolvedRows = {}
-
-    if type(config) ~= "table" or #config == 0 then
-        return 2, nil, "Configuration must be non-empty table."
-    end
-
-    ---@type table<integer,integer>
-    local spellIdsFoundAtRow = {}
-    ---@type table<integer,integer>
-    local itemIdsFoundAtRow = {}
-    ---@type table<string,integer>
-    local spellSchoolAbsorbFoundAtRow = {}
-
-    -- Checks that the root object is a proper sequence, not a dictionary.
-    local dictCount, dictionaryError = 0, false
-    for k in pairs(config) do
-        if not utils.ValidateInteger(k) then
-            dictionaryError = true
-            break
-        end
-        dictCount = dictCount + 1
-    end
-
-    for i = 1, dictCount do
-        if config[i] == nil then
-            dictionaryError = true
-            break
-        end
-    end
-
-    if dictionaryError then
-        return 2, nil, "Your configuration must be a LUA sequence, not a key-value object."
-    end
-
-    for row, rowData in ipairs(config) do
-        if type(rowData) ~= "table" then
-            return 2, nil, string.format("Buff at index %d is not a table.", row)
-        end
-
-        for k, _ in pairs(rowData) do
-            if k ~= "buffs"
-                and k ~= "enchants"
-                and k ~= "name"
-                and k ~= "slot"
-                and k ~= "warning"
-                and k ~= "hidden"
-                and k ~= "items" then
-                return 2, nil,
-                    string.format(
-                        "Buff at index %d has unknown key '%s'.\nSupported keys are 'name', 'buffs', 'items', 'enchants', 'hidden', 'warning' and 'slot'.",
-                        row, k)
-            end
-        end
-
-        if type(rowData.name) ~= "string" or #rowData.name == 0 then
-            return 2, nil, string.format("Buff at index %d must have non-empty 'name' property of type string.", row)
-        end
-
-        if rowData.warning and (type(rowData.warning) ~= "number" or rowData.warning < 0) then
-            return 2, nil,
-                string.format("Buff at index %d has invalid 'warning' property. Must be non-negative number.", row)
-        end
-
-        if type(rowData.buffs) ~= "table" and type(rowData.enchants) ~= "table" and type(rowData.items) ~= "table" then
-            return 2, nil,
-                string.format("Buff at index %d must have a 'buffs', 'enchants' or 'items' property of type table.", row)
-        end
-
-        ---@type integer,'buffs'|'enchants'|'items'
-        local found, iterateKey = 0, nil
-        for k, _ in pairs(rowData) do
-            if k == "buffs" or k == "enchants" or k == "items" then
-                found = found + 1
-                iterateKey = k
-            end
-        end
-
-        if found > 1 then
-            return 2, nil,
-                string.format(
-                    "Buff at index %d has both 'buffs', 'items' and/or 'enchants' defined.\nBuffs, items and enchants are mutually exclusive.",
-                    row)
-        end
-
-        ---@type ResolvedRow
-        local resolvedRow = {
-            name                    = rowData.name,
-            buffs                   = {},
-            enchantSlot             = nil,
-            warning                 = rowData.warning,
-            isSelected              = (not rowData.hidden),
-            isMissingOrBelowWarning = true -- init this to true; assume the buff is not there.
-        }
-
-        if rowData.slot ~= nil then
-            if rowData.slot == "mainhand" then
-                if foundMhEnchant > 0 then
-                    return 2, nil,
-                        string.format(
-                            "Enchant at index %d (%s) is set as mainhand.\nEnchant 'mainhand' was already defined at index %d.",
-                            row,
-                            rowData.name, foundMhEnchant)
-                else
-                    foundMhEnchant = row
-                end
-                resolvedRow.enchantSlot = utils.ENCHANT_SLOT_MAINHAND
-            elseif rowData.slot == "offhand" then
-                if foundOhEnchant > 0 then
-                    return 2, nil,
-                        string.format(
-                            "Enchant at index %d (%s) is set as offhand.\nEnchant 'offhand' was already defined at index %d.",
-                            row,
-                            rowData.name, foundOhEnchant)
-                else
-                    foundOhEnchant = row
-                end
-                resolvedRow.enchantSlot = utils.ENCHANT_SLOT_OFFHAND
-            else
-                return 2, nil,
-                    string.format(
-                        "Enchant at index %d (%s) has invalid enchant slot selector '%s'.\nMust be 'mainhand' or 'offhand'.",
-                        row,
-                        rowData.name, type(rowData.slot) == 'table' and '<table>' or tostring(rowData.slot))
-            end
-            if iterateKey ~= "enchants" then
-                return 2, nil, string.format(
-                    "Enchant at index %d (%s) is defined as an enchant (via 'slot'), but does not have 'enchants' list.",
-                    row,
-                    rowData.name)
-            end
-        elseif rowData.enchants then
-            return 2, nil, string.format(
-                "Buff at index %d (%s) is defined as an enchant (via 'enchants'), but does not have a 'slot' property.",
-                row,
-                rowData.name)
-        end
-
-        ---@type table<integer,boolean>
-        local duplicateEnchantItemCheck = {}
-        ---@type table<integer,boolean>
-        local duplicateEnchantSpellCheck = {}
-        ---@type table<integer,integer>
-        -- Tracks spellID -> index in resolvedRow.buffs for collapsing
-        -- bare item IDs that share the same buff into one multi-item entry.
-        local spellToBuffIdxThisRow = {}
-
-        for i, data in ipairs(rowData[iterateKey]) do
-            ---@type ResolvedBuff
-            local resolvedBuff = {
-                row = row,
-                item = nil,
-                spell = nil,
-                enchant = nil,
-                isMultiItem = false
-            }
-            local mergedIntoExisting = false
-
-            ---@cast data integer
-
-            if iterateKey == "enchants" then
-                if type(data) ~= "number" then
-                    return 2, nil,
-                        string.format("Buff at index %d (%s) has invalid enchant item '%s' at index %d.",
-                            row,
-                            rowData.name, (type(data) == "table" and "<table>" or tostring(data)), i)
-                end
-                ---@type ResolvedEnchant?,ResolvedEnchant?
-                local enchantItem, enchantSpell = ns.mappedEnchantItems[data], ns.mappedEnchantSpells[data]
-                if enchantItem then
-                    local foundItem = utils.ValidateItem(data)
-                    if not foundItem then
-                        itemError = true
-                        if not ignoreItemError then
-                            return 1, nil,
-                                string.format("Buff at index %d (%s) has invalid item '%s' at index %d.", row,
-                                    rowData.name, (type(data) == "table" and "<table>" or tostring(data)), i)
-                        end
-                    else
-                        if duplicateEnchantItemCheck[foundItem.itemID] then
-                            return 2, nil,
-                                string.format("Buff at index %d (%s) has duplicate enchant item '%d' at index %d.",
-                                    row,
-                                    rowData.name, foundItem.itemID, i)
-                        end
-                        duplicateEnchantItemCheck[foundItem.itemID] = true
-                        resolvedBuff.item = foundItem
-                    end
-
-                    resolvedBuff.enchant = enchantItem
-                elseif enchantSpell then
-                    local foundSpell = utils.ValidateSpell(data)
-                    if not foundSpell then
-                        return 2, nil,
-                            string.format("Buff at index %d (%s) has invalid spell '%s' at index %d.", row,
-                                rowData.name, (type(data) == "table" and "<table>" or tostring(data)), i)
-                    else
-                        if duplicateEnchantSpellCheck[foundSpell.spellID] then
-                            return 2, nil,
-                                string.format("Buff at index %d (%s) has duplicate enchant spell '%d' at index %d.",
-                                    row,
-                                    rowData.name, foundSpell.spellID, i)
-                        end
-                        duplicateEnchantSpellCheck[foundSpell.spellID] = true
-                        resolvedBuff.spell = foundSpell
-                    end
-                    resolvedBuff.enchant = enchantSpell
-                else
-                    return 2, nil,
-                        string.format(
-                            "Buff at index %d (%s) contains item/spell '%s' at index %d which does not map to a known enchant, poison or weapon imbue.",
-                            row,
-                            rowData.name, (type(data) == "table" and "<table>" or tostring(data)), i)
-                end
-            elseif iterateKey == "items" then
-                if type(data) == "table" then
-                    resolvedBuff.item = {}
-
-                    if not data.buff then
-                        return 2, nil,
-                            string.format(
-                                "Buff at index %d (%s) is missing property 'buff' in item object at index %d.", row,
-                                rowData.name, i)
-                    end
-
-                    local spell = utils.ValidateSpell(data.buff)
-                    if not spell then
-                        return 2, nil,
-                            string.format("Buff at index %d (%s) has invalid spell '%s' in item object at index %d.",
-                                row,
-                                rowData.name, (type(data.buff) == "table" and "<table>" or tostring(data.buff)), i)
-                    end
-
-                    if spellIdsFoundAtRow[spell.spellID] then
-                        return 2, nil,
-                            string.format(
-                                "Buff at index %d (%s) has duplicate spell '%d' already defined at index %d.", row,
-                                rowData.name, spell.spellID, spellIdsFoundAtRow[spell.spellID])
-                    end
-                    spellIdsFoundAtRow[spell.spellID] = row
-
-                    resolvedBuff.spell = spell
-
-                    if not data.ids or type(data.ids) ~= "table" or #data.ids == 0 then
-                        return 2, nil,
-                            string.format(
-                                "Buff at index %d (%s) has missing or invalid 'ids' property in item object at index %d. Must be a non-empty list of item IDs.",
-                                row,
-                                rowData.name, i)
-                    end
-                    local itemIds = {}
-                    for idx, itemId in ipairs(data.ids) do
-                        if itemIds[itemId] then
-                            return 2, nil, string.format(
-                                "Buff at index %d (%s) has duplicate item ID '%d' in item object at index %d.",
-                                row,
-                                rowData.name,
-                                itemId,
-                                i)
-                        end
-                        itemIds[itemId] = true
-                        local item = utils.ValidateItem(itemId)
-                        if not item then
-                            if not ignoreItemError then
-                                return 1, nil,
-                                    string.format(
-                                        "Buff at index %d (%s) has invalid item '%s' at index %d in item object at index %d.",
-                                        row,
-                                        rowData.name, (type(itemId) == "table" and "<table>" or tostring(itemId)),
-                                        idx, i)
-                            end
-                        else
-                            if ns.mappedEnchantItems[item.itemID] ~= nil then
-                                return 2, nil, string.format(
-                                    "Buff at index %d (%s) has enchant item '%d' in item object at index %d. Enchants/poisons should go in an 'enchants' object.",
-                                    row,
-                                    rowData.name,
-                                    item.itemID,
-                                    i)
-                            end
-                            if itemIdsFoundAtRow[item.itemID] then
-                                return 2, nil,
-                                    string.format(
-                                        "Buff at index %d (%s) has duplicate item '%d' already defined at index %d.",
-                                        row,
-                                        rowData.name, item.itemID, itemIdsFoundAtRow[item.itemID])
-                            end
-                            itemIdsFoundAtRow[item.itemID] = row
-                        end
-
-                        item.equipmentSlot = ns.mappedItemUseSlots[item.itemID]
-                        resolvedBuff.item[#resolvedBuff.item + 1] = item
-                    end
-                    if #resolvedBuff.item == 1 then
-                        -- reassign to single-item logic if only one item in the list.
-                        resolvedBuff.item = resolvedBuff.item[#resolvedBuff.item]
-                    else
-                        resolvedBuff.isMultiItem = true
-                    end
-                else
-                    if type(data) ~= "number" then
-                        return 2, nil,
-                            string.format("Buff at index %d (%s) has invalid item '%s' at index %d.", row,
-                                rowData.name, (type(data) == "table" and "<table>" or tostring(data)), i)
-                    end
-
-                    local foundItem = utils.ValidateItem(data)
-                    if not foundItem then
-                        itemError = true
-                        if not ignoreItemError then
-                            return 1, nil,
-                                string.format("Buff at index %d (%s) has invalid item '%s' at index %d.", row,
-                                    rowData.name, (type(data) == "table" and "<table>" or tostring(data)), i)
-                        end
-                    else
-                        if ns.mappedEnchantItems[foundItem.itemID] ~= nil then
-                            return 2, nil, string.format(
-                                "Buff at index %d (%s) has enchant item '%d' at index %d. Enchants/poisons should go in an 'enchants' object.",
-                                row,
-                                rowData.name,
-                                foundItem.itemID,
-                                i)
-                        end
-                        if itemIdsFoundAtRow[foundItem.itemID] then
-                            return 2, nil,
-                                string.format(
-                                    "Buff at index %d (%s) has duplicate item '%d' already defined at index %d.", row,
-                                    rowData.name, foundItem.itemID, itemIdsFoundAtRow[foundItem.itemID])
-                        end
-                        itemIdsFoundAtRow[foundItem.itemID] = row
-
-                        foundItem.equipmentSlot = ns.mappedItemUseSlots[foundItem.itemID]
-
-                        -- nil-check comment; checked above
-                        ---@cast foundItem ResolvedItem
-
-                        local spellId
-                        if ns.mappedItemBuffs[foundItem.itemID] then
-                            spellId = ns.mappedItemBuffs[foundItem.itemID]
-                        else
-                            spellId = select(2, C_Item.GetItemSpell(foundItem.itemID))
-                        end
-                        if not spellId then
-                            return 2, nil,
-                                string.format(
-                                    "Buff at index %d (%s) has item ('%s') at index %d that does not have an on-use ability.",
-                                    row, rowData.name, foundItem.name, i)
-                        end
-                        local spell = utils.ValidateSpell(spellId)
-
-                        if spell then
-                            local potion = ConsumableTrackerAddon.protectionPots[spell.spellID]
-                            if potion then
-                                if spellSchoolAbsorbFoundAtRow[potion.school] and spellSchoolAbsorbFoundAtRow[potion.school] ~= row then
-                                    return 2, nil,
-                                        string.format(
-                                            "Buff at index %d (%s) has protection item '%s' for damage type '%s' already mapped in row %d. You must put all protection items for the same damage type on the same row.",
-                                            row,
-                                            rowData.name, foundItem.name, potion.school,
-                                            spellSchoolAbsorbFoundAtRow[potion.school])
-                                end
-                                spellSchoolAbsorbFoundAtRow[potion.school] = row
-                            end
-
-                            local existingBuffIdx = spellToBuffIdxThisRow[spell.spellID]
-                            if existingBuffIdx then
-                                -- Same row, same spell: merge into existing entry.
-                                local existing = resolvedRow.buffs[existingBuffIdx]
-                                if not existing.isMultiItem then
-                                    existing.item = { existing.item, foundItem }
-                                    existing.isMultiItem = true
-                                else
-                                    existing.item[#existing.item + 1] = foundItem
-                                end
-                                mergedIntoExisting = true
-                            elseif spellIdsFoundAtRow[spell.spellID] then
-                                return 2, nil,
-                                    string.format(
-                                        "Buff at index %d (%s) has duplicate spell '%d' already defined at index %d.",
-                                        row,
-                                        rowData.name, spell.spellID, spellIdsFoundAtRow[spell.spellID])
-                            else
-                                spellIdsFoundAtRow[spell.spellID] = row
-                                spellToBuffIdxThisRow[spell.spellID] = #resolvedRow.buffs + 1
-                            end
-                        end
-
-                        if not mergedIntoExisting then
-                            resolvedBuff.item = foundItem
-                            resolvedBuff.spell = spell
-                        end
-                    end
-                end
-            else
-                local spell = utils.ValidateSpell(data)
-                if not spell then
-                    return 2, nil,
-                        string.format("Buff at index %d (%s) has invalid spell '%s' at index %d.", row, rowData.name,
-                            (type(data) == "table" and "<table>" or tostring(data)), i)
-                end
-
-                if spellIdsFoundAtRow[spell.spellID] then
-                    return 2, nil,
-                        string.format("Buff at index %d (%s) has duplicate spell '%d' already defined at index %d.",
-                            row,
-                            rowData.name, spell.spellID, spellIdsFoundAtRow[spell.spellID])
-                end
-                spellIdsFoundAtRow[spell.spellID] = row
-
-                resolvedBuff.spell = spell
-            end
-
-
-            if not mergedIntoExisting then
-                resolvedRow.buffs[#resolvedRow.buffs + 1] = resolvedBuff
-            end
-        end
-        if not next(resolvedRow.buffs) then
-            return 2, nil, string.format("Buff at index %d (%s) has empty '%s' list.", row, rowData.name, iterateKey)
-        end
-
-        resolvedRows[row] = resolvedRow
-    end
-
-    if itemError then
-        return 1, nil, nil
-    end
-
-    return 0, resolvedRows, nil
+    return ns.Validator.Validate({
+        validateInteger = utils.ValidateInteger,
+        validateItem = utils.ValidateItem,
+        validateSpell = utils.ValidateSpell,
+        getItemSpell = C_Item.GetItemSpell,
+        mappedEnchantItems = ns.mappedEnchantItems,
+        mappedEnchantSpells = ns.mappedEnchantSpells,
+        mappedItemBuffs = ns.mappedItemBuffs,
+        mappedItemUseSlots = ns.mappedItemUseSlots,
+        protectionPots = ConsumableTrackerAddon.protectionPots,
+        enchantSlotMainhand = utils.ENCHANT_SLOT_MAINHAND,
+        enchantSlotOffhand = utils.ENCHANT_SLOT_OFFHAND,
+    }, ignoreItemError, config)
 end
 
----@param resolvedRow ResolvedRow
----@return integer,string,Color,boolean
-local function determineIconForNonActiveSpell(resolvedRow)
-    ---@type integer,string,integer,Color
-    local icon, name, iconIfNoCount, textColor
-
-    local hasUseableSpell, itemCount, iconOfFirstUsableSpell = false, 0, nil
-    for _, v in ipairs(resolvedRow.buffs) do
-        if v.item then
-            itemCount = itemCount + 1
-        end
-        if not hasUseableSpell and v.spell and v.spell.isUseable then
-            hasUseableSpell = true
-            iconOfFirstUsableSpell = v.spell.icon
-        end
-    end
-
-    if #resolvedRow.buffs > 1 and itemCount == 0 then
-        -- for rows with multiple spells, we use the name
-        -- defined in the configuration and the icon of the first spell we can use
-        name = resolvedRow.name
-        -- If we didn't find a spell we can use, use index 1 icon
-        icon = iconOfFirstUsableSpell or resolvedRow.buffs[1].spell.icon
-        -- if any of the spells are castable by self, we set the color to yellow over red.
-        textColor = hasUseableSpell and utils.ActiveBarWarningColor or utils.NoItemColor
-    else
-        for i, buff in ipairs(resolvedRow.buffs) do
-            -- break after first find.
-            if icon ~= nil then
-                break
-            end
-            if not buff.item then
-                icon = buff.spell.icon
-                name = buff.spell.name
-            elseif buff.isMultiItem then
-                for ii, item in ipairs(buff.item) do
-                    if item.count > 0 then
-                        icon = item.icon
-                        break
-                    end
-                    if i == 1 and ii == 1 then
-                        iconIfNoCount = item.icon
-                    end
-                end
-            elseif buff.item.count > 0 then
-                icon = buff.item.icon
-            elseif i == 1 then
-                iconIfNoCount = buff.item.icon
-            end
-        end
-    end
-
-    if not icon then
-        icon = iconIfNoCount
-        name = resolvedRow.name
-    end
-    if not name or (itemCount > 1 or (itemCount > 0 and hasUseableSpell)) then
-        name = resolvedRow.name
-    end
-    if not textColor then
-        textColor = (hasUseableSpell or (resolvedRow.totalItemCount ~= nil and resolvedRow.totalItemCount > 0)) and
-            utils.ActiveBarWarningColor or utils.NoItemColor
-    end
-
-    if resolvedRow.enchantSlot then
-        name = AddEnchantPrefix(resolvedRow.enchantSlot, name)
-    end
-
-    return icon, name, textColor, hasUseableSpell
-end
+local determineIconForNonActiveSpell = ns.Pure.DetermineIconForNonActiveSpell
 
 ---@param row integer
 ---@return nil
@@ -1787,6 +1283,8 @@ local function checkEnchants(chargesOnly)
     ---@type table<integer,true>
     local foundEnchantsAtRows = {}
 
+    ---@param msExpiration number
+    ---@return number
     local function convertExpiration(msExpiration)
         -- for some reason, this is milliseconds.
         return GetTime() + (msExpiration / 1000)
@@ -1827,12 +1325,12 @@ local function checkEnchants(chargesOnly)
                         }
                         if data.item then
                             -- Use the name and icon of the applied item
-                            update.name = AddEnchantPrefix(slot, data.item.name)
+                            update.name = utils.AddEnchantPrefix(slot, data.item.name)
                             update.icon = data.item.icon
                         end
                         if data.spell then
                             -- Use the name and icon of the spell
-                            update.name = AddEnchantPrefix(slot, data.spell.name)
+                            update.name = utils.AddEnchantPrefix(slot, data.spell.name)
                             update.icon = data.spell.icon
                         end
                         ConsumableTrackerAddon:updateState(data.row, update)
@@ -1866,6 +1364,8 @@ local function countItems()
         return count
     end
 
+    ---@param row ResolvedRow
+    ---@param count integer
     local function countRow(row, count)
         -- All items init total count to nil, see below. Spells want this to remain at nil.
         if row.totalItemCount == nil then
@@ -1934,71 +1434,25 @@ end
 ---@param resolvedBuff ResolvedBuff
 ---@param auraData AuraData
 local function setBuffTimer(resolvedBuff, auraData)
-    ---@type StateUpdate
-    local state = {
-        textColor = { r = 1, g = 1, b = 1 },
-        desaturateIcon = false
-    }
+    local spellId = resolvedBuff.spell.spellID
+    local multiItemIcon, multiItemName
+    if resolvedBuff.isMultiItem then
+        multiItemIcon, multiItemName = determineIconForNonActiveSpell(
+            ConsumableTrackerAddon.addonState.resolvedConfiguration[resolvedBuff.row])
+    end
+    local computed = ns.Pure.ComputeBuffState(resolvedBuff, auraData, {
+        protectionPots = ConsumableTrackerAddon.protectionPots,
+        currentAbsorbed = ConsumableTrackerAddonProtections[spellId],
+        currentTime = GetTime(),
+        multiItemIcon = multiItemIcon,
+        multiItemName = multiItemName,
+    })
 
-    if not resolvedBuff.item then
-        state.name = auraData.name
-        state.icon = auraData.icon
-    elseif not resolvedBuff.isMultiItem then
-        state.name = resolvedBuff.item.name
-        state.icon = resolvedBuff.item.icon
-    else
-        local icon, name = determineIconForNonActiveSpell(ConsumableTrackerAddon.addonState.resolvedConfiguration
-            [resolvedBuff.row])
-        state.name = name
-        state.icon = icon
+    if ConsumableTrackerAddon.protectionPots[spellId] then
+        ConsumableTrackerAddonProtections[spellId] = computed.absorbedAfter
     end
 
-    if auraData.duration == 0 then
-        state.fullBar = true
-    else
-        state.duration = {
-            duration = auraData.duration,
-            expirationTime = auraData.expirationTime,
-        }
-        -- make sure to reset charges to 0 for buffs.
-        state.charges = {
-            maximum = 0,
-            remaining = 0
-        }
-    end
-    local potion = ConsumableTrackerAddon.protectionPots[resolvedBuff.spell.spellID]
-    if potion then
-        -- If we just applied this, reset the counter.
-        -- We don't do this in combat log because it loses the state when you log back in
-        -- as it will broadcast SPELL_AURA_APPLIED on login, resettting it.
-        -- Due to inaccuricies in the GetTime() call, we add 5ms. In theory, this leaves a 5ms
-        -- window where you can get hit after applying a potion which will then be reset to 0.
-        -- But we will live with that given that it's already not 100% accurate.
-        local absorbed = 0
-        if not ConsumableTrackerAddonProtections[resolvedBuff.spell.spellID]
-                or (auraData.expirationTime + 0.005) - GetTime() >= auraData.duration then
-            ConsumableTrackerAddonProtections[resolvedBuff.spell.spellID] = 0
-        else
-            -- Else we read the current value.
-            absorbed = ConsumableTrackerAddonProtections[resolvedBuff.spell.spellID]
-        end
-        state.protection = {
-            min = potion.min_value,
-            max = potion.max_value,
-            average = ConsumableTrackerAddon:getAverageForProtection(potion),
-            absorbed = absorbed
-        }
-    else
-        -- if no potion mapped to this spell, remove any protection logic for this row.
-        state.protection = {
-            min = 0,
-            max = 0,
-            average = 0,
-            absorbed = 0
-        }
-    end
-
-    ConsumableTrackerAddon:updateState(resolvedBuff.row, state)
+    ConsumableTrackerAddon:updateState(resolvedBuff.row, computed.state)
 end
 
 ---@param auraIds integer[]
@@ -2099,32 +1553,40 @@ local function checkBuffs()
     end
 end
 
+---@param cd Cooldown
+---@param start number
+---@param duration number
+---@param enable integer?
+---@param modrate number?
+local function applyCooldown(cd, start, duration, enable, modrate)
+    if enable and duration > 0 then
+        cd:SetCooldown(start, duration, modrate)
+    else
+        cd:Clear()
+    end
+end
+
+---@param btn BarButton
+local function refreshButtonCooldown(btn)
+    if not btn.cooldown then return end
+
+    local item = btn:GetAttribute("item")
+    if item then
+        local itemAsNumber = tonumber(item)
+        if not itemAsNumber then return end
+        applyCooldown(btn.cooldown, C_Container.GetItemCooldown(itemAsNumber))
+        return
+    end
+
+    local spell = btn:GetAttribute("spell")
+    if not spell then return end
+    applyCooldown(btn.cooldown, GetSpellCooldown(spell))
+end
+
 local function checkItemCooldowns()
     for _, bar in pairs(ConsumableTrackerAddon.addonState.bars) do
         for _, btn in pairs(bar.itemContainer.buttons) do
-            if btn.cooldown then
-                local item = btn:GetAttribute("item")
-                if item then
-                    ---@type number
-                    local itemAsNumber = tonumber(item)
-                    local start, duration, enable, modrate = C_Container.GetItemCooldown(itemAsNumber)
-                    if enable and duration > 0 then
-                        btn.cooldown:SetCooldown(start, duration, modrate)
-                    else
-                        btn.cooldown:Clear()
-                    end
-                else
-                    local spell = btn:GetAttribute("spell")
-                    if spell then
-                        local start, duration, enable, modrate = GetSpellCooldown(spell)
-                        if enable and duration > 0 then
-                            btn.cooldown:SetCooldown(start, duration, modrate)
-                        else
-                            btn.cooldown:Clear()
-                        end
-                    end
-                end
-            end
+            refreshButtonCooldown(btn)
         end
     end
 end
@@ -2428,6 +1890,7 @@ function ConsumableTrackerAddon:BAG_UPDATE_COOLDOWN()
     checkItemCooldowns()
 end
 
+---@param _ string event name (unused)
 ---@param target UnitToken
 ---@param data UnitAuraUpdateInfo
 function ConsumableTrackerAddon:UNIT_AURA(_, target, data)
@@ -2983,6 +2446,7 @@ function ConsumableTrackerAddon:UpdateSettingsOnClose()
     end
 end
 
+---@param msg string
 function ConsumableTrackerAddon:SlashCommand(msg)
     if msg == "reset" then
         if not InCombatLockdown() then

@@ -20,6 +20,8 @@ Libs\AceConfig-3.0\AceConfig-3.0.xml
 
 util.lua
 undoEditBox.lua
+pure.lua
+validator.lua
 core.lua
 protections.lua
 settings.lua

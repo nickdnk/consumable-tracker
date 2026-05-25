@@ -1,0 +1,329 @@
+-- WoW UI / API stubs.
+--
+-- Dual purpose:
+--   1) lua-language-server uses the type declarations below for static analysis
+--      of production code (.toc files do NOT load this file — WoW provides the
+--      real APIs at runtime).
+--   2) Tests `loadfile` this file to install runtime mocks. Tests populate
+--      `WowMockFixtures` to drive return values; nothing in tests redeclares
+--      these globals, so LSP sees no duplicate-set-field warnings.
+
+-- ===== UI class types (LSP-only — frames come from CreateFrame at runtime) =====
+---@class Region
+---@field SetSize fun(self:Region, w:number, h:number)
+---@field SetWidth fun(self:Region, w:number)
+---@field SetHeight fun(self:Region, h:number)
+---@field GetWidth fun(self:Region):number
+---@field GetHeight fun(self:Region):number
+---@field SetPoint fun(self:Region, anchor:string, ...)
+---@field SetAllPoints fun(self:Region, region:Region?)
+---@field ClearAllPoints fun(self:Region)
+---@field GetLeft fun(self:Region):number
+---@field GetRight fun(self:Region):number
+---@field GetTop fun(self:Region):number
+---@field GetBottom fun(self:Region):number
+---@field GetCenter fun(self:Region):number, number
+---@field Show fun(self:Region)
+---@field Hide fun(self:Region)
+---@field IsShown fun(self:Region):boolean
+---@field IsVisible fun(self:Region):boolean
+---@field SetParent fun(self:Region, parent:Region?)
+---@field GetParent fun(self:Region):Region
+---@field SetAlpha fun(self:Region, alpha:number)
+
+---@class Frame : Region
+---@field CreateTexture fun(self:Frame, name:string?, layer:string?, template:string?, sublevel:integer?):Texture
+---@field CreateFontString fun(self:Frame, name:string?, layer:string?, template:string?):FontString
+---@field SetFrameStrata fun(self:Frame, strata:string)
+---@field SetFrameLevel fun(self:Frame, level:integer)
+---@field SetResizeBounds fun(self:Frame, minW:number, minH:number, maxW:number?, maxH:number?)
+---@field SetClipsChildren fun(self:Frame, clip:boolean)
+---@field GetChildren fun(self:Frame):...
+---@field EnableMouse fun(self:Frame, enable:boolean)
+---@field SetScript fun(self:Frame, event:string, handler:function?)
+---@field HookScript fun(self:Frame, event:string, handler:function)
+---@field RegisterEvent fun(self:Frame, event:string)
+---@field SetAttribute fun(self:Frame, name:string, value:any)
+---@field GetAttribute fun(self:Frame, name:string):any
+---@field SetBackdrop fun(self:Frame, backdrop:table?)
+---@field SetBackdropColor fun(self:Frame, r:number, g:number, b:number, a:number?)
+
+---@class Button : Frame
+---@field SetText fun(self:Button, text:string)
+---@field GetText fun(self:Button):string
+---@field SetHighlightTexture fun(self:Button, tex:string|Texture)
+---@field ClearHighlightTexture fun(self:Button)
+---@field SetEnabled fun(self:Button, enabled:boolean)
+---@field RegisterForClicks fun(self:Button, ...)
+
+---@class CheckButton : Button
+---@field SetChecked fun(self:CheckButton, checked:boolean)
+---@field GetChecked fun(self:CheckButton):boolean
+
+---@class StatusBar : Frame
+---@field SetMinMaxValues fun(self:StatusBar, min:number, max:number)
+---@field SetValue fun(self:StatusBar, value:number)
+---@field SetStatusBarTexture fun(self:StatusBar, texture:string|Texture)
+---@field SetStatusBarColor fun(self:StatusBar, r:number, g:number, b:number, a:number?)
+
+---@class EditBox : Frame
+---@field SetText fun(self:EditBox, text:string)
+---@field GetText fun(self:EditBox):string
+---@field ClearFocus fun(self:EditBox)
+
+---@class ScrollFrame : Frame
+
+---@class Cooldown : Frame
+---@field SetCooldown fun(self:Cooldown, start:number, duration:number, modrate:number?)
+---@field Clear fun(self:Cooldown)
+
+---@class Texture : Region
+---@field SetTexture fun(self:Texture, path:string|integer)
+---@field SetColorTexture fun(self:Texture, r:number, g:number, b:number, a:number?)
+---@field SetDesaturated fun(self:Texture, on:boolean)
+
+---@class FontString : Region
+---@field SetText fun(self:FontString, text:string)
+---@field GetText fun(self:FontString):string
+---@field SetTextColor fun(self:FontString, r:number, g:number, b:number, a:number?)
+---@field SetFont fun(self:FontString, font:string, size:number, flags:string?)
+---@field SetJustifyH fun(self:FontString, just:string)
+---@field SetShadowOffset fun(self:FontString, x:number, y:number)
+---@field SetShadowColor fun(self:FontString, r:number, g:number, b:number, a:number?)
+
+---@class FunctionContainer
+---@field Cancel fun(self:FunctionContainer)
+
+---@class AuraData
+---@field name string
+---@field icon integer
+---@field duration number
+---@field expirationTime number
+---@field spellId integer
+---@field auraInstanceID integer
+
+---@class UnitAuraUpdateInfo
+---@field isFullUpdate boolean
+---@field addedAuras AuraData[]?
+---@field updatedAuraInstanceIDs integer[]?
+---@field removedAuraInstanceIDs integer[]?
+
+---@alias UnitToken string
+---@alias WeaponSlot 'mainhand'|'offhand'
+---@class BackdropTemplate
+
+---@class GameTooltipFrame : Frame
+---@field SetOwner fun(self:GameTooltipFrame, owner:Frame, anchor:string, xOff:number?, yOff:number?)
+---@field SetText fun(self:GameTooltipFrame, text:string, r:number?, g:number?, b:number?, a:number?)
+---@field SetItemByID fun(self:GameTooltipFrame, id:integer)
+---@field SetSpellByID fun(self:GameTooltipFrame, id:integer)
+---@field SetHyperlink fun(self:GameTooltipFrame, link:string)
+---@field AddLine fun(self:GameTooltipFrame, text:string, r:number?, g:number?, b:number?, wrap:boolean?)
+---@field GetItem fun(self:GameTooltipFrame):string, string
+---@field GetSpell fun(self:GameTooltipFrame):string, integer
+
+-- Ace3 mixins.
+---@class AceAddon-3.0
+---@field RegisterChatCommand fun(self:any, cmd:string, handler:string|function)
+---@field Print fun(self:any, ...)
+---@class AceEvent-3.0
+---@field RegisterEvent fun(self:any, event:string)
+---@field UnregisterEvent fun(self:any, event:string)
+---@class AceConsole-3.0
+
+-- ===== Runtime mocks (consumed by tests; NOT loaded by .toc) =====
+
+---@class WowMockFixtures
+---@field items table<integer,string>             -- itemId → name
+---@field spells table<integer,{spellID:integer,name:string,iconID:integer}>  -- spellId → spell info
+---@field itemSpells table<integer,integer>       -- itemId → use spellId
+---@field itemCounts table<integer,integer>       -- itemId → bag count
+---@field expansionLevel integer                  -- 0..n
+---@field spellKnown boolean                      -- IsSpellKnown default
+WowMockFixtures = {
+    items = {},
+    spells = {},
+    itemSpells = {},
+    itemCounts = {},
+    expansionLevel = 0,
+    spellKnown = true,
+}
+
+---@type Frame
+UIParent = nil
+---@type GameTooltipFrame
+GameTooltip = nil
+
+---@param ftype string
+---@param name string?
+---@param parent Frame?
+---@param template string?
+---@return any
+function CreateFrame(ftype, name, parent, template) end
+
+---@return number
+function GetTime() return 0 end
+---@return integer
+function GetExpansionLevel() return WowMockFixtures.expansionLevel end
+
+---@return boolean
+function IsInRaid() return false end
+---@return boolean
+function IsInGroup() return false end
+---@return boolean
+function InCombatLockdown() return false end
+---@return boolean
+function IsShiftKeyDown() return false end
+---@return boolean
+function IsControlKeyDown() return false end
+
+---@param spellId integer
+---@param petSpell boolean?
+---@return boolean
+function IsSpellKnown(spellId, petSpell) return WowMockFixtures.spellKnown end
+
+---@param spellId integer
+---@return table?
+function GetSpellInfo(spellId) return WowMockFixtures.spells[spellId] end
+
+---@param id integer|string
+---@return string?, string?, integer?, integer?, integer?, string?, string?, integer?, string?, integer?
+function GetItemInfo(id)
+    local name = WowMockFixtures.items[id]
+    if not name then return nil end
+    return name, nil, 1, 60, 60, "Consumable", "Food", 20, "", 12345
+end
+
+---@param id integer
+---@return string?, integer?
+function GetItemSpell(id)
+    local spellId = WowMockFixtures.itemSpells[id]
+    if not spellId then return nil end
+    local sp = WowMockFixtures.spells[spellId]
+    return sp and sp.name or nil, spellId
+end
+
+---@param spellId integer
+---@return number, number, integer, number?
+function GetSpellCooldown(spellId) return 0, 0, 0, nil end
+
+---@return boolean, number, integer, integer, boolean, number, integer, integer, boolean, number, integer, integer
+function GetWeaponEnchantInfo()
+    return false, 0, 0, 0, false, 0, 0, 0, false, 0, 0, 0
+end
+
+---@param index integer
+---@param bookType string
+---@return string?
+function GetSpellBookItemName(index, bookType) return nil end
+
+---@param unit UnitToken?
+---@return string, string, integer
+function UnitClass(unit) return "Warrior", "WARRIOR", 1 end
+
+---@param unit UnitToken
+---@return string
+function UnitGUID(unit) return "Player-0-00000000" end
+
+---@return integer
+function GetNumBindings() return 0 end
+
+---@param index integer
+---@return string, ...
+function GetBinding(index) return "" end
+
+---@param key string
+---@param command string?
+---@return boolean
+function SetBinding(key, command) return true end
+
+---@param which integer?
+function SaveBindings(which) end
+
+---@return integer
+function GetCurrentBindingSet() return 1 end
+
+---@return ...
+function CombatLogGetCurrentEventInfo() return nil end
+
+---@param path string
+---@param channel string?
+function PlaySoundFile(path, channel) end
+
+function GameTooltip_Hide() end
+
+---@return table
+function UIDropDownMenu_CreateInfo() return {} end
+
+---@param info table
+---@param level integer?
+function UIDropDownMenu_AddButton(info, level) end
+
+---@param frame Frame
+---@param init function
+---@param displayMode string?
+function UIDropDownMenu_Initialize(frame, init, displayMode) end
+
+---@param level integer
+---@param value any?
+---@param dropdownFrame Frame?
+---@param anchorName string?
+---@param x number?
+---@param y number?
+function ToggleDropDownMenu(level, value, dropdownFrame, anchorName, x, y) end
+
+LibStub = nil ---@type any
+min = math.min
+max = math.max
+format = string.format
+
+-- ===== C_* namespaces (mock impls backed by WowMockFixtures) =====
+---@class C_Timer
+---@field After fun(seconds:number, callback:function):FunctionContainer
+---@field NewTimer fun(seconds:number, callback:function):FunctionContainer
+---@field NewTicker fun(seconds:number, callback:function, iterations:integer?):FunctionContainer
+C_Timer = {
+    After = function() return {} end,
+    NewTimer = function() return {} end,
+    NewTicker = function() return {} end,
+}
+
+---@class C_Item
+---@field GetItemInfo fun(id:integer|string):string?, string?, integer?, integer?, integer?, string?, string?, integer?, string?, integer?
+---@field GetItemSpell fun(id:integer):string?, integer?
+---@field GetItemCount fun(id:integer, includeBank:boolean?, includeCharges:boolean?):integer
+C_Item = {
+    GetItemInfo = GetItemInfo,
+    GetItemSpell = GetItemSpell,
+    GetItemCount = function(id) return WowMockFixtures.itemCounts[id] or 0 end,
+}
+
+---@class C_Spell
+---@field GetSpellInfo fun(id:integer):table?
+C_Spell = {
+    GetSpellInfo = function(id) return WowMockFixtures.spells[id] end,
+}
+
+---@class C_UnitAuras
+---@field GetAuraDataByAuraInstanceID fun(unit:string, id:integer):AuraData?
+---@field GetBuffDataByIndex fun(unit:string, index:integer, filter:string?):AuraData?
+C_UnitAuras = {
+    GetAuraDataByAuraInstanceID = function() return nil end,
+    GetBuffDataByIndex = function() return nil end,
+}
+
+---@class C_Container
+---@field GetItemCooldown fun(id:integer):number, number, integer?, number?
+C_Container = {
+    GetItemCooldown = function() return 0, 0, 0, nil end,
+}
+
+---@class C_AddOns
+---@field GetAddOnMetadata fun(addon:string, field:string):string?
+C_AddOns = {
+    GetAddOnMetadata = function() return nil end,
+}
+
+---@class C_Engraving
+---@field IsEngravingEnabled fun():boolean
+C_Engraving = nil

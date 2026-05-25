@@ -1,0 +1,22 @@
+{
+  "$schema": "https://raw.githubusercontent.com/sumneko/vscode-lua/master/setting/schema.json",
+  "runtime": {
+    "version": "Lua 5.1"
+  },
+  "workspace": {
+    "ignoreDir": [
+      "Libs/"
+    ],
+    "checkThirdParty": false
+  },
+  "diagnostics": {
+    "globals": [
+      "ConsumableTrackerAddon",
+      "BINDING_NAME_CONSUMABLETRACKER_TOGGLECOLLAPSE",
+      "ConsumableTrackerConfiguration",
+      "ConsumableTrackerAddonProtections",
+      "ConsumableTrackerWindowPosition"
+    ],
+    "disable": []
+  }
+}

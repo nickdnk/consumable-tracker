@@ -16,9 +16,11 @@ local _, ns = ...
 local utils = ns.utils
 
 ---@param parent Frame
+---@param topAnchor table  Anchor point for top edge: { point, relativeTo, relativePoint, x, y }
+---@param bottomAnchor table  Anchor point for bottom edge: { point, relativeTo, relativePoint, x, y }
 ---@param initialText string
 ---@return UndoEditBox
-function CreateUndoEditBox(parent, topAnchor, bottomAnchor, initialText)
+function ns.CreateUndoEditBox(parent, topAnchor, bottomAnchor, initialText)
     local borderWidth = 2
 
     ---@type UndoEditBox
@@ -54,6 +56,7 @@ function CreateUndoEditBox(parent, topAnchor, bottomAnchor, initialText)
     local didLoad = false
     local handlers = {}
 
+    ---@param cb fun(text:string)
     function scrollContainer.SetTextChangedHandler(cb)
         handlers[#handlers + 1] = cb
     end

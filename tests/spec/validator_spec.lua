@@ -1,0 +1,345 @@
+-- Unit tests for validator.lua. Run via busted.
+-- Loads stubs/wow.lua (mock WoW API), populates WowMockFixtures, then
+-- loads util.lua + validator.lua and wires the validator deps to the real
+-- utils.* and ns.mapped* tables.
+
+-- ===== Load stubs (provides mock WoW globals) =====
+local function loadModule(path, ns)
+    local loader, err = loadfile(path)
+    if not loader then error("could not load " .. path .. ": " .. tostring(err)) end
+    return loader("ConsumableTracker", ns)
+end
+
+local ns = {}
+loadModule("stubs/wow.lua", ns)
+
+-- ===== Populate mock fixtures =====
+WowMockFixtures.items = {
+    [16971] = "Clamlette Surprise",
+    [12215] = "Heavy Kodo Stew",
+    [12218] = "Monster Omelette",
+    [27657] = "Blackened Basilisk",
+    [22824] = "Elixir of Major Strength",
+    [23529] = "Adamantite Sharpening Stone",
+    [22054] = "Deadly Poison VII",
+    [22841] = "Major Fire Protection Potion",
+    [22846] = "Major Shadow Protection Potion",
+}
+WowMockFixtures.spells = {
+    [19710] = { spellID = 19710, name = "Well Fed +12",              iconID = 99999 },
+    [33263] = { spellID = 33263, name = "Well Fed SP",               iconID = 99999 },
+    [11405] = { spellID = 11405, name = "Elixir of Major Strength",  iconID = 99999 },
+    [28583] = { spellID = 28583, name = "Major Fire Protection",     iconID = 99999 },
+    [28538] = { spellID = 28538, name = "Major Shadow Protection",   iconID = 99999 },
+    [25898] = { spellID = 25898, name = "Greater Blessing of Kings", iconID = 99999 },
+    [2636]  = { spellID = 2636,  name = "Sharpening Stone Enchant",  iconID = 99999 },
+    [2643]  = { spellID = 2643,  name = "Deadly Poison VII Proc",    iconID = 99999 },
+}
+WowMockFixtures.itemSpells = {
+    [22841] = 28583,
+    [22846] = 28538,
+    [22824] = 11405,
+}
+
+-- ===== Load real addon modules =====
+loadModule("util.lua", ns)
+loadModule("validator.lua", ns)
+
+local utils = ns.utils
+local Validate = ns.Validator.Validate
+
+-- ===== Inject extra mappings the real util.lua doesn't populate at expansionLevel 0 =====
+ns.mappedItemBuffs[22841] = 28583 -- Major Fire Protection Potion
+ns.mappedItemBuffs[22846] = 28538 -- Major Shadow Protection Potion
+ns.mappedEnchantItems[23529] = { duration = 60, id = 2636, level = 60 }
+ns.mappedEnchantItems[22054] = { duration = 60, charges = 105, id = 2643, level = 70 }
+
+---@type table<integer,{school:string}>
+local protectionPots = {
+    [28583] = { school = "Fire" },
+    [28538] = { school = "Shadow" },
+}
+
+---@return ValidatorDeps
+local function makeDeps()
+    return {
+        validateInteger = utils.ValidateInteger,
+        validateItem = utils.ValidateItem,
+        validateSpell = utils.ValidateSpell,
+        getItemSpell = C_Item.GetItemSpell,
+        mappedEnchantItems = ns.mappedEnchantItems,
+        mappedEnchantSpells = ns.mappedEnchantSpells,
+        mappedItemBuffs = ns.mappedItemBuffs,
+        mappedItemUseSlots = ns.mappedItemUseSlots,
+        protectionPots = protectionPots,
+        enchantSlotMainhand = utils.ENCHANT_SLOT_MAINHAND,
+        enchantSlotOffhand = utils.ENCHANT_SLOT_OFFHAND,
+    }
+end
+
+describe("Validator.Validate", function()
+    describe("root shape", function()
+        it("rejects non-table config", function()
+            local code, rows, err = Validate(makeDeps(), false, "nope")
+            assert.equals(2, code)
+            assert.is_nil(rows)
+            assert.matches("non%-empty table", err)
+        end)
+        it("rejects empty config", function()
+            local code, _, err = Validate(makeDeps(), false, {})
+            assert.equals(2, code)
+            assert.matches("non%-empty table", err)
+        end)
+        it("rejects mixed dict+sequence config", function()
+            local mixed = { { name = "A", buffs = { 25898 } } }
+            mixed.foo = "bar"
+            local code, _, err = Validate(makeDeps(), false, mixed)
+            assert.equals(2, code)
+            assert.matches("LUA sequence", err)
+        end)
+    end)
+
+    describe("row shape", function()
+        it("rejects row not a table", function()
+            local code, _, err = Validate(makeDeps(), false, { "not a table" })
+            assert.equals(2, code)
+            assert.matches("is not a table", err)
+        end)
+        it("rejects unknown row key", function()
+            local code, _, err = Validate(makeDeps(), false, {
+                { name = "X", items = { 16971 }, foobar = 1 },
+            })
+            assert.equals(2, code)
+            assert.matches("unknown key 'foobar'", err)
+        end)
+        it("rejects missing name", function()
+            local code, _, err = Validate(makeDeps(), false, { { items = { 16971 } } })
+            assert.equals(2, code)
+            assert.matches("non%-empty 'name'", err)
+        end)
+        it("rejects empty name", function()
+            local code, _, err = Validate(makeDeps(), false, { { name = "", items = { 16971 } } })
+            assert.equals(2, code)
+            assert.matches("non%-empty 'name'", err)
+        end)
+        it("rejects when buffs/items/enchants all missing", function()
+            local code, _, err = Validate(makeDeps(), false, { { name = "X" } })
+            assert.equals(2, code)
+            assert.matches("must have a 'buffs', 'enchants' or 'items'", err)
+        end)
+        it("rejects when buffs and items both defined", function()
+            local code, _, err = Validate(makeDeps(), false, {
+                { name = "X", items = { 16971 }, buffs = { 19710 } },
+            })
+            assert.equals(2, code)
+            assert.matches("both", err)
+        end)
+        it("rejects negative warning", function()
+            local code, _, err = Validate(makeDeps(), false, {
+                { name = "X", items = { 16971 }, warning = -5 },
+            })
+            assert.equals(2, code)
+            assert.matches("'warning'", err)
+        end)
+    end)
+
+    describe("slot", function()
+        it("rejects 'slot' without 'enchants'", function()
+            local code, _, err = Validate(makeDeps(), false, {
+                { name = "X", items = { 16971 }, slot = "mainhand" },
+            })
+            assert.equals(2, code)
+            assert.matches("does not have 'enchants'", err)
+        end)
+        it("rejects 'enchants' without 'slot'", function()
+            local code, _, err = Validate(makeDeps(), false, {
+                { name = "X", enchants = { 23529 } },
+            })
+            assert.equals(2, code)
+            assert.matches("does not have a 'slot'", err)
+        end)
+        it("rejects invalid slot value", function()
+            local code, _, err = Validate(makeDeps(), false, {
+                { name = "X", enchants = { 23529 }, slot = "foo" },
+            })
+            assert.equals(2, code)
+            assert.matches("invalid enchant slot", err)
+        end)
+        it("rejects duplicate mainhand reservation", function()
+            local code, _, err = Validate(makeDeps(), false, {
+                { name = "A", enchants = { 23529 }, slot = "mainhand" },
+                { name = "B", enchants = { 22054 }, slot = "mainhand" },
+            })
+            assert.equals(2, code)
+            assert.matches("mainhand", err)
+        end)
+    end)
+
+    describe("items (bare ID form)", function()
+        it("accepts a single item with mapped buff", function()
+            local code, rows = Validate(makeDeps(), false, {
+                { name = "Food", items = { 16971 } },
+            })
+            assert.equals(0, code)
+            assert.equals(1, #rows[1].buffs)
+            assert.equals(16971, rows[1].buffs[1].item.itemID)
+            assert.equals(19710, rows[1].buffs[1].spell.spellID)
+        end)
+        it("merges multiple bare items sharing same buff into one multi-item entry", function()
+            local code, rows = Validate(makeDeps(), false, {
+                { name = "Well Fed", items = { 16971, 12215, 12218 } },
+            })
+            assert.equals(0, code)
+            assert.equals(1, #rows[1].buffs)
+            local buff = rows[1].buffs[1]
+            assert.is_true(buff.isMultiItem)
+            assert.equals(3, #buff.item)
+            assert.equals(16971, buff.item[1].itemID)
+            assert.equals(12215, buff.item[2].itemID)
+            assert.equals(12218, buff.item[3].itemID)
+        end)
+        it("keeps distinct buffs as separate entries on same row", function()
+            local code, rows = Validate(makeDeps(), false, {
+                { name = "Mixed", items = { 16971, 27657 } },
+            })
+            assert.equals(0, code)
+            assert.equals(2, #rows[1].buffs)
+        end)
+        it("rejects same buff across different rows", function()
+            local code, _, err = Validate(makeDeps(), false, {
+                { name = "A", items = { 16971 } },
+                { name = "B", items = { 12215 } },
+            })
+            assert.equals(2, code)
+            assert.matches("duplicate spell '19710'", err)
+        end)
+        it("rejects duplicate item id on same row", function()
+            local code, _, err = Validate(makeDeps(), false, {
+                { name = "X", items = { 16971, 16971 } },
+            })
+            assert.equals(2, code)
+            assert.matches("duplicate item '16971'", err)
+        end)
+        it("rejects enchant item placed in 'items'", function()
+            local code, _, err = Validate(makeDeps(), false, {
+                { name = "X", items = { 23529 } },
+            })
+            assert.equals(2, code)
+            assert.matches("enchant item '23529'", err)
+        end)
+        it("rejects item with no on-use ability", function()
+            local code, _, err = Validate(makeDeps(), false, {
+                { name = "X", items = { 99999 } },
+            })
+            assert.equals(1, code)
+            assert.matches("invalid item", err)
+        end)
+        it("ignoreItemError swallows invalid items and reports code 1", function()
+            local code, rows = Validate(makeDeps(), true, {
+                { name = "X", items = { 99999, 16971 } },
+            })
+            assert.equals(1, code)
+            assert.is_nil(rows)
+        end)
+        it("rejects duplicate protection item across rows", function()
+            local code, _, err = Validate(makeDeps(), false, {
+                { name = "Fire A", items = { 22841 } },
+                { name = "Fire B", items = { 22841 } },
+            })
+            assert.equals(2, code)
+            assert.matches("duplicate", err)
+        end)
+    end)
+
+    describe("items (object form)", function()
+        it("accepts { ids = {...}, buff = N } with single item", function()
+            local code, rows = Validate(makeDeps(), false, {
+                { name = "X", items = { { ids = { 16971 }, buff = 19710 } } },
+            })
+            assert.equals(0, code)
+            local buff = rows[1].buffs[1]
+            assert.is_false(buff.isMultiItem)
+            assert.equals(16971, buff.item.itemID)
+        end)
+        it("accepts { ids = {...}, buff = N } with multiple items as isMultiItem", function()
+            local code, rows = Validate(makeDeps(), false, {
+                { name = "X", items = { { ids = { 16971, 12215 }, buff = 19710 } } },
+            })
+            assert.equals(0, code)
+            local buff = rows[1].buffs[1]
+            assert.is_true(buff.isMultiItem)
+            assert.equals(2, #buff.item)
+        end)
+        it("rejects missing 'buff' in object form", function()
+            local code, _, err = Validate(makeDeps(), false, {
+                { name = "X", items = { { ids = { 16971 } } } },
+            })
+            assert.equals(2, code)
+            assert.matches("missing property 'buff'", err)
+        end)
+        it("rejects missing 'ids' in object form", function()
+            local code, _, err = Validate(makeDeps(), false, {
+                { name = "X", items = { { buff = 19710 } } },
+            })
+            assert.equals(2, code)
+            assert.matches("missing or invalid 'ids'", err)
+        end)
+        it("rejects duplicate item id within object form", function()
+            local code, _, err = Validate(makeDeps(), false, {
+                { name = "X", items = { { ids = { 16971, 16971 }, buff = 19710 } } },
+            })
+            assert.equals(2, code)
+            assert.matches("duplicate item ID '16971'", err)
+        end)
+    end)
+
+    describe("enchants", function()
+        it("accepts mainhand enchant item", function()
+            local code, rows = Validate(makeDeps(), false, {
+                { name = "Stone", enchants = { 23529 }, slot = "mainhand" },
+            })
+            assert.equals(0, code)
+            assert.equals(utils.ENCHANT_SLOT_MAINHAND, rows[1].enchantSlot)
+            assert.equals(23529, rows[1].buffs[1].item.itemID)
+        end)
+        it("rejects duplicate enchant item on row", function()
+            local code, _, err = Validate(makeDeps(), false, {
+                { name = "Stone", enchants = { 23529, 23529 }, slot = "mainhand" },
+            })
+            assert.equals(2, code)
+            assert.matches("duplicate enchant item '23529'", err)
+        end)
+        it("rejects non-enchant in enchants list", function()
+            local code, _, err = Validate(makeDeps(), false, {
+                { name = "X", enchants = { 99999 }, slot = "mainhand" },
+            })
+            assert.equals(2, code)
+            assert.matches("does not map to a known enchant", err)
+        end)
+    end)
+
+    describe("buffs (spell-only)", function()
+        it("accepts spell-only row", function()
+            local code, rows = Validate(makeDeps(), false, {
+                { name = "Kings", buffs = { 25898 } },
+            })
+            assert.equals(0, code)
+            assert.equals(25898, rows[1].buffs[1].spell.spellID)
+        end)
+        it("rejects invalid spell ID", function()
+            local code, _, err = Validate(makeDeps(), false, {
+                { name = "X", buffs = { 99999 } },
+            })
+            assert.equals(2, code)
+            assert.matches("invalid spell", err)
+        end)
+        it("rejects duplicate spell across rows", function()
+            local code, _, err = Validate(makeDeps(), false, {
+                { name = "A", buffs = { 25898 } },
+                { name = "B", buffs = { 25898 } },
+            })
+            assert.equals(2, code)
+            assert.matches("duplicate spell '25898'", err)
+        end)
+    end)
+end)

@@ -1,7 +1,7 @@
----@class ProtectionPotion
+local _, ns = ...
+
+---@class ProtectionPotion : ProtectionPotionLike
 ---@field school 'Fire'|'Shadow'|'Arcane'|'Frost'|'Nature'|'Holy'|'All'
----@field min_value integer
----@field max_value integer
 
 ---@type table<integer,ProtectionPotion>
 ConsumableTrackerAddon.protectionPots = {
@@ -128,21 +128,13 @@ ConsumableTrackerAddon.protectionPots = {
 ---@param protectionPot ProtectionPotion
 ---@return integer
 function ConsumableTrackerAddon:getAverageForProtection(protectionPot)
-    return math.floor((protectionPot.max_value + protectionPot.min_value) / 2)
+    return ns.Pure.GetAverageForProtection(protectionPot)
 end
 
 ---@param protectionPotion ProtectionState
 ---@return integer, integer
 function ConsumableTrackerAddon:ResolveProtectionFromPotion(protectionPotion)
-    local maxValue
-    if ConsumableTrackerConfiguration.initialProtectionValue == "min" then
-        maxValue = protectionPotion.min
-    elseif ConsumableTrackerConfiguration.initialProtectionValue == "avg" then
-        maxValue = protectionPotion.average
-    elseif ConsumableTrackerConfiguration.initialProtectionValue == "max" then
-        maxValue = protectionPotion.max
-    end
-    return maxValue - protectionPotion.absorbed, maxValue
+    return ns.Pure.ResolveProtectionFromPotion(protectionPotion, ConsumableTrackerConfiguration.initialProtectionValue)
 end
 
 local playerGuid = UnitGUID("player")

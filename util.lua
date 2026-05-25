@@ -76,7 +76,7 @@ function ns.utils.ValidateItem(itemId)
         local item = {
             itemID = itemId,
             name = name,
-            icon = icon
+            icon = icon or 0
         }
         return item
     end
@@ -84,6 +84,8 @@ function ns.utils.ValidateItem(itemId)
 end
 
 --We need this to detect rune spells. The normal APIs don't work for it.
+---@param spellName string
+---@return boolean
 local function IsSpellKnownByName(spellName)
     for i = 1, 200 do -- Arbitrary upper limit
         ---@diagnostic disable-next-line: undefined-global
@@ -162,7 +164,7 @@ end
 ---@param enchantSlot 16|17
 ---@param name string
 ---@return string
-function AddEnchantPrefix(enchantSlot, name)
+function ns.utils.AddEnchantPrefix(enchantSlot, name)
     local prefix
     if enchantSlot == ns.utils.ENCHANT_SLOT_MAINHAND then
         prefix = ns.utils.EncapsulateStringInColor("[MH]", ns.utils.EnchantColor)
@@ -180,6 +182,8 @@ function ns.utils.PrettyPrintTable(tbl, indent)
     local pad = indent <= 2 and string.rep("  ", indent) or ""
     local str = (indent > 2 and "{ " or "{\n")
 
+    ---@param k any
+    ---@return string
     local function formatKey(k)
         if type(k) == "string" and k:match("^[_%a][_%w]*$") then
             return k
@@ -188,6 +192,9 @@ function ns.utils.PrettyPrintTable(tbl, indent)
         end
     end
 
+    ---@param v any
+    ---@param i integer
+    ---@return string
     local function formatValue(v, i)
         if type(v) == "table" then
             return ns.utils.PrettyPrintTable(v, i)
@@ -1004,6 +1011,8 @@ if expansionLevel >= 2 then
     end
 end
 
+-- luacheck: ignore ConsumableTrackerFoods
+-- WIP: not yet wired up.
 local ConsumableTrackerFoods = {
     { level = nil, buff = 19705, ids = {
         ns.mappedItems.SPICED_WOLF_MEAT,

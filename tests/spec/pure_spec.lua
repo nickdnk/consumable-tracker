@@ -1,0 +1,293 @@
+-- Unit tests for pure.lua. No WoW API needed; functions are pure.
+
+local ns = {}
+local function loadModule(path)
+    local loader, err = loadfile(path)
+    if not loader then error("could not load " .. path .. ": " .. tostring(err)) end
+    return loader("ConsumableTracker", ns)
+end
+
+loadModule("stubs/wow.lua")
+loadModule("util.lua")
+loadModule("pure.lua")
+local Pure = ns.Pure
+
+local WARNING = ns.utils.ActiveBarWarningColor
+local NO_ITEM = ns.utils.NoItemColor
+
+describe("Pure.ShouldSkipConstraintUpdate", function()
+    it("false when wrapper has never been configured (nil fields)", function()
+        assert.is_false(Pure.ShouldSkipConstraintUpdate({}, true, true))
+        assert.is_false(Pure.ShouldSkipConstraintUpdate({ rightAlign = true }, true, true))
+        assert.is_false(Pure.ShouldSkipConstraintUpdate({ showProtectionBar = true }, true, true))
+    end)
+    it("true when both fields match", function()
+        assert.is_true(Pure.ShouldSkipConstraintUpdate(
+            { rightAlign = true, showProtectionBar = false }, true, false))
+        assert.is_true(Pure.ShouldSkipConstraintUpdate(
+            { rightAlign = false, showProtectionBar = true }, false, true))
+    end)
+    it("false when rightAlign differs", function()
+        assert.is_false(Pure.ShouldSkipConstraintUpdate(
+            { rightAlign = true, showProtectionBar = true }, false, true))
+    end)
+    it("false when showProtectionBar differs", function()
+        assert.is_false(Pure.ShouldSkipConstraintUpdate(
+            { rightAlign = true, showProtectionBar = true }, true, false))
+    end)
+end)
+
+describe("Pure.GetGroupType", function()
+    it("returns 'raid' when in raid", function()
+        assert.equals('raid', Pure.GetGroupType(true, true))
+        assert.equals('raid', Pure.GetGroupType(true, false))
+    end)
+    it("returns 'party' when grouped but not raid", function()
+        assert.equals('party', Pure.GetGroupType(false, true))
+    end)
+    it("returns 'solo' when not grouped", function()
+        assert.equals('solo', Pure.GetGroupType(false, false))
+    end)
+end)
+
+describe("Pure.ShouldBeVisible", function()
+    it("'always' is true in all group types", function()
+        assert.is_true(Pure.ShouldBeVisible('always', 'solo'))
+        assert.is_true(Pure.ShouldBeVisible('always', 'party'))
+        assert.is_true(Pure.ShouldBeVisible('always', 'raid'))
+    end)
+    it("'raid' is true only in raid", function()
+        assert.is_false(Pure.ShouldBeVisible('raid', 'solo'))
+        assert.is_false(Pure.ShouldBeVisible('raid', 'party'))
+        assert.is_true(Pure.ShouldBeVisible('raid', 'raid'))
+    end)
+    it("'raid_party' is true in raid or party", function()
+        assert.is_false(Pure.ShouldBeVisible('raid_party', 'solo'))
+        assert.is_true(Pure.ShouldBeVisible('raid_party', 'party'))
+        assert.is_true(Pure.ShouldBeVisible('raid_party', 'raid'))
+    end)
+    it("unknown visibility returns false", function()
+        assert.is_false(Pure.ShouldBeVisible('foo', 'raid'))
+    end)
+end)
+
+describe("Pure.GetAverageForProtection", function()
+    it("floors the average of min and max", function()
+        assert.equals(2900, Pure.GetAverageForProtection({ min_value = 2800, max_value = 3000 }))
+        assert.equals(0, Pure.GetAverageForProtection({ min_value = 0, max_value = 1 }))
+        assert.equals(50, Pure.GetAverageForProtection({ min_value = 50, max_value = 50 }))
+    end)
+end)
+
+describe("Pure.ResolveProtectionFromPotion", function()
+    local state = { min = 2800, max = 4001, average = 3400, absorbed = 200 }
+    it("uses min when configured", function()
+        local remaining, maxValue = Pure.ResolveProtectionFromPotion(state, "min")
+        assert.equals(2600, remaining)
+        assert.equals(2800, maxValue)
+    end)
+    it("uses avg when configured", function()
+        local remaining, maxValue = Pure.ResolveProtectionFromPotion(state, "avg")
+        assert.equals(3200, remaining)
+        assert.equals(3400, maxValue)
+    end)
+    it("uses max when configured", function()
+        local remaining, maxValue = Pure.ResolveProtectionFromPotion(state, "max")
+        assert.equals(3801, remaining)
+        assert.equals(4001, maxValue)
+    end)
+end)
+
+describe("Pure.DetermineIconForNonActiveSpell", function()
+    ---@param opts { icon:integer, name:string, useable:boolean }
+    ---@return ResolvedBuff
+    local function spellBuff(opts)
+        return { spell = { icon = opts.icon, name = opts.name, isUseable = opts.useable }, item = nil }
+    end
+    ---@param opts { itemID:integer, name:string, icon:integer, count:integer? }
+    ---@return ResolvedBuff
+    local function itemBuff(opts)
+        return {
+            spell = nil,
+            item = { itemID = opts.itemID, name = opts.name, icon = opts.icon, count = opts.count or 0 },
+            isMultiItem = false,
+        }
+    end
+    ---@param items ResolvedItem[]
+    ---@return ResolvedBuff
+    local function multiItemBuff(items)
+        return { spell = nil, item = items, isMultiItem = true }
+    end
+
+    it("single spell buff: uses spell icon + name + warning color when useable", function()
+        ---@type ResolvedRow
+        local row = {
+            isSelected = true,
+            isMissingOrBelowWarning = true,
+            name = "Kings",
+            buffs = { spellBuff({ icon = 100, name = "Greater Blessing of Kings", useable = true }) },
+        }
+        local icon, name, color, hasUseable = Pure.DetermineIconForNonActiveSpell(row)
+        assert.equals(100, icon)
+        assert.equals("Greater Blessing of Kings", name)
+        assert.same(WARNING, color)
+        assert.is_true(hasUseable)
+    end)
+
+    it("single spell buff not useable: no-item color", function()
+        ---@type ResolvedRow
+        local row = {
+            isSelected = true,
+            isMissingOrBelowWarning = true,
+            name = "Kings",
+            buffs = { spellBuff({ icon = 100, name = "Greater Blessing of Kings", useable = false }) },
+        }
+        local _, _, color, hasUseable = Pure.DetermineIconForNonActiveSpell(row)
+        assert.same(NO_ITEM, color)
+        assert.is_false(hasUseable)
+    end)
+
+    it("single item with count > 0: uses item icon and warning color", function()
+        ---@type ResolvedRow
+        local row = {
+            isSelected = true,
+            isMissingOrBelowWarning = true,
+            name = "Food",
+            totalItemCount = 5,
+            buffs = { itemBuff({ itemID = 1, name = "Bread", icon = 200, count = 5 }) },
+        }
+        local icon, name, color = Pure.DetermineIconForNonActiveSpell(row)
+        assert.equals(200, icon)
+        assert.equals("Food", name)
+        assert.same(WARNING, color)
+    end)
+
+    it("single item with count == 0: uses item icon as fallback, no-item color", function()
+        ---@type ResolvedRow
+        local row = {
+            isSelected = true,
+            isMissingOrBelowWarning = true,
+            name = "Food",
+            totalItemCount = 0,
+            buffs = { itemBuff({ itemID = 1, name = "Bread", icon = 201, count = 0 }) },
+        }
+        local icon, _, color = Pure.DetermineIconForNonActiveSpell(row)
+        assert.equals(201, icon)
+        assert.same(NO_ITEM, color)
+    end)
+
+    it("multi-spell row with no items: uses row name + first useable spell icon", function()
+        ---@type ResolvedRow
+        local row = {
+            isSelected = true,
+            isMissingOrBelowWarning = true,
+            name = "Aspect",
+            buffs = {
+                spellBuff({ icon = 300, name = "Aspect of the Hawk", useable = false }),
+                spellBuff({ icon = 301, name = "Aspect of the Monkey", useable = true }),
+            },
+        }
+        local icon, name, color, hasUseable = Pure.DetermineIconForNonActiveSpell(row)
+        assert.equals(301, icon)
+        assert.equals("Aspect", name)
+        assert.same(WARNING, color)
+        assert.is_true(hasUseable)
+    end)
+
+    it("multi-spell row with no useable spells: falls back to first spell icon, no-item color", function()
+        ---@type ResolvedRow
+        local row = {
+            isSelected = true,
+            isMissingOrBelowWarning = true,
+            name = "Aspect",
+            buffs = {
+                spellBuff({ icon = 300, name = "X", useable = false }),
+                spellBuff({ icon = 301, name = "Y", useable = false }),
+            },
+        }
+        local icon, _, color = Pure.DetermineIconForNonActiveSpell(row)
+        assert.equals(300, icon)
+        assert.same(NO_ITEM, color)
+    end)
+
+    it("multi-item buff: uses first item with count>0", function()
+        ---@type ResolvedRow
+        local row = {
+            isSelected = true,
+            isMissingOrBelowWarning = true,
+            name = "Well Fed",
+            totalItemCount = 3,
+            buffs = { multiItemBuff({
+                { itemID = 1, name = "A", icon = 401, count = 0 },
+                { itemID = 2, name = "B", icon = 402, count = 3 },
+            }) },
+        }
+        local icon = Pure.DetermineIconForNonActiveSpell(row)
+        assert.equals(402, icon)
+    end)
+
+    it("multi-item buff all zero counts: falls back to first item icon", function()
+        ---@type ResolvedRow
+        local row = {
+            isSelected = true,
+            isMissingOrBelowWarning = true,
+            name = "Well Fed",
+            totalItemCount = 0,
+            buffs = { multiItemBuff({
+                { itemID = 1, name = "A", icon = 401, count = 0 },
+                { itemID = 2, name = "B", icon = 402, count = 0 },
+            }) },
+        }
+        local icon, _, color = Pure.DetermineIconForNonActiveSpell(row)
+        assert.equals(401, icon)
+        assert.same(NO_ITEM, color)
+    end)
+
+    it("mixed spell + item row: name forced to row name when count + spell present", function()
+        ---@type ResolvedRow
+        local row = {
+            isSelected = true,
+            isMissingOrBelowWarning = true,
+            name = "Combo",
+            totalItemCount = 2,
+            buffs = {
+                spellBuff({ icon = 500, name = "Buff", useable = true }),
+                itemBuff({ itemID = 1, name = "Potion", icon = 501, count = 2 }),
+            },
+        }
+        local _, name, color, hasUseable = Pure.DetermineIconForNonActiveSpell(row)
+        assert.equals("Combo", name)
+        assert.is_true(hasUseable)
+        assert.same(WARNING, color)
+    end)
+
+    it("enchant row prefixes name with MH marker", function()
+        ---@type ResolvedRow
+        local row = {
+            isSelected = true,
+            isMissingOrBelowWarning = true,
+            name = "Sharpening",
+            enchantSlot = 16,
+            totalItemCount = 1,
+            buffs = { itemBuff({ itemID = 1, name = "Stone", icon = 600, count = 1 }) },
+        }
+        local _, name = Pure.DetermineIconForNonActiveSpell(row)
+        assert.matches("%[MH%]", name)
+        assert.matches("Sharpening", name)
+    end)
+
+    it("enchant row prefixes name with OH marker", function()
+        ---@type ResolvedRow
+        local row = {
+            isSelected = true,
+            isMissingOrBelowWarning = true,
+            name = "Poison",
+            enchantSlot = 17,
+            totalItemCount = 1,
+            buffs = { itemBuff({ itemID = 1, name = "Deadly", icon = 700, count = 1 }) },
+        }
+        local _, name = Pure.DetermineIconForNonActiveSpell(row)
+        assert.matches("%[OH%]", name)
+        assert.matches("Poison", name)
+    end)
+end)
