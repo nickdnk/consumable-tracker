@@ -45,6 +45,7 @@
 ---@field RegisterEvent fun(self:Frame, event:string)
 ---@field SetAttribute fun(self:Frame, name:string, value:any)
 ---@field GetAttribute fun(self:Frame, name:string):any
+---@field SetFrameRef fun(self:Frame, label:string, refFrame:Frame)
 ---@field SetBackdrop fun(self:Frame, backdrop:table?)
 ---@field SetBackdropColor fun(self:Frame, r:number, g:number, b:number, a:number?)
 

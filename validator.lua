@@ -1,5 +1,10 @@
 local _, ns = ...
 
+---@alias LoadResult
+---| 0  # ok
+---| 1  # item-lookup pending (transient — caller may retry)
+---| 2  # fatal validation error
+
 ---@class ValidatorDeps
 ---@field validateInteger fun(v:any):boolean
 ---@field validateItem fun(id:integer):ResolvedItem?
@@ -18,7 +23,7 @@ ns.Validator = {}
 ---@param deps ValidatorDeps
 ---@param ignoreItemError boolean
 ---@param config table
----@return integer, ResolvedRow[]?, string?
+---@return LoadResult, ResolvedRow[]?, string?
 function ns.Validator.Validate(deps, ignoreItemError, config)
     local itemError = false
     local foundMhEnchant, foundOhEnchant = 0, 0
@@ -66,7 +71,7 @@ function ns.Validator.Validate(deps, ignoreItemError, config)
 
     ---@param row integer
     ---@param rowData table
-    ---@return integer, string?, ('buffs'|'enchants'|'items')?
+    ---@return LoadResult, string?, ('buffs'|'enchants'|'items')?
     local function validateRowShape(row, rowData)
         if type(rowData) ~= "table" then
             return 2, string.format("Buff at index %d is not a table.", row)
@@ -125,7 +130,7 @@ function ns.Validator.Validate(deps, ignoreItemError, config)
     ---@param rowData table
     ---@param iterateKey 'buffs'|'enchants'|'items'
     ---@param resolvedRow ResolvedRow
-    ---@return integer, string?
+    ---@return LoadResult, string?
     local function validateSlot(row, rowData, iterateKey, resolvedRow)
         if rowData.slot ~= nil then
             if rowData.slot == "mainhand" then
@@ -187,7 +192,7 @@ function ns.Validator.Validate(deps, ignoreItemError, config)
     ---@param resolvedBuff ResolvedBuff
     ---@param dupItemCheck table<integer,boolean>
     ---@param dupSpellCheck table<integer,boolean>
-    ---@return integer, string?
+    ---@return LoadResult, string?
     local function processEnchant(row, rowData, i, data, resolvedBuff, dupItemCheck, dupSpellCheck)
         if type(data) ~= "number" then
             return 2,
@@ -273,7 +278,7 @@ function ns.Validator.Validate(deps, ignoreItemError, config)
     ---@param i integer
     ---@param data table
     ---@param resolvedBuff ResolvedBuff
-    ---@return integer, string?
+    ---@return LoadResult, string?
     local function processItemObject(row, rowData, i, data, resolvedBuff)
         resolvedBuff.item = {}
         if not data.buff then
@@ -385,7 +390,7 @@ function ns.Validator.Validate(deps, ignoreItemError, config)
     ---@param resolvedRow ResolvedRow
     ---@param resolvedBuff ResolvedBuff
     ---@param spellToBuffIdxThisRow table<integer,integer>
-    ---@return integer, string?, boolean?
+    ---@return LoadResult, string?, boolean?
     local function processBareItem(row, rowData, i, data, resolvedRow, resolvedBuff, spellToBuffIdxThisRow)
         if type(data) ~= "number" then
             return 2,
@@ -507,7 +512,7 @@ function ns.Validator.Validate(deps, ignoreItemError, config)
     ---@param i integer
     ---@param data any
     ---@param resolvedBuff ResolvedBuff
-    ---@return integer, string?
+    ---@return LoadResult, string?
     local function processSpellOnly(row, rowData, i, data, resolvedBuff)
         local spell = deps.validateSpell(data)
         if not spell then

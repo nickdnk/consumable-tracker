@@ -203,6 +203,7 @@ end
 ---@field enchants BuffEnchant[]|nil
 ---@field slot 'mainhand'|'offhand'|nil
 ---@field hidden boolean|nil
+---@field enchant 'mainhand'|'offhand'|nil @deprecated  legacy field (config version < 2), migrated to `slot`
 ---- End user input
 
 ---@class BarDuration
@@ -1270,7 +1271,7 @@ end
 -- return 0 if success, 1 if item error and 2 if any other (non-recoverable) error.
 ---@param ignoreItemError boolean
 ---@param config BuffConfig[]
----@return 0|1|2,ResolvedRow[]?,string?
+---@return LoadResult,ResolvedRow[]?,string?
 function ConsumableTrackerAddon:ValidateConfiguration(ignoreItemError, config)
     return ns.Validator.Validate({
         validateInteger = utils.ValidateInteger,
@@ -1700,7 +1701,6 @@ function ConsumableTrackerAddon:LoadConfiguration(configuration)
     -- This is used to hide item containers of other rows when hovering a row.
     for _, parentBar in pairs(state.bars) do
         for _, barToMap in pairs(state.bars) do
-            ---@diagnostic disable-next-line: undefined-field
             parentBar.hoverFrame:SetFrameRef("row_" .. barToMap.index, barToMap.itemContainer)
         end
     end
@@ -1718,13 +1718,15 @@ function ConsumableTrackerAddon:LoadConfiguration(configuration)
 end
 
 ---@param ignoreItemError boolean
+---@return LoadResult
+---@return string? errorDescription
 local function init(ignoreItemError)
     local loadResult, configuration, errorDescription =
         ConsumableTrackerAddon:ValidateConfiguration(ignoreItemError, ConsumableTrackerConfiguration.trackedBuffs)
 
     if InCombatLockdown() then
         ConsumableTrackerAddon.addonState.initAfterCombatEnds = true
-        return
+        return loadResult, errorDescription
     end
 
     -- if we did retry and still got item or spell problems, print them.
@@ -1740,13 +1742,14 @@ local function init(ignoreItemError)
                 ConsumableTrackerAddon.addonState.retryLoadTimer = nil
                 init(false)
             end)
-            return
+            return loadResult, errorDescription
         end
         ConsumableTrackerAddon:Print(errorDescription)
     else
         ConsumableTrackerAddon:LoadConfiguration(configuration)
     end
     determineVisibility()
+    return loadResult, errorDescription
 end
 
 local function initConfig()
@@ -1762,7 +1765,6 @@ local function initConfig()
                 elseif k.enchant == "offhand" then
                     k.slot = "offhand"
                 end
-                ---@diagnostic disable-next-line: inject-field
                 k.enchant = nil
             end
         end
@@ -2518,14 +2520,18 @@ function ConsumableTrackerAddon:SlashCommand(msg)
     if msg == "reset" then
         if not InCombatLockdown() then
             ConsumableTrackerConfiguration.trackedBuffs = ConsumableTrackerAddon:BuildDefaultConfig()
-            init(true)
-            local className = UnitClass("player")
-            self:Print(
-                string.format(
-                    "Configuration reset to %s default.",
-                    utils.EncapsulateStringInColor(className, { r = 1, g = 1, b = 0 })
+            local loadResult, err = init(true)
+            if loadResult == 2 then
+                self:Print("Failed to apply default configuration: " .. (err or "unknown error"))
+            else
+                local className = UnitClass("player")
+                self:Print(
+                    string.format(
+                        "Configuration reset to %s default.",
+                        utils.EncapsulateStringInColor(className, { r = 1, g = 1, b = 0 })
+                    )
                 )
-            )
+            end
         else
             self:Print("Cannot reset configuration in combat.")
         end

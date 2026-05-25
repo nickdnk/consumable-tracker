@@ -88,7 +88,6 @@ end
 ---@return boolean
 local function IsSpellKnownByName(spellName)
     for i = 1, 200 do -- Arbitrary upper limit
-        ---@diagnostic disable-next-line: undefined-global
         local name = GetSpellBookItemName(i, "spell")
         if not name then
             return false
@@ -888,7 +887,6 @@ ns.mappedEnchantItems = {
 
 local expansionLevel = GetExpansionLevel()
 -- Only SoD has engraving
----@diagnostic disable-next-line: undefined-global
 if expansionLevel == 0 and (C_Engraving and C_Engraving.IsEngravingEnabled()) then
     ns.isSoD = true
     -- These have a new item ID in SoD.
