@@ -6,7 +6,7 @@ ARG STYLUA_VERSION=2.5.2
 RUN apt-get update && apt-get install -y --no-install-recommends \
         lua5.1 liblua5.1-0-dev luarocks \
         build-essential libssl-dev \
-        ca-certificates curl unzip \
+        ca-certificates curl unzip zip rsync \
     && luarocks --lua-version=5.1 install busted \
     && ARCH="$(dpkg --print-architecture)" \
     && case "$ARCH" in \
@@ -23,6 +23,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && chmod +x /usr/local/bin/stylua \
     && rm /tmp/stylua.zip \
     && rm -rf /var/lib/apt/lists/*
+
+COPY tests/package.sh /usr/local/bin/package
+RUN chmod +x /usr/local/bin/package
 
 WORKDIR /work
 ENTRYPOINT ["busted"]

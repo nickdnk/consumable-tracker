@@ -33,40 +33,9 @@ cmd_all() {
 }
 
 # Package production-only files into dist/ConsumableTracker-<version>.zip.
+# Logic lives inside the container at /usr/local/bin/package.
 cmd_package() {
-    local addon="ConsumableTracker"
-    local toc="${ROOT}/${addon}.toc"
-    [[ -f "${toc}" ]] || { echo "missing ${toc}" >&2; exit 1; }
-
-    local version
-    version="$(awk -F': *' '/^## Version:/{print $2; exit}' "${toc}" | tr -d '\r')"
-    [[ -n "${version}" ]] || version="dev"
-
-    local dist="${ROOT}/dist"
-    local staging="${dist}/${addon}"
-    rm -rf "${staging}"
-    mkdir -p "${staging}"
-
-    cp "${toc}" "${staging}/"
-    [[ -f "${ROOT}/README.md" ]] && cp "${ROOT}/README.md" "${staging}/"
-    [[ -f "${ROOT}/Bindings.xml" ]] && cp "${ROOT}/Bindings.xml" "${staging}/"
-    [[ -d "${ROOT}/sounds" ]] && cp -R "${ROOT}/sounds" "${staging}/"
-    [[ -d "${ROOT}/Libs" ]] && cp -R "${ROOT}/Libs" "${staging}/"
-    [[ -d "${ROOT}/Fonts" ]] && cp -R "${ROOT}/Fonts" "${staging}/"
-
-    # Copy addon .lua / .xml files referenced by the .toc (skips comments, blank
-    # lines, and Libs/ entries; Libs already copied above as a whole).
-    tr -d '\r' < "${toc}" \
-        | tr '\\' '/' \
-        | grep -vE '^(#|\s*$|Libs/)' \
-        | rsync -a --files-from=- "${ROOT}/" "${staging}/"
-
-    local zip_path="${dist}/${addon}-${version}.zip"
-    rm -f "${zip_path}"
-    (cd "${dist}" && zip -qr "${zip_path}" "${addon}")
-    rm -rf "${staging}"
-
-    echo "packaged: ${zip_path}"
+    docker run --rm "${MOUNT[@]}" --entrypoint package "${IMAGE}"
 }
 
 case "${1:-}" in
