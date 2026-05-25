@@ -985,6 +985,7 @@ if expansionLevel >= 1 then
 
         [ns.mappedItems.ADAMANTITE_SHARPENING_STONE] = { duration = 60, id = 2713, level = 60 },
         [ns.mappedItems.FEL_SHARPENING_STONE] = { duration = 60, id = 2712, level = 50 },
+        [ns.mappedItems.FEL_WEIGHTSTONE] = { duration = 60, id = 2954, level = 50 },
 
         [ns.mappedItems.ADAMANTITE_WEIGHTSTONE] = { duration = 60, id = 2955, level = 60 },
 
