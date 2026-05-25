@@ -25,8 +25,10 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
 COPY tests/package.sh /usr/local/bin/package
-RUN sed -i 's/\r$//' /usr/local/bin/package && chmod +x /usr/local/bin/package
+COPY tests/dev /usr/local/bin/dev
+RUN sed -i 's/\r$//' /usr/local/bin/package /usr/local/bin/dev \
+    && chmod +x /usr/local/bin/package /usr/local/bin/dev
 
 WORKDIR /work
-ENTRYPOINT ["busted"]
-CMD ["--pattern=_spec", "tests/spec/"]
+ENTRYPOINT ["/usr/local/bin/dev"]
+CMD ["test"]
