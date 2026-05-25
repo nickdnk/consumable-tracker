@@ -1382,6 +1382,10 @@ function ConsumableTrackerAddon:ValidateConfiguration(ignoreItemError, config)
         local duplicateEnchantItemCheck = {}
         ---@type table<integer,boolean>
         local duplicateEnchantSpellCheck = {}
+        ---@type table<integer,integer>
+        -- Tracks spellID -> index in resolvedRow.buffs for collapsing
+        -- bare item IDs that share the same buff into one multi-item entry.
+        local spellToBuffIdxThisRow = {}
 
         for i, data in ipairs(rowData[iterateKey]) do
             ---@type ResolvedBuff
@@ -1392,6 +1396,7 @@ function ConsumableTrackerAddon:ValidateConfiguration(ignoreItemError, config)
                 enchant = nil,
                 isMultiItem = false
             }
+            local mergedIntoExisting = false
 
             ---@cast data integer
 
@@ -1571,8 +1576,6 @@ function ConsumableTrackerAddon:ValidateConfiguration(ignoreItemError, config)
                         -- nil-check comment; checked above
                         ---@cast foundItem ResolvedItem
 
-                        resolvedBuff.item = foundItem
-
                         local spellId
                         if ns.mappedItemBuffs[foundItem.itemID] then
                             spellId = ns.mappedItemBuffs[foundItem.itemID]
@@ -1586,7 +1589,6 @@ function ConsumableTrackerAddon:ValidateConfiguration(ignoreItemError, config)
                                     row, rowData.name, foundItem.name, i)
                         end
                         local spell = utils.ValidateSpell(spellId)
-                        resolvedBuff.spell = spell
 
                         if spell then
                             local potion = ConsumableTrackerAddon.protectionPots[spell.spellID]
@@ -1601,15 +1603,33 @@ function ConsumableTrackerAddon:ValidateConfiguration(ignoreItemError, config)
                                 end
                                 spellSchoolAbsorbFoundAtRow[potion.school] = row
                             end
-                            -- nil check only for IDE purposes here.
-                            if spellIdsFoundAtRow[spell.spellID] then
+
+                            local existingBuffIdx = spellToBuffIdxThisRow[spell.spellID]
+                            if existingBuffIdx then
+                                -- Same row, same spell: merge into existing entry.
+                                local existing = resolvedRow.buffs[existingBuffIdx]
+                                if not existing.isMultiItem then
+                                    existing.item = { existing.item, foundItem }
+                                    existing.isMultiItem = true
+                                else
+                                    existing.item[#existing.item + 1] = foundItem
+                                end
+                                mergedIntoExisting = true
+                            elseif spellIdsFoundAtRow[spell.spellID] then
                                 return 2, nil,
                                     string.format(
                                         "Buff at index %d (%s) has duplicate spell '%d' already defined at index %d.",
                                         row,
                                         rowData.name, spell.spellID, spellIdsFoundAtRow[spell.spellID])
+                            else
+                                spellIdsFoundAtRow[spell.spellID] = row
+                                spellToBuffIdxThisRow[spell.spellID] = #resolvedRow.buffs + 1
                             end
-                            spellIdsFoundAtRow[spell.spellID] = row
+                        end
+
+                        if not mergedIntoExisting then
+                            resolvedBuff.item = foundItem
+                            resolvedBuff.spell = spell
                         end
                     end
                 end
@@ -1633,7 +1653,9 @@ function ConsumableTrackerAddon:ValidateConfiguration(ignoreItemError, config)
             end
 
 
-            resolvedRow.buffs[i] = resolvedBuff
+            if not mergedIntoExisting then
+                resolvedRow.buffs[#resolvedRow.buffs + 1] = resolvedBuff
+            end
         end
         if not next(resolvedRow.buffs) then
             return 2, nil, string.format("Buff at index %d (%s) has empty '%s' list.", row, rowData.name, iterateKey)
