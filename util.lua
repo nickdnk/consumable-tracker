@@ -388,34 +388,42 @@ ns.mappedClassSpells = {
 
 ns.mappedItems = {
 
+    -- ===== Battle Elixirs =====
     -- Attack Power
     ['JUJU_MIGHT'] = 12460,
     ['WINTERFALL_FIREWATER'] = 12820,
     ['ONSLAUGHT_ELIXIR'] = 28102,
+    ['FEL_STRENGTH_ELIXIR'] = 31679,
 
     -- Strength
     ['ELIXIR_OF_GIANTS'] = 9206,
     ['JUJU_POWER'] = 12451,
     ['ELIXIR_OF_MAJOR_STRENGTH'] = 22824,
+    ['ROIDS'] = 8410,
+    ['ELIXIR_OF_BRUTE_FORCE'] = 13453,
 
+    -- Haste
     ['JUJU_FLURRY'] = 12450,
 
-    ['GIFT_OF_ARTHAS'] = 9088,
-
+    -- Agility
     ['ELIXIR_OF_THE_MONGOOSE'] = 13452,
     ['ELIXIR_OF_MAJOR_AGILITY'] = 22831,
-    ['ELIXIR_OF_HEALING_POWER'] = 22825,
-    ['ELIXIR_OF_DEMONSLAYING'] = 9224,
+    ['GROUND_SCORPOK_ASSAY'] = 8412,
 
-    -- Mana regen
-    ['ELIXIR_OF_DRAENIC_WISDOM'] = 32067,
-    ['MAGEBLOOD_POTION'] = 20007,
-    ['ELIXIR_OF_MAJOR_MAGEBLOOD'] = 22840,
+    -- Healing
+    ['ELIXIR_OF_HEALING_POWER'] = 22825,
+
+    -- vs Demons
+    ['ELIXIR_OF_DEMONSLAYING'] = 9224,
 
     -- Spell power
     ['ADEPTS_ELIXIR'] = 28103,
     ['GREATER_ARCANE_ELIXIR'] = 13454,
     ['ARCANE_ELIXIR'] = 9155,
+
+    -- All stats
+    ['ELIXIR_OF_MASTERY'] = 28104,
+    ['BLOODBERRY_ELIXIR'] = 34537,
 
     -- Fire
     ['ELIXIR_OF_MAJOR_FIREPOWER'] = 22833,
@@ -429,18 +437,43 @@ ns.mappedItems = {
     ['ELIXIR_OF_SHADOW_POWER'] = 9264,
     ['ELIXIR_OF_MAJOR_SHADOW_POWER'] = 22835,
 
+    -- ===== Guardian Elixirs =====
+    -- Mana regen
+    ['ELIXIR_OF_DRAENIC_WISDOM'] = 32067,
+    ['MAGEBLOOD_POTION'] = 20007,
+    ['ELIXIR_OF_MAJOR_MAGEBLOOD'] = 22840,
+    ['ELIXIR_OF_THE_SAGES'] = 13447,
+    ['CEREBRAL_CORTEX_COMPOUND'] = 8423,
+    ['GIZZARD_GUM'] = 8424,
+
     -- Health
     ['ELIXIR_OF_MAJOR_FORTITUDE'] = 32062,
     ['ELIXIR_OF_FORTITUDE'] = 3825,
+    ['SPIRIT_OF_ZANZA'] = 20079,
+    ['LUNG_JUICE_COCKTAIL'] = 8411,
 
     -- Defense
     ['ELIXIR_OF_GREATER_DEFENSE'] = 8951,
     ['ELIXIR_OF_SUPERIOR_DEFENSE'] = 13445,
     ['ELIXIR_OF_MAJOR_DEFENSE'] = 22834,
+    ['EARTHEN_ELIXIR'] = 32063,
+    ['ELIXIR_OF_IRONSKIN'] = 32068,
 
-    -- Regen
+    -- HP regen
     ['MAJOR_TROLLS_BLOOD_POTION'] = 20004,
     ['MIGHTY_TROLLS_BLOOD_POTION'] = 3826,
+
+    -- Shadow resistance
+    ['GIFT_OF_ARTHAS'] = 9088,
+
+    -- Debuff target
+    ['ELIXIR_OF_EMPOWERMENT'] = 22848,
+
+    -- Movement
+    ['SWIFTNESS_OF_ZANZA'] = 20081,
+
+    -- Spell reflect
+    ['SHEEN_OF_ZANZA'] = 20080,
 
     -- Classic flasks
     ['FLASK_OF_SUPREME_POWER'] = 13512,
@@ -504,7 +537,7 @@ ns.mappedItems = {
     ['SOLID_WEIGHTSTONE'] = 7965,
     ['ROUGH_WEIGHTSTONE'] = 3239,
     ['HEAVY_WEIGHTSTONE'] = 3241,
-    ['FEL_WEIGHTSTONE'] = 34607,
+    ['FEL_WEIGHTSTONE'] = 28420,
 
     -- Protection potions
     ['FROST_PROTECTION_POTION'] = 6050,
@@ -612,6 +645,146 @@ ns.mappedItems = {
     ['AQUADYNAMIC_FISH_LENS'] = 6811,
     ['AQUADYNAMIC_FISH_ATTRACTOR'] = 6533,
     ['SHARPENED_FISHING_HOOK'] = 34861,
+
+    -- Beers
+    ['RUMSEY_RUM'] = 17048,
+    ['RUMSEY_RUM_BLACK_LABEL'] = 21151,
+    ['GORDOK_GREEN_GROG'] = 18269,
+
+    -- Foods
+    ['TENDER_WOLF_STEAK'] = 18045,
+    ['CLAMLETTE_SURPRISE'] = 16971,
+    ['HEAVY_KODO_STEW'] = 12215,
+    ['MONSTER_OMELETTE'] = 12218,
+    ['SPICED_CHILI_CRAB'] = 12216,
+    ['SPIDER_SAUSAGE'] = 17222,
+    ['GRILLED_SQUID'] = 13928,
+    ['DIRGES_CHIMERA_CHOPS'] = 21023,
+    ['SMOKED_DESERT_DUMPLING'] = 20452,
+    ['NIGHTFIN_SOUP'] = 13931,
+    ['BLESSED_SUNFRUIT'] = 13810,
+    ['BLESSED_SUNFRUIT_JUICE'] = 13813,
+    ['SAGEFISH_DELIGHT'] = 21217,
+
+    -- lowest level food
+    ['SPICED_WOLF_MEAT'] = 2680,
+    ['HERB_BAKED_EGG'] = 6888,
+    ['GINGERBREAD_COOKIE'] = 17197,
+    ['CRISPY_BAT_WING'] = 12224,
+    ['EGG_NOG'] = 17198,
+    ['KALDOREI_SPIDER_KABOB'] = 5472,
+    ['BEER_BASTED_BOAR_RIBS'] = 2888,
+
+    -- level 5
+    ['BOILED_CLAMS'] = 5525,
+    ['COYOTE_STEAK'] = 2684,
+    ['DRY_PORK_RIBS'] = 2687,
+    ['CRAB_CAKE'] = 2683,
+    ['BLOOD_SAUSAGE'] = 3220,
+    ['GORETUSK_LIVER_PIE'] = 724,
+    ['FILLET_OF_FRENZY'] = 5476,
+    ['STRIDER_STEW'] = 5477,
+    ['CROCOLISK_STEAK'] = 3662,
+
+    -- level 10
+    ['SMOKED_SAGEFISH'] = 21072,
+    ['REDRIDGE_GOULASH'] = 1082,
+
+    -- level 12
+    ['CRISPY_LIZARD_TAIL'] = 5479,
+
+    -- level 15
+    ['GOBLIN_DEVILED_CLAMS'] = 5527,
+    ['LEAN_WOLF_STEAK'] = 12209,
+    ['CURIOUSLY_TASTY_OMELET'] = 3665,
+    ['HOT_LION_CHOPS'] = 3727,
+    ['CROCOLISK_GUMBO'] = 3664,
+    ['MURLOC_FIN_SOUP'] = 3663,
+    ['SEASONED_WOLF_KABOB'] = 1017,
+    ['BIG_BEAR_STEAK'] = 3726,
+    ['LEAN_VENISON'] = 5480,
+    ['GOOEY_SPIDER_CAKE'] = 3666,
+
+    -- level 20
+    ['TASTY_LION_STEAK'] = 3728,
+    ['HEAVY_CROCOLISK_STEW'] = 20074,
+
+    -- level 25
+    ['BARBECUED_BUZZARD_WING'] = 4457,
+    ['SOOTHING_TURTLE_BISQUE'] = 3729,
+    ['ROAST_RAPTOR'] = 12210,
+    ['CARRION_SURPRISE'] = 12213,
+    ['MYSTERY_STEW'] = 12214,
+    ['HOT_WOLF_RIBS'] = 13851,
+    ['GIANT_CLAM_SCORCHO'] = 6038,
+    ['JUNGLE_STEW'] = 12212,
+
+    -- level 35
+    ['POACHED_SUNSCALE_SALMON'] = 13932,
+    ['HOT_SMOKED_BASS'] = 13929,
+    ['COOKED_GLOSSY_MIGHTFISH'] = 13927,
+
+    -- level 45
+    ['RUNN_TUM_TUBER_SURPRISE'] = 18254,
+    ['MIGHTFISH_STEAK'] = 13934,
+
+    -- TBC food
+    ['BAT_BITES'] = 27636,
+    ['BLACKENED_BASILISK'] = 27657,
+    ['BLACKENED_SPOREFISH'] = 27663,
+    ['BROILED_BLOODFIN'] = 33867,
+    ['BUZZARD_BITES'] = 27651,
+    ['CACTUS_APPLE_SURPRISE'] = 11584,
+    ['CANDY_BAR'] = 7807,
+    ['CHARRED_BEAR_KABOBS'] = 35563,
+    ['CHOCOLATE_SQUARE'] = 7808,
+    ['CLAM_BAR'] = 30155,
+    ['COOKIES_JUMBO_GUMBO'] = 23756,
+    ['CRUNCHY_SERPENT'] = 31673,
+    ['CRUNCHY_SPIDER_SURPRISE'] = 22645,
+    ['DRIED_FRUIT_RATIONS'] = 24009,
+    ['DRIED_MUSHROOM_RATIONS'] = 24008,
+    ['FELTAIL_DELIGHT'] = 27662,
+    ['FISHERMANS_FEAST'] = 33052,
+    ['GOLDEN_FISH_STICKS'] = 27666,
+    ['GRILLED_MUDFISH'] = 27664,
+    ['HELBOAR_BACON'] = 29292,
+    ['JUICY_BEAR_BURGER'] = 35565,
+    ['LOLLIPOP'] = 7806,
+    ['LYNX_STEAK'] = 27635,
+    ['MARSH_LICHEN'] = 24539,
+    ['MOKNATHAL_SHORTRIBS'] = 31672,
+    ['ORONOKS_TUBER_OF_AGILITY'] = 30358,
+    ['ORONOKS_TUBER_OF_HEALING'] = 30357,
+    ['ORONOKS_TUBER_OF_SPELL_POWER'] = 30361,
+    ['ORONOKS_TUBER_OF_STRENGTH'] = 30359,
+    ['POACHED_BLUEFISH'] = 27665,
+    ['RAVAGER_DOG'] = 27655,
+    ['RAVAGER_EGG_OMELET'] = 28501,
+    ['ROASTED_CLEFTHOOF'] = 27658,
+    ['ROASTED_KODO_MEAT'] = 5474,
+    ['ROASTED_MOONGRAZE_TENDERLOIN'] = 24105,
+    ['SKYGUARD_RATIONS'] = 32721,
+    ['SPICY_CRAWDAD'] = 27667,
+    ['SPICY_HOT_TALBUK'] = 33872,
+    ['TALBUK_STEAK'] = 27660,
+    ['WARP_BURGER'] = 27659,
+    ['BONESTRIPPER_BUZZARD_HOTWINGS'] = 29293,
+    ['CLAMLETTE_SURPRISE_2'] = 33004,
+    ['DRIED_SAUSAGE'] = 34063,
+    ['HONEYED_HOLIDAY_HAM'] = 34410,
+    ['PICKLED_SAUSAGE'] = 33024,
+    ['SAVORY_SAUSAGE'] = 33023,
+    ['SPARKLING_APPLE_CIDER'] = 34412,
+    ['SPICED_ONION_CHEESE'] = 34065,
+    ['SPICED_WOLF_RIBS'] = 12211,
+    ['SPICY_SMOKED_SAUSAGE'] = 33025,
+    ['SUCCULENT_SAUSAGE'] = 34064,
+    ['THE_ESSENTIAL_BREWFEST_PRETZEL'] = 33043,
+    ['THE_GOLDEN_LINK'] = 33026,
+    ['WINDBLOSSOM_BERRIES'] = 11950,
+    ['BAD_EGG_NOG'] = 17199,
+
 }
 
 ---@type table<integer,ResolvedEnchant>
@@ -832,26 +1005,64 @@ if expansionLevel >= 2 then
 end
 
 local ConsumableTrackerFoods = {
-    { level = nil, buff = 19705, ids = { 2680, 6888, 17197, 5004, 12224, 17198, 5472, 2888 } },
-    { level = 5, buff = 19706, ids = { 5525, 2684, 2687, 2683, 3220, 724, 5476, 5477, 3662, } },
-    { level = 10, buff = 25703, ids = { 21072, } },
-    { level = 10, buff = 19708, ids = { 1082, 5479 } },
-    { level = 12, buff = 19708, ids = { 5479 } },
-    { level = 15, buff = 19708, ids = { 5479, 5527, 12209, 3665, 3727, 3664, 3663, 1017, 3726, 5480, 3666 } },
-    { level = 20, buff = 19709, ids = { 3728, 20074 } },
-    { level = 25, buff = 19709, ids = { 4457, 3729, 12210, 12213, 12214, 13851, 6038, 12212 } },
-    { level = 30, buff = 25889, ids = { 21217 } },
-    { level = 35, buff = 18194, ids = { 13931 } },
-    { level = 35, buff = 18192, ids = { 13928 } },
-    { level = 35, buff = 19710, ids = { 16971, 12215, 17222 } },
-    { level = 35, buff = 18222, ids = { 13932 } },
-    { level = 35, buff = 18193, ids = { 13929 } },
-    { level = 35, buff = 18191, ids = { 13927 } },
-    { level = 40, buff = 19710, ids = { 12218, 18045, 12216 } },
-    { level = 45, buff = 24799, ids = { 20452 } },
-    { level = 45, buff = 22730, ids = { 18254 } },
-    { level = 45, buff = 18191, ids = { 13934 } },
-    { level = 55, buff = 25661, ids = { 21023 } },
+    { level = nil, buff = 19705, ids = {
+        ns.mappedItems.SPICED_WOLF_MEAT,
+        ns.mappedItems.HERB_BAKED_EGG,
+        ns.mappedItems.GINGERBREAD_COOKIE,
+        ns.mappedItems.CRISPY_BAT_WING,
+        ns.mappedItems.EGG_NOG,
+        ns.mappedItems.KALDOREI_SPIDER_KABOB,
+        ns.mappedItems.BEER_BASTED_BOAR_RIBS,
+    } },
+    { level = 5, buff = 19706, ids = {
+        ns.mappedItems.BOILED_CLAMS,
+        ns.mappedItems.COYOTE_STEAK,
+        ns.mappedItems.DRY_PORK_RIBS,
+        ns.mappedItems.CRAB_CAKE,
+        ns.mappedItems.BLOOD_SAUSAGE,
+        ns.mappedItems.GORETUSK_LIVER_PIE,
+        ns.mappedItems.FILLET_OF_FRENZY,
+        ns.mappedItems.STRIDER_STEW,
+        ns.mappedItems.CROCOLISK_STEAK,
+    } },
+    { level = 10, buff = 25703, ids = { ns.mappedItems.SMOKED_SAGEFISH } },
+    { level = 10, buff = 19708, ids = { ns.mappedItems.REDRIDGE_GOULASH } },
+    { level = 12, buff = 19708, ids = { ns.mappedItems.CRISPY_LIZARD_TAIL } },
+    { level = 15, buff = 19708, ids = {
+        ns.mappedItems.GOBLIN_DEVILED_CLAMS,
+        ns.mappedItems.LEAN_WOLF_STEAK,
+        ns.mappedItems.CURIOUSLY_TASTY_OMELET,
+        ns.mappedItems.HOT_LION_CHOPS,
+        ns.mappedItems.CROCOLISK_GUMBO,
+        ns.mappedItems.MURLOC_FIN_SOUP,
+        ns.mappedItems.SEASONED_WOLF_KABOB,
+        ns.mappedItems.BIG_BEAR_STEAK,
+        ns.mappedItems.LEAN_VENISON,
+        ns.mappedItems.GOOEY_SPIDER_CAKE,
+    } },
+    { level = 20, buff = 19709, ids = { ns.mappedItems.TASTY_LION_STEAK, ns.mappedItems.HEAVY_CROCOLISK_STEW } },
+    { level = 25, buff = 19709, ids = {
+        ns.mappedItems.BARBECUED_BUZZARD_WING,
+        ns.mappedItems.SOOTHING_TURTLE_BISQUE,
+        ns.mappedItems.ROAST_RAPTOR,
+        ns.mappedItems.CARRION_SURPRISE,
+        ns.mappedItems.MYSTERY_STEW,
+        ns.mappedItems.HOT_WOLF_RIBS,
+        ns.mappedItems.GIANT_CLAM_SCORCHO,
+        ns.mappedItems.JUNGLE_STEW,
+    } },
+    { level = 30, buff = 25889, ids = { ns.mappedItems.SAGEFISH_DELIGHT } },
+    { level = 35, buff = 18194, ids = { ns.mappedItems.NIGHTFIN_SOUP } },
+    { level = 35, buff = 18192, ids = { ns.mappedItems.GRILLED_SQUID } },
+    { level = 35, buff = 19710, ids = { ns.mappedItems.CLAMLETTE_SURPRISE, ns.mappedItems.HEAVY_KODO_STEW, ns.mappedItems.SPIDER_SAUSAGE } },
+    { level = 35, buff = 18222, ids = { ns.mappedItems.POACHED_SUNSCALE_SALMON } },
+    { level = 35, buff = 18193, ids = { ns.mappedItems.HOT_SMOKED_BASS } },
+    { level = 35, buff = 18191, ids = { ns.mappedItems.COOKED_GLOSSY_MIGHTFISH } },
+    { level = 40, buff = 19710, ids = { ns.mappedItems.MONSTER_OMELETTE, ns.mappedItems.TENDER_WOLF_STEAK, ns.mappedItems.SPICED_CHILI_CRAB } },
+    { level = 45, buff = 24799, ids = { ns.mappedItems.SMOKED_DESERT_DUMPLING } },
+    { level = 45, buff = 22730, ids = { ns.mappedItems.RUNN_TUM_TUBER_SURPRISE } },
+    { level = 45, buff = 18191, ids = { ns.mappedItems.MIGHTFISH_STEAK } },
+    { level = 55, buff = 25661, ids = { ns.mappedItems.DIRGES_CHIMERA_CHOPS } },
 }
 
 ns.mappedItemUseSlots = {
@@ -862,4 +1073,118 @@ ns.mappedItemUseSlots = {
 ns.mappedItemBuffs = {
     [ns.mappedItems.GREATER_WARD_OF_SHIELDING] = 29719,
     [ns.mappedItems.LESSER_WARD_OF_SHIELDING] = 29674,
+
+    -- Food well-fed buffs
+    [ns.mappedItems.BARBECUED_BUZZARD_WING] = 19709,
+    [ns.mappedItems.BAT_BITES] = 19706,
+    [ns.mappedItems.BEER_BASTED_BOAR_RIBS] = 19705,
+    [ns.mappedItems.BIG_BEAR_STEAK] = 19708,
+    [ns.mappedItems.BLACKENED_BASILISK] = 33263,
+    [ns.mappedItems.BLACKENED_SPOREFISH] = 33265,
+    [ns.mappedItems.BLESSED_SUNFRUIT] = 18125,
+    [ns.mappedItems.BLESSED_SUNFRUIT_JUICE] = 18141,
+    [ns.mappedItems.BLOOD_SAUSAGE] = 19706,
+    [ns.mappedItems.BOILED_CLAMS] = 19706,
+    [ns.mappedItems.BROILED_BLOODFIN] = 45619,
+    [ns.mappedItems.BUZZARD_BITES] = 33254,
+    [ns.mappedItems.CACTUS_APPLE_SURPRISE] = 19705,
+    [ns.mappedItems.CANDY_BAR] = 19705,
+    [ns.mappedItems.CARRION_SURPRISE] = 19709,
+    [ns.mappedItems.CHARRED_BEAR_KABOBS] = 46899,
+    [ns.mappedItems.CHOCOLATE_SQUARE] = 19705,
+    [ns.mappedItems.CLAMLETTE_SURPRISE] = 19710,
+    [ns.mappedItems.CLAM_BAR] = 33254,
+    [ns.mappedItems.COOKED_GLOSSY_MIGHTFISH] = 18191,
+    [ns.mappedItems.COOKIES_JUMBO_GUMBO] = 19705,
+    [ns.mappedItems.COYOTE_STEAK] = 19706,
+    [ns.mappedItems.CRAB_CAKE] = 19706,
+    [ns.mappedItems.CRISPY_BAT_WING] = 19705,
+    [ns.mappedItems.CRISPY_LIZARD_TAIL] = 19708,
+    [ns.mappedItems.CROCOLISK_GUMBO] = 19708,
+    [ns.mappedItems.CROCOLISK_STEAK] = 19706,
+    [ns.mappedItems.CRUNCHY_SERPENT] = 33263,
+    [ns.mappedItems.CRUNCHY_SPIDER_SURPRISE] = 19706,
+    [ns.mappedItems.CURIOUSLY_TASTY_OMELET] = 19708,
+    [ns.mappedItems.DIRGES_CHIMERA_CHOPS] = 25661,
+    [ns.mappedItems.DRIED_FRUIT_RATIONS] = 18191,
+    [ns.mappedItems.DRIED_MUSHROOM_RATIONS] = 18191,
+    [ns.mappedItems.DRY_PORK_RIBS] = 19706,
+    [ns.mappedItems.EGG_NOG] = 19705,
+    [ns.mappedItems.FELTAIL_DELIGHT] = 33254,
+    [ns.mappedItems.FILLET_OF_FRENZY] = 19706,
+    [ns.mappedItems.FISHERMANS_FEAST] = 33257,
+    [ns.mappedItems.GIANT_CLAM_SCORCHO] = 19709,
+    [ns.mappedItems.GINGERBREAD_COOKIE] = 19705,
+    [ns.mappedItems.GOBLIN_DEVILED_CLAMS] = 19708,
+    [ns.mappedItems.GOLDEN_FISH_STICKS] = 33268,
+    [ns.mappedItems.GOOEY_SPIDER_CAKE] = 19708,
+    [ns.mappedItems.GORETUSK_LIVER_PIE] = 19706,
+    [ns.mappedItems.GRILLED_MUDFISH] = 33261,
+    [ns.mappedItems.GRILLED_SQUID] = 18192,
+    [ns.mappedItems.HEAVY_CROCOLISK_STEW] = 19709,
+    [ns.mappedItems.HEAVY_KODO_STEW] = 19710,
+    [ns.mappedItems.HELBOAR_BACON] = 24799,
+    [ns.mappedItems.HERB_BAKED_EGG] = 19705,
+    [ns.mappedItems.HOT_LION_CHOPS] = 19708,
+    [ns.mappedItems.HOT_SMOKED_BASS] = 18193,
+    [ns.mappedItems.HOT_WOLF_RIBS] = 19709,
+    [ns.mappedItems.JUICY_BEAR_BURGER] = 46687,
+    [ns.mappedItems.JUNGLE_STEW] = 19709,
+    [ns.mappedItems.KALDOREI_SPIDER_KABOB] = 19705,
+    [ns.mappedItems.LEAN_VENISON] = 19708,
+    [ns.mappedItems.LEAN_WOLF_STEAK] = 19708,
+    [ns.mappedItems.LOLLIPOP] = 19705,
+    [ns.mappedItems.LYNX_STEAK] = 19705,
+    [ns.mappedItems.MARSH_LICHEN] = 18193,
+    [ns.mappedItems.MIGHTFISH_STEAK] = 18191,
+    [ns.mappedItems.MOKNATHAL_SHORTRIBS] = 35272,
+    [ns.mappedItems.MONSTER_OMELETTE] = 19710,
+    [ns.mappedItems.MURLOC_FIN_SOUP] = 19708,
+    [ns.mappedItems.MYSTERY_STEW] = 19709,
+    [ns.mappedItems.NIGHTFIN_SOUP] = 18194,
+    [ns.mappedItems.ORONOKS_TUBER_OF_AGILITY] = 33261,
+    [ns.mappedItems.ORONOKS_TUBER_OF_HEALING] = 33268,
+    [ns.mappedItems.ORONOKS_TUBER_OF_SPELL_POWER] = 33263,
+    [ns.mappedItems.ORONOKS_TUBER_OF_STRENGTH] = 33256,
+    [ns.mappedItems.POACHED_BLUEFISH] = 33263,
+    [ns.mappedItems.POACHED_SUNSCALE_SALMON] = 18222,
+    [ns.mappedItems.RAVAGER_DOG] = 33259,
+    [ns.mappedItems.RAVAGER_EGG_OMELET] = 18191,
+    [ns.mappedItems.REDRIDGE_GOULASH] = 19708,
+    [ns.mappedItems.ROASTED_CLEFTHOOF] = 33256,
+    [ns.mappedItems.ROASTED_KODO_MEAT] = 19705,
+    [ns.mappedItems.ROASTED_MOONGRAZE_TENDERLOIN] = 19705,
+    [ns.mappedItems.ROAST_RAPTOR] = 19709,
+    [ns.mappedItems.RUNN_TUM_TUBER_SURPRISE] = 22730,
+    [ns.mappedItems.SAGEFISH_DELIGHT] = 25889,
+    [ns.mappedItems.SEASONED_WOLF_KABOB] = 19708,
+    [ns.mappedItems.SKYGUARD_RATIONS] = 42293,
+    [ns.mappedItems.SMOKED_DESERT_DUMPLING] = 24799,
+    [ns.mappedItems.SMOKED_SAGEFISH] = 25703,
+    [ns.mappedItems.SOOTHING_TURTLE_BISQUE] = 19709,
+    [ns.mappedItems.SPICED_CHILI_CRAB] = 19710,
+    [ns.mappedItems.SPICED_WOLF_MEAT] = 19705,
+    [ns.mappedItems.SPICY_CRAWDAD] = 33257,
+    [ns.mappedItems.SPICY_HOT_TALBUK] = 43764,
+    [ns.mappedItems.SPIDER_SAUSAGE] = 19710,
+    [ns.mappedItems.STRIDER_STEW] = 19706,
+    [ns.mappedItems.TALBUK_STEAK] = 35272,
+    [ns.mappedItems.TASTY_LION_STEAK] = 19709,
+    [ns.mappedItems.TENDER_WOLF_STEAK] = 19710,
+    [ns.mappedItems.WARP_BURGER] = 33261,
+    [ns.mappedItems.BONESTRIPPER_BUZZARD_HOTWINGS] = 19711,
+    [ns.mappedItems.CLAMLETTE_SURPRISE_2] = 19710,
+    [ns.mappedItems.DRIED_SAUSAGE] = 19708,
+    [ns.mappedItems.HONEYED_HOLIDAY_HAM] = 35272,
+    [ns.mappedItems.PICKLED_SAUSAGE] = 19711,
+    [ns.mappedItems.SAVORY_SAUSAGE] = 19710,
+    [ns.mappedItems.SPARKLING_APPLE_CIDER] = 19710,
+    [ns.mappedItems.SPICED_ONION_CHEESE] = 19706,
+    [ns.mappedItems.SPICED_WOLF_RIBS] = 19709,
+    [ns.mappedItems.SPICY_SMOKED_SAUSAGE] = 33254,
+    [ns.mappedItems.SUCCULENT_SAUSAGE] = 19709,
+    [ns.mappedItems.THE_ESSENTIAL_BREWFEST_PRETZEL] = 19705,
+    [ns.mappedItems.THE_GOLDEN_LINK] = 35272,
+    [ns.mappedItems.WINDBLOSSOM_BERRIES] = 18191,
+    [ns.mappedItems.BAD_EGG_NOG] = 19705,
 }
