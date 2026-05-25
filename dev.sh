@@ -10,5 +10,7 @@ if [[ "${1:-}" == "build" ]]; then
     exec docker build -t "${IMAGE}" -f "${ROOT}/tests/Dockerfile" "${ROOT}"
 fi
 
-# `//work` suppresses git-bash MSYS path conversion on Windows; no-op elsewhere.
-exec docker run --rm -v "${ROOT}://work" "${IMAGE}" "$@"
+# Suppress git-bash MSYS path conversion under Windows (no-op elsewhere).
+# Both the leading `/` on the source side and `//` on the target side are needed.
+export MSYS_NO_PATHCONV=1
+exec docker run --rm -v "/${ROOT}://work" "${IMAGE}" "$@"
