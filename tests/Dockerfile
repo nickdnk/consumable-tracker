@@ -24,10 +24,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm /tmp/stylua.zip \
     && rm -rf /var/lib/apt/lists/*
 
-COPY tests/package.sh /usr/local/bin/package
-COPY tests/dev /usr/local/bin/dev
-RUN sed -i 's/\r$//' /usr/local/bin/package /usr/local/bin/dev \
-    && chmod +x /usr/local/bin/package /usr/local/bin/dev
+COPY tests/container-dev.sh /usr/local/bin/dev
+RUN sed -i 's/\r$//' /usr/local/bin/dev && chmod +x /usr/local/bin/dev
 
 WORKDIR /work
 ENTRYPOINT ["/usr/local/bin/dev"]
