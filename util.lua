@@ -3,8 +3,8 @@ local _, ns = ...
 ns.utils = {
     ENCHANT_SLOT_MAINHAND = 16,
     ENCHANT_SLOT_OFFHAND = 17,
-    NotoSans = "Interface\\AddOns\\ConsumableTracker\\NotoSans-SemiCondensedBold.ttf",
-    SpaceMono = "Interface\\AddOns\\ConsumableTracker\\SpaceMono-Bold.ttf"
+    NotoSans = "Interface\\AddOns\\ConsumableTracker\\Fonts\\NotoSans-SemiCondensedBold.ttf",
+    SpaceMono = "Interface\\AddOns\\ConsumableTracker\\Fonts\\SpaceMono-Bold.ttf",
 }
 
 ns.settingsClosedAt = 0
@@ -76,7 +76,7 @@ function ns.utils.ValidateItem(itemId)
         local item = {
             itemID = itemId,
             name = name,
-            icon = icon or 0
+            icon = icon or 0,
         }
         return item
     end
@@ -116,7 +116,7 @@ function ns.utils.ValidateSpell(spellId)
             name = spellInfo.name,
             icon = spellInfo.iconID,
             knownById = isKnown,
-            isUseable = isKnown or (ns.isSoD and IsSpellKnownByName(spellInfo.name))
+            isUseable = isKnown or (ns.isSoD and IsSpellKnownByName(spellInfo.name)),
         }
         return spell
     end
@@ -130,7 +130,8 @@ function ns.utils.CreateTooltipForRow(row)
     ---@return string
     local function printForItem(item)
         local color = item.count > 0 and ns.utils.ActiveBarColor or ns.utils.NoItemColor
-        return string.format("%s %s: %s\n",
+        return string.format(
+            "%s %s: %s\n",
             ns.utils.EncapsulateIconString(item.icon, 14),
             item.name,
             ns.utils.EncapsulateStringInColor(tostring(item.count), color)
@@ -141,8 +142,7 @@ function ns.utils.CreateTooltipForRow(row)
     local white = { r = 1, g = 1, b = 1 }
     local val = ns.utils.EncapsulateStringInColor(row.name, white)
     if row.enchantSlot == ns.utils.ENCHANT_SLOT_MAINHAND then
-        val = val ..
-            "\n" .. ns.utils.EncapsulateStringInColor("Main-hand Enchant", ns.utils.EnchantColor)
+        val = val .. "\n" .. ns.utils.EncapsulateStringInColor("Main-hand Enchant", ns.utils.EnchantColor)
     elseif row.enchantSlot == ns.utils.ENCHANT_SLOT_OFFHAND then
         val = val .. "\n" .. ns.utils.EncapsulateStringInColor("Off-hand Enchant", ns.utils.EnchantColor)
     end
@@ -285,513 +285,511 @@ function ns.utils.PrintWarningText(text)
     print(ns.utils.EncapsulateStringInColor("[Warning] ", {
         r = ns.utils.ActiveBarWarningColor.r,
         g = ns.utils.ActiveBarWarningColor.g,
-        b = ns.utils.ActiveBarWarningColor.b
+        b = ns.utils.ActiveBarWarningColor.b,
     }) .. text)
 end
 
 ns.mappedClassSpells = {
 
     -- Warlock
-    ['DEMON_ARMOR_5'] = 11735,
-    ['DEMON_ARMOR_6'] = 27260,
+    ["DEMON_ARMOR_5"] = 11735,
+    ["DEMON_ARMOR_6"] = 27260,
 
-    ['BLOOD_PACT_5'] = 11767,
-    ['BLOOD_PACT_6'] = 27268,
-    ['BURNING_WISH'] = 18789,
-    ['FEL_STAMINA'] = 18790,
-    ['TOUCH_OF_SHADOW_SUCCUBUS'] = 18791,
-    ['TOUCH_OF_SHADOW_FELGUARD'] = 35701,
-    ['FEL_ENERGY'] = 18792,
-    ['SOUL_LINK'] = 19028,
-    ['MASTER_DEMONOLOGIST'] = 23825,
+    ["BLOOD_PACT_5"] = 11767,
+    ["BLOOD_PACT_6"] = 27268,
+    ["BURNING_WISH"] = 18789,
+    ["FEL_STAMINA"] = 18790,
+    ["TOUCH_OF_SHADOW_SUCCUBUS"] = 18791,
+    ["TOUCH_OF_SHADOW_FELGUARD"] = 35701,
+    ["FEL_ENERGY"] = 18792,
+    ["SOUL_LINK"] = 19028,
+    ["MASTER_DEMONOLOGIST"] = 23825,
 
     -- Hunter
-    ['TRUESHOT_AURA_3'] = 20906,
-    ['TRUESHOT_AURA_4'] = 27066,
-    ['ASPECT_HAWK_6'] = 14322,
-    ['ASPECT_HAWK_7'] = 25296,
-    ['ASPECT_HAWK_8'] = 27044,
-    ['ASPECT_MONKEY'] = 13163,
-    ['ASPECT_WILD'] = 20190,
-    ['ASPECT_PACK'] = 13159,
-    ['ASPECT_CHEETAH'] = 5118,
+    ["TRUESHOT_AURA_3"] = 20906,
+    ["TRUESHOT_AURA_4"] = 27066,
+    ["ASPECT_HAWK_6"] = 14322,
+    ["ASPECT_HAWK_7"] = 25296,
+    ["ASPECT_HAWK_8"] = 27044,
+    ["ASPECT_MONKEY"] = 13163,
+    ["ASPECT_WILD"] = 20190,
+    ["ASPECT_PACK"] = 13159,
+    ["ASPECT_CHEETAH"] = 5118,
 
     -- Priest
-    ['INNER_FIRE_6'] = 10952,
-    ['INNER_FIRE_7'] = 25431,
+    ["INNER_FIRE_6"] = 10952,
+    ["INNER_FIRE_7"] = 25431,
 
-    ['DIVINE_SPIRIT_4'] = 27841,
-    ['DIVINE_SPIRIT_5'] = 25312,
+    ["DIVINE_SPIRIT_4"] = 27841,
+    ["DIVINE_SPIRIT_5"] = 25312,
 
-    ['PRAYER_SPIRIT_1'] = 27681,
-    ['PRAYER_SPIRIT_2'] = 32999,
+    ["PRAYER_SPIRIT_1"] = 27681,
+    ["PRAYER_SPIRIT_2"] = 32999,
 
-    ['PW_FORTITUDE_6'] = 10938,
-    ['PW_FORTITUDE_7'] = 25389,
+    ["PW_FORTITUDE_6"] = 10938,
+    ["PW_FORTITUDE_7"] = 25389,
 
-    ['PRAYER_FORTITUDE_2'] = 21564,
-    ['PRAYER_FORTITUDE_3'] = 25392,
+    ["PRAYER_FORTITUDE_2"] = 21564,
+    ["PRAYER_FORTITUDE_3"] = 25392,
 
-    ['PRAYER_SHADOW_PROTECTION_2'] = 27683,
-    ['PRAYER_SHADOW_PROTECTION_3'] = 39374,
+    ["PRAYER_SHADOW_PROTECTION_2"] = 27683,
+    ["PRAYER_SHADOW_PROTECTION_3"] = 39374,
 
-    ['SHADOW_PROTECTION_3'] = 10958,
-    ['SHADOW_PROTECTION_4'] = 25433,
+    ["SHADOW_PROTECTION_3"] = 10958,
+    ["SHADOW_PROTECTION_4"] = 25433,
 
     -- Paladin
-    ['GREATER_SALVATION'] = 25895,
-    ['SALVATION'] = 1038,
+    ["GREATER_SALVATION"] = 25895,
+    ["SALVATION"] = 1038,
 
-    ['AURA_SHADOW_RESISTANCE_3'] = 19896,
-    ['AURA_SHADOW_RESISTANCE_4'] = 27151,
+    ["AURA_SHADOW_RESISTANCE_3"] = 19896,
+    ["AURA_SHADOW_RESISTANCE_4"] = 27151,
 
-    ['AURA_RETRIBUTION_5'] = 10301,
-    ['AURA_RETRIBUTION_6'] = 27150,
+    ["AURA_RETRIBUTION_5"] = 10301,
+    ["AURA_RETRIBUTION_6"] = 27150,
 
-    ['AURA_DEVOTION_7'] = 10293,
-    ['AURA_DEVOTION_8'] = 27149,
+    ["AURA_DEVOTION_7"] = 10293,
+    ["AURA_DEVOTION_8"] = 27149,
 
-    ['AURA_FIRE_RESISTANCE_3'] = 19900,
-    ['AURA_FIRE_RESISTANCE_4'] = 27153,
+    ["AURA_FIRE_RESISTANCE_3"] = 19900,
+    ["AURA_FIRE_RESISTANCE_4"] = 27153,
 
-    ['AURA_FROST_RESISTANCE_3'] = 19898,
-    ['AURA_FROST_RESISTANCE_4'] = 27152,
+    ["AURA_FROST_RESISTANCE_3"] = 19898,
+    ["AURA_FROST_RESISTANCE_4"] = 27152,
 
-    ['AURA_CONCENTRATION'] = 19746,
-    ['AURA_CRUSADER'] = 32223,
+    ["AURA_CONCENTRATION"] = 19746,
+    ["AURA_CRUSADER"] = 32223,
 
     -- Shaman
-    ['LIGHTNING_SHIELD_9'] = 25472,
-    ['LIGHTNING_SHIELD_7'] = 10432,
+    ["LIGHTNING_SHIELD_9"] = 25472,
+    ["LIGHTNING_SHIELD_7"] = 10432,
 
     -- Druid
-    ['MARK_WILD_8'] = 26990,
-    ['MARK_WILD_7'] = 9885,
+    ["MARK_WILD_8"] = 26990,
+    ["MARK_WILD_7"] = 9885,
 
-    ['GIFT_WILD_2'] = 21850,
-    ['GIFT_WILD_3'] = 26991,
+    ["GIFT_WILD_2"] = 21850,
+    ["GIFT_WILD_3"] = 26991,
 
-    ['THORNS_7'] = 26992,
-    ['THORNS_6'] = 9910,
-    ['OMEN_CLARITY'] = 16864,
+    ["THORNS_7"] = 26992,
+    ["THORNS_6"] = 9910,
+    ["OMEN_CLARITY"] = 16864,
 
     -- Mage
-    ['ARCANE_INTELLECT_5'] = 10157,
-    ['ARCANE_INTELLECT_6'] = 27126,
+    ["ARCANE_INTELLECT_5"] = 10157,
+    ["ARCANE_INTELLECT_6"] = 27126,
 
-    ['ARCANE_BRILLIANCE_1'] = 23028,
-    ['ARCANE_BRILLIANCE_2'] = 27127,
+    ["ARCANE_BRILLIANCE_1"] = 23028,
+    ["ARCANE_BRILLIANCE_2"] = 27127,
 
-    ['MAGE_ARMOR_3'] = 22783,
-    ['MAGE_ARMOR_4'] = 27125,
+    ["MAGE_ARMOR_3"] = 22783,
+    ["MAGE_ARMOR_4"] = 27125,
 
-    ['ICE_ARMOR_4'] = 10220,
-    ['ICE_ARMOR_5'] = 27124,
+    ["ICE_ARMOR_4"] = 10220,
+    ["ICE_ARMOR_5"] = 27124,
 
-    ['FROST_ARMOR_3'] = 7301,
-    ['FROST_ARMOR_4'] = 31256
-
+    ["FROST_ARMOR_3"] = 7301,
+    ["FROST_ARMOR_4"] = 31256,
 }
 
 ns.mappedItems = {
 
     -- ===== Battle Elixirs =====
     -- Attack Power
-    ['JUJU_MIGHT'] = 12460,
-    ['WINTERFALL_FIREWATER'] = 12820,
-    ['ONSLAUGHT_ELIXIR'] = 28102,
-    ['FEL_STRENGTH_ELIXIR'] = 31679,
+    ["JUJU_MIGHT"] = 12460,
+    ["WINTERFALL_FIREWATER"] = 12820,
+    ["ONSLAUGHT_ELIXIR"] = 28102,
+    ["FEL_STRENGTH_ELIXIR"] = 31679,
 
     -- Strength
-    ['ELIXIR_OF_GIANTS'] = 9206,
-    ['JUJU_POWER'] = 12451,
-    ['ELIXIR_OF_MAJOR_STRENGTH'] = 22824,
-    ['ROIDS'] = 8410,
-    ['ELIXIR_OF_BRUTE_FORCE'] = 13453,
+    ["ELIXIR_OF_GIANTS"] = 9206,
+    ["JUJU_POWER"] = 12451,
+    ["ELIXIR_OF_MAJOR_STRENGTH"] = 22824,
+    ["ROIDS"] = 8410,
+    ["ELIXIR_OF_BRUTE_FORCE"] = 13453,
 
     -- Haste
-    ['JUJU_FLURRY'] = 12450,
+    ["JUJU_FLURRY"] = 12450,
 
     -- Agility
-    ['ELIXIR_OF_THE_MONGOOSE'] = 13452,
-    ['ELIXIR_OF_MAJOR_AGILITY'] = 22831,
-    ['GROUND_SCORPOK_ASSAY'] = 8412,
+    ["ELIXIR_OF_THE_MONGOOSE"] = 13452,
+    ["ELIXIR_OF_MAJOR_AGILITY"] = 22831,
+    ["GROUND_SCORPOK_ASSAY"] = 8412,
 
     -- Healing
-    ['ELIXIR_OF_HEALING_POWER'] = 22825,
+    ["ELIXIR_OF_HEALING_POWER"] = 22825,
 
     -- vs Demons
-    ['ELIXIR_OF_DEMONSLAYING'] = 9224,
+    ["ELIXIR_OF_DEMONSLAYING"] = 9224,
 
     -- Spell power
-    ['ADEPTS_ELIXIR'] = 28103,
-    ['GREATER_ARCANE_ELIXIR'] = 13454,
-    ['ARCANE_ELIXIR'] = 9155,
+    ["ADEPTS_ELIXIR"] = 28103,
+    ["GREATER_ARCANE_ELIXIR"] = 13454,
+    ["ARCANE_ELIXIR"] = 9155,
 
     -- All stats
-    ['ELIXIR_OF_MASTERY'] = 28104,
-    ['BLOODBERRY_ELIXIR'] = 34537,
+    ["ELIXIR_OF_MASTERY"] = 28104,
+    ["BLOODBERRY_ELIXIR"] = 34537,
 
     -- Fire
-    ['ELIXIR_OF_MAJOR_FIREPOWER'] = 22833,
-    ['ELIXIR_OF_GREATER_FIREPOWER'] = 21546,
+    ["ELIXIR_OF_MAJOR_FIREPOWER"] = 22833,
+    ["ELIXIR_OF_GREATER_FIREPOWER"] = 21546,
 
     -- Frost
-    ['ELIXIR_OF_FROST_POWER'] = 17708,
-    ['ELIXIR_OF_MAJOR_FROST_POWER'] = 22827,
+    ["ELIXIR_OF_FROST_POWER"] = 17708,
+    ["ELIXIR_OF_MAJOR_FROST_POWER"] = 22827,
 
     -- Shadow
-    ['ELIXIR_OF_SHADOW_POWER'] = 9264,
-    ['ELIXIR_OF_MAJOR_SHADOW_POWER'] = 22835,
+    ["ELIXIR_OF_SHADOW_POWER"] = 9264,
+    ["ELIXIR_OF_MAJOR_SHADOW_POWER"] = 22835,
 
     -- ===== Guardian Elixirs =====
     -- Mana regen
-    ['ELIXIR_OF_DRAENIC_WISDOM'] = 32067,
-    ['MAGEBLOOD_POTION'] = 20007,
-    ['ELIXIR_OF_MAJOR_MAGEBLOOD'] = 22840,
-    ['ELIXIR_OF_THE_SAGES'] = 13447,
-    ['CEREBRAL_CORTEX_COMPOUND'] = 8423,
-    ['GIZZARD_GUM'] = 8424,
+    ["ELIXIR_OF_DRAENIC_WISDOM"] = 32067,
+    ["MAGEBLOOD_POTION"] = 20007,
+    ["ELIXIR_OF_MAJOR_MAGEBLOOD"] = 22840,
+    ["ELIXIR_OF_THE_SAGES"] = 13447,
+    ["CEREBRAL_CORTEX_COMPOUND"] = 8423,
+    ["GIZZARD_GUM"] = 8424,
 
     -- Health
-    ['ELIXIR_OF_MAJOR_FORTITUDE'] = 32062,
-    ['ELIXIR_OF_FORTITUDE'] = 3825,
-    ['SPIRIT_OF_ZANZA'] = 20079,
-    ['LUNG_JUICE_COCKTAIL'] = 8411,
+    ["ELIXIR_OF_MAJOR_FORTITUDE"] = 32062,
+    ["ELIXIR_OF_FORTITUDE"] = 3825,
+    ["SPIRIT_OF_ZANZA"] = 20079,
+    ["LUNG_JUICE_COCKTAIL"] = 8411,
 
     -- Defense
-    ['ELIXIR_OF_GREATER_DEFENSE'] = 8951,
-    ['ELIXIR_OF_SUPERIOR_DEFENSE'] = 13445,
-    ['ELIXIR_OF_MAJOR_DEFENSE'] = 22834,
-    ['EARTHEN_ELIXIR'] = 32063,
-    ['ELIXIR_OF_IRONSKIN'] = 32068,
+    ["ELIXIR_OF_GREATER_DEFENSE"] = 8951,
+    ["ELIXIR_OF_SUPERIOR_DEFENSE"] = 13445,
+    ["ELIXIR_OF_MAJOR_DEFENSE"] = 22834,
+    ["EARTHEN_ELIXIR"] = 32063,
+    ["ELIXIR_OF_IRONSKIN"] = 32068,
 
     -- HP regen
-    ['MAJOR_TROLLS_BLOOD_POTION'] = 20004,
-    ['MIGHTY_TROLLS_BLOOD_POTION'] = 3826,
+    ["MAJOR_TROLLS_BLOOD_POTION"] = 20004,
+    ["MIGHTY_TROLLS_BLOOD_POTION"] = 3826,
 
     -- Shadow resistance
-    ['GIFT_OF_ARTHAS'] = 9088,
+    ["GIFT_OF_ARTHAS"] = 9088,
 
     -- Debuff target
-    ['ELIXIR_OF_EMPOWERMENT'] = 22848,
+    ["ELIXIR_OF_EMPOWERMENT"] = 22848,
 
     -- Movement
-    ['SWIFTNESS_OF_ZANZA'] = 20081,
+    ["SWIFTNESS_OF_ZANZA"] = 20081,
 
     -- Spell reflect
-    ['SHEEN_OF_ZANZA'] = 20080,
+    ["SHEEN_OF_ZANZA"] = 20080,
 
     -- Classic flasks
-    ['FLASK_OF_SUPREME_POWER'] = 13512,
-    ['FLASK_OF_THE_TITANS'] = 13510,
-    ['FLASK_OF_DISTILLED_WISDOM'] = 13511,
+    ["FLASK_OF_SUPREME_POWER"] = 13512,
+    ["FLASK_OF_THE_TITANS"] = 13510,
+    ["FLASK_OF_DISTILLED_WISDOM"] = 13511,
 
     -- TBC flasks
-    ['FLASK_OF_PURE_DEATH'] = 22866,
-    ['FLASK_OF_RELENTLESS_ASSAULT'] = 22854,
-    ['FLASK_OF_MIGHTY_RESTORATION'] = 22853,
-    ['FLASK_OF_BLINDING_LIGHT'] = 22861,
-    ['FLASK_OF_FORTIFICATION'] = 22851,
+    ["FLASK_OF_PURE_DEATH"] = 22866,
+    ["FLASK_OF_RELENTLESS_ASSAULT"] = 22854,
+    ["FLASK_OF_MIGHTY_RESTORATION"] = 22853,
+    ["FLASK_OF_BLINDING_LIGHT"] = 22861,
+    ["FLASK_OF_FORTIFICATION"] = 22851,
 
-    ['SHATTRATH_FLASK_OF_PURE_DEATH'] = 35716,
-    ['SHATTRATH_FLASK_OF_SUPREME_POWER'] = 32900,
-    ['SHATTRATH_FLASK_OF_RELENTLESS_ASSAULT'] = 32901,
-    ['SHATTRATH_FLASK_OF_MIGHTY_RESTORATION'] = 32899,
-    ['SHATTRATH_FLASK_OF_BLINDING_LIGHT'] = 35717,
-    ['SHATTRATH_FLASK_OF_FORTIFICATION'] = 32898,
+    ["SHATTRATH_FLASK_OF_PURE_DEATH"] = 35716,
+    ["SHATTRATH_FLASK_OF_SUPREME_POWER"] = 32900,
+    ["SHATTRATH_FLASK_OF_RELENTLESS_ASSAULT"] = 32901,
+    ["SHATTRATH_FLASK_OF_MIGHTY_RESTORATION"] = 32899,
+    ["SHATTRATH_FLASK_OF_BLINDING_LIGHT"] = 35717,
+    ["SHATTRATH_FLASK_OF_FORTIFICATION"] = 32898,
 
     -- Wizard oils
-    ['MINOR_WIZARD_OIL'] = 20744,
-    ['WIZARD_OIL'] = 20750,
-    ['BRILLIANT_WIZARD_OIL'] = 20749,
-    ['LESSER_WIZARD_OIL'] = 20746,
-    ['SUPERIOR_WIZARD_OIL'] = 22522,
-    ['BLESSED_WIZARD_OIL'] = 23123,
-    ['BLESSED_WIZARD_OIL_SOD'] = 238234,
-    ['EXCEPTIONAL_WIZARD_OIL'] = 36900,
+    ["MINOR_WIZARD_OIL"] = 20744,
+    ["WIZARD_OIL"] = 20750,
+    ["BRILLIANT_WIZARD_OIL"] = 20749,
+    ["LESSER_WIZARD_OIL"] = 20746,
+    ["SUPERIOR_WIZARD_OIL"] = 22522,
+    ["BLESSED_WIZARD_OIL"] = 23123,
+    ["BLESSED_WIZARD_OIL_SOD"] = 238234,
+    ["EXCEPTIONAL_WIZARD_OIL"] = 36900,
 
     -- Mana oils
-    ['MINOR_MANA_OIL'] = 20745,
-    ['BRILLIANT_MANA_OIL'] = 20748,
-    ['LESSER_MANA_OIL'] = 20747,
-    ['SUPERIOR_MANA_OIL'] = 22521,
-    ['BLACKFATHOM_MANA_OIL'] = 211848,
-    ['EXCEPTIONAL_MANA_OIL'] = 36899,
+    ["MINOR_MANA_OIL"] = 20745,
+    ["BRILLIANT_MANA_OIL"] = 20748,
+    ["LESSER_MANA_OIL"] = 20747,
+    ["SUPERIOR_MANA_OIL"] = 22521,
+    ["BLACKFATHOM_MANA_OIL"] = 211848,
+    ["EXCEPTIONAL_MANA_OIL"] = 36899,
 
     -- Weapon oils
-    ['FROST_OIL'] = 3829,
-    ['SHADOW_OIL'] = 3824,
+    ["FROST_OIL"] = 3829,
+    ["SHADOW_OIL"] = 3824,
 
     -- Sharpening stones
-    ['ADAMANTITE_SHARPENING_STONE'] = 23529,
-    ['ELEMENTAL_SHARPENING_STONE'] = 18262,
-    ['DENSE_SHARPENING_STONE'] = 12404,
-    ['COARSE_SHARPENING_STONE'] = 2863,
-    ['ROUGH_SHARPENING_STONE'] = 2862,
-    ['SOLID_SHARPENING_STONE'] = 7964,
-    ['HEAVY_SHARPENING_STONE'] = 2871,
-    ['FEL_SHARPENING_STONE'] = 23528,
-    ['CONSECRATED_SHARPENING_STONE'] = 23122,
-    ['BLACKFATHOM_SHARPENING_STONE'] = 211845,
-    ['CONSECRATED_SHARPENING_STONE_SOD'] = 238241,
-    ['WEIGHTED_CONSECRATED_SHARPENING_STONE'] = 237810,
+    ["ADAMANTITE_SHARPENING_STONE"] = 23529,
+    ["ELEMENTAL_SHARPENING_STONE"] = 18262,
+    ["DENSE_SHARPENING_STONE"] = 12404,
+    ["COARSE_SHARPENING_STONE"] = 2863,
+    ["ROUGH_SHARPENING_STONE"] = 2862,
+    ["SOLID_SHARPENING_STONE"] = 7964,
+    ["HEAVY_SHARPENING_STONE"] = 2871,
+    ["FEL_SHARPENING_STONE"] = 23528,
+    ["CONSECRATED_SHARPENING_STONE"] = 23122,
+    ["BLACKFATHOM_SHARPENING_STONE"] = 211845,
+    ["CONSECRATED_SHARPENING_STONE_SOD"] = 238241,
+    ["WEIGHTED_CONSECRATED_SHARPENING_STONE"] = 237810,
 
     -- Weightstones
-    ['ADAMANTITE_WEIGHTSTONE'] = 28421,
-    ['DENSE_WEIGHTSTONE'] = 12643,
-    ['COARSE_WEIGHTSTONE'] = 3240,
-    ['SOLID_WEIGHTSTONE'] = 7965,
-    ['ROUGH_WEIGHTSTONE'] = 3239,
-    ['HEAVY_WEIGHTSTONE'] = 3241,
-    ['FEL_WEIGHTSTONE'] = 28420,
+    ["ADAMANTITE_WEIGHTSTONE"] = 28421,
+    ["DENSE_WEIGHTSTONE"] = 12643,
+    ["COARSE_WEIGHTSTONE"] = 3240,
+    ["SOLID_WEIGHTSTONE"] = 7965,
+    ["ROUGH_WEIGHTSTONE"] = 3239,
+    ["HEAVY_WEIGHTSTONE"] = 3241,
+    ["FEL_WEIGHTSTONE"] = 28420,
 
     -- Protection potions
-    ['FROST_PROTECTION_POTION'] = 6050,
-    ['FIRE_PROTECTION_POTION'] = 6049,
-    ['NATURE_PROTECTION_POTION'] = 6052,
-    ['SHADOW_PROTECTION_POTION'] = 6048,
-    ['HOLY_PROTECTION_POTION'] = 6051,
+    ["FROST_PROTECTION_POTION"] = 6050,
+    ["FIRE_PROTECTION_POTION"] = 6049,
+    ["NATURE_PROTECTION_POTION"] = 6052,
+    ["SHADOW_PROTECTION_POTION"] = 6048,
+    ["HOLY_PROTECTION_POTION"] = 6051,
 
     -- Greater protection potions
-    ['GREATER_FROST_PROTECTION_POTION'] = 13456,
-    ['GREATER_FIRE_PROTECTION_POTION'] = 13457,
-    ['GREATER_NATURE_PROTECTION_POTION'] = 13458,
-    ['GREATER_SHADOW_PROTECTION_POTION'] = 13459,
-    ['GREATER_ARCANE_PROTECTION_POTION'] = 13461,
-    ['GREATER_HOLY_PROTECTION_POTION'] = 13460,
+    ["GREATER_FROST_PROTECTION_POTION"] = 13456,
+    ["GREATER_FIRE_PROTECTION_POTION"] = 13457,
+    ["GREATER_NATURE_PROTECTION_POTION"] = 13458,
+    ["GREATER_SHADOW_PROTECTION_POTION"] = 13459,
+    ["GREATER_ARCANE_PROTECTION_POTION"] = 13461,
+    ["GREATER_HOLY_PROTECTION_POTION"] = 13460,
 
     -- Major protection potions
-    ['MAJOR_FROST_PROTECTION_POTION'] = 32847,
-    ['MAJOR_FIRE_PROTECTION_POTION'] = 22841,
-    ['MAJOR_NATURE_PROTECTION_POTION'] = 32844,
-    ['MAJOR_SHADOW_PROTECTION_POTION'] = 22846,
-    ['MAJOR_ARCANE_PROTECTION_POTION'] = 32840,
-    ['MAJOR_HOLY_PROTECTION_POTION'] = 22847,
+    ["MAJOR_FROST_PROTECTION_POTION"] = 32847,
+    ["MAJOR_FIRE_PROTECTION_POTION"] = 22841,
+    ["MAJOR_NATURE_PROTECTION_POTION"] = 32844,
+    ["MAJOR_SHADOW_PROTECTION_POTION"] = 22846,
+    ["MAJOR_ARCANE_PROTECTION_POTION"] = 32840,
+    ["MAJOR_HOLY_PROTECTION_POTION"] = 22847,
 
     -- Poisons
-    ['INSTANT_TOXIN'] = 5654,
-    ['INSTANT_POISON_1'] = 6947,
-    ['INSTANT_POISON_2'] = 6949,
-    ['INSTANT_POISON_3'] = 6950,
-    ['INSTANT_POISON_4'] = 8926,
-    ['INSTANT_POISON_5'] = 8927,
-    ['INSTANT_POISON_6'] = 8928,
-    ['INSTANT_POISON_7'] = 21927,
+    ["INSTANT_TOXIN"] = 5654,
+    ["INSTANT_POISON_1"] = 6947,
+    ["INSTANT_POISON_2"] = 6949,
+    ["INSTANT_POISON_3"] = 6950,
+    ["INSTANT_POISON_4"] = 8926,
+    ["INSTANT_POISON_5"] = 8927,
+    ["INSTANT_POISON_6"] = 8928,
+    ["INSTANT_POISON_7"] = 21927,
 
-    ['DEADLY_POISON_1'] = 2892,
-    ['DEADLY_POISON_2'] = 2893,
-    ['DEADLY_POISON_3'] = 8984,
-    ['DEADLY_POISON_4'] = 8985,
-    ['DEADLY_POISON_5'] = 20844,
-    ['DEADLY_POISON_6'] = 22053,
-    ['DEADLY_POISON_7'] = 22054,
+    ["DEADLY_POISON_1"] = 2892,
+    ["DEADLY_POISON_2"] = 2893,
+    ["DEADLY_POISON_3"] = 8984,
+    ["DEADLY_POISON_4"] = 8985,
+    ["DEADLY_POISON_5"] = 20844,
+    ["DEADLY_POISON_6"] = 22053,
+    ["DEADLY_POISON_7"] = 22054,
 
-    ['WOUND_POISON_1'] = 10918,
-    ['WOUND_POISON_2'] = 10920,
-    ['WOUND_POISON_3'] = 10921,
-    ['WOUND_POISON_4'] = 10922,
-    ['WOUND_POISON_5'] = 22055,
+    ["WOUND_POISON_1"] = 10918,
+    ["WOUND_POISON_2"] = 10920,
+    ["WOUND_POISON_3"] = 10921,
+    ["WOUND_POISON_4"] = 10922,
+    ["WOUND_POISON_5"] = 22055,
 
-    ['CRIPPLING_POISON'] = 3775,
-    ['CRIPPLING_POISON_2'] = 3776,
+    ["CRIPPLING_POISON"] = 3775,
+    ["CRIPPLING_POISON_2"] = 3776,
 
-    ['MIND_NUMBING_POISON'] = 5237,
-    ['MIND_NUMBING_POISON_2'] = 6951,
-    ['MIND_NUMBING_POISON_3'] = 9186,
+    ["MIND_NUMBING_POISON"] = 5237,
+    ["MIND_NUMBING_POISON_2"] = 6951,
+    ["MIND_NUMBING_POISON_3"] = 9186,
 
     -- Sod-specific poisons
-    ['OCCULT_POISON_1'] = 226374,
-    ['OCCULT_POISON_2'] = 234444,
-    ['SEBACIUOS_POISON'] = 217345,
-    ['ANTHROPIC_POISON'] = 217347,
-    ['NUMBING_POISON'] = 217346,
+    ["OCCULT_POISON_1"] = 226374,
+    ["OCCULT_POISON_2"] = 234444,
+    ["SEBACIUOS_POISON"] = 217345,
+    ["ANTHROPIC_POISON"] = 217347,
+    ["NUMBING_POISON"] = 217346,
 
     -- Shield coating (SOD + TBC)
-    ['CONDUCTIVE_SHIELD_COATING'] = 228980,
-    ['ENCHANTED_REPELLENT'] = 233996,
-    ['MAGNIFICENT_TROLLSHINE'] = 232611,
-    ['GREATER_WARD_OF_SHIELDING'] = 23576,
-    ['LESSER_WARD_OF_SHIELDING'] = 23575,
+    ["CONDUCTIVE_SHIELD_COATING"] = 228980,
+    ["ENCHANTED_REPELLENT"] = 233996,
+    ["MAGNIFICENT_TROLLSHINE"] = 232611,
+    ["GREATER_WARD_OF_SHIELDING"] = 23576,
+    ["LESSER_WARD_OF_SHIELDING"] = 23575,
 
     -- Imbues
-    ['ROCKBITER_WEAPON_1'] = 8017,
-    ['ROCKBITER_WEAPON_2'] = 8018,
-    ['ROCKBITER_WEAPON_3'] = 8019,
-    ['ROCKBITER_WEAPON_4'] = 10399,
-    ['ROCKBITER_WEAPON_5'] = 16314,
-    ['ROCKBITER_WEAPON_6'] = 16315,
-    ['ROCKBITER_WEAPON_7'] = 16316,
+    ["ROCKBITER_WEAPON_1"] = 8017,
+    ["ROCKBITER_WEAPON_2"] = 8018,
+    ["ROCKBITER_WEAPON_3"] = 8019,
+    ["ROCKBITER_WEAPON_4"] = 10399,
+    ["ROCKBITER_WEAPON_5"] = 16314,
+    ["ROCKBITER_WEAPON_6"] = 16315,
+    ["ROCKBITER_WEAPON_7"] = 16316,
 
-    ['WINDFURY_WEAPON_1'] = 8232,
-    ['WINDFURY_WEAPON_2'] = 8235,
-    ['WINDFURY_WEAPON_3'] = 10486,
-    ['WINDFURY_WEAPON_4'] = 16362,
-    ['WINDFURY_WEAPON_5'] = 25505,
+    ["WINDFURY_WEAPON_1"] = 8232,
+    ["WINDFURY_WEAPON_2"] = 8235,
+    ["WINDFURY_WEAPON_3"] = 10486,
+    ["WINDFURY_WEAPON_4"] = 16362,
+    ["WINDFURY_WEAPON_5"] = 25505,
 
-    ['FLAMETONGUE_WEAPON_1'] = 8024,
-    ['FLAMETONGUE_WEAPON_2'] = 8027,
-    ['FLAMETONGUE_WEAPON_3'] = 8030,
-    ['FLAMETONGUE_WEAPON_4'] = 16339,
-    ['FLAMETONGUE_WEAPON_5'] = 16341,
-    ['FLAMETONGUE_WEAPON_6'] = 16342,
-    ['FLAMETONGUE_WEAPON_7'] = 25489,
+    ["FLAMETONGUE_WEAPON_1"] = 8024,
+    ["FLAMETONGUE_WEAPON_2"] = 8027,
+    ["FLAMETONGUE_WEAPON_3"] = 8030,
+    ["FLAMETONGUE_WEAPON_4"] = 16339,
+    ["FLAMETONGUE_WEAPON_5"] = 16341,
+    ["FLAMETONGUE_WEAPON_6"] = 16342,
+    ["FLAMETONGUE_WEAPON_7"] = 25489,
 
-    ['FROSTBRAND_WEAPON_1'] = 8033,
-    ['FROSTBRAND_WEAPON_2'] = 8038,
-    ['FROSTBRAND_WEAPON_3'] = 10456,
-    ['FROSTBRAND_WEAPON_4'] = 16355,
-    ['FROSTBRAND_WEAPON_5'] = 16356,
-    ['FROSTBRAND_WEAPON_6'] = 25500,
+    ["FROSTBRAND_WEAPON_1"] = 8033,
+    ["FROSTBRAND_WEAPON_2"] = 8038,
+    ["FROSTBRAND_WEAPON_3"] = 10456,
+    ["FROSTBRAND_WEAPON_4"] = 16355,
+    ["FROSTBRAND_WEAPON_5"] = 16356,
+    ["FROSTBRAND_WEAPON_6"] = 25500,
 
     -- Fishing
-    ['BRIGHT_BAUBLES'] = 6532,
-    ['NIGHTCRAWLERS'] = 6530,
-    ['SHINY_BAUBLE'] = 6529,
-    ['FLESH_EATING_WORM'] = 7307,
-    ['AQUADYNAMIC_FISH_LENS'] = 6811,
-    ['AQUADYNAMIC_FISH_ATTRACTOR'] = 6533,
-    ['SHARPENED_FISHING_HOOK'] = 34861,
+    ["BRIGHT_BAUBLES"] = 6532,
+    ["NIGHTCRAWLERS"] = 6530,
+    ["SHINY_BAUBLE"] = 6529,
+    ["FLESH_EATING_WORM"] = 7307,
+    ["AQUADYNAMIC_FISH_LENS"] = 6811,
+    ["AQUADYNAMIC_FISH_ATTRACTOR"] = 6533,
+    ["SHARPENED_FISHING_HOOK"] = 34861,
 
     -- Beers
-    ['RUMSEY_RUM'] = 17048,
-    ['RUMSEY_RUM_BLACK_LABEL'] = 21151,
-    ['GORDOK_GREEN_GROG'] = 18269,
+    ["RUMSEY_RUM"] = 17048,
+    ["RUMSEY_RUM_BLACK_LABEL"] = 21151,
+    ["GORDOK_GREEN_GROG"] = 18269,
 
     -- Foods
-    ['TENDER_WOLF_STEAK'] = 18045,
-    ['CLAMLETTE_SURPRISE'] = 16971,
-    ['HEAVY_KODO_STEW'] = 12215,
-    ['MONSTER_OMELETTE'] = 12218,
-    ['SPICED_CHILI_CRAB'] = 12216,
-    ['SPIDER_SAUSAGE'] = 17222,
-    ['GRILLED_SQUID'] = 13928,
-    ['DIRGES_CHIMERA_CHOPS'] = 21023,
-    ['SMOKED_DESERT_DUMPLING'] = 20452,
-    ['NIGHTFIN_SOUP'] = 13931,
-    ['BLESSED_SUNFRUIT'] = 13810,
-    ['BLESSED_SUNFRUIT_JUICE'] = 13813,
-    ['SAGEFISH_DELIGHT'] = 21217,
+    ["TENDER_WOLF_STEAK"] = 18045,
+    ["CLAMLETTE_SURPRISE"] = 16971,
+    ["HEAVY_KODO_STEW"] = 12215,
+    ["MONSTER_OMELETTE"] = 12218,
+    ["SPICED_CHILI_CRAB"] = 12216,
+    ["SPIDER_SAUSAGE"] = 17222,
+    ["GRILLED_SQUID"] = 13928,
+    ["DIRGES_CHIMERA_CHOPS"] = 21023,
+    ["SMOKED_DESERT_DUMPLING"] = 20452,
+    ["NIGHTFIN_SOUP"] = 13931,
+    ["BLESSED_SUNFRUIT"] = 13810,
+    ["BLESSED_SUNFRUIT_JUICE"] = 13813,
+    ["SAGEFISH_DELIGHT"] = 21217,
 
     -- lowest level food
-    ['SPICED_WOLF_MEAT'] = 2680,
-    ['HERB_BAKED_EGG'] = 6888,
-    ['GINGERBREAD_COOKIE'] = 17197,
-    ['CRISPY_BAT_WING'] = 12224,
-    ['EGG_NOG'] = 17198,
-    ['KALDOREI_SPIDER_KABOB'] = 5472,
-    ['BEER_BASTED_BOAR_RIBS'] = 2888,
+    ["SPICED_WOLF_MEAT"] = 2680,
+    ["HERB_BAKED_EGG"] = 6888,
+    ["GINGERBREAD_COOKIE"] = 17197,
+    ["CRISPY_BAT_WING"] = 12224,
+    ["EGG_NOG"] = 17198,
+    ["KALDOREI_SPIDER_KABOB"] = 5472,
+    ["BEER_BASTED_BOAR_RIBS"] = 2888,
 
     -- level 5
-    ['BOILED_CLAMS'] = 5525,
-    ['COYOTE_STEAK'] = 2684,
-    ['DRY_PORK_RIBS'] = 2687,
-    ['CRAB_CAKE'] = 2683,
-    ['BLOOD_SAUSAGE'] = 3220,
-    ['GORETUSK_LIVER_PIE'] = 724,
-    ['FILLET_OF_FRENZY'] = 5476,
-    ['STRIDER_STEW'] = 5477,
-    ['CROCOLISK_STEAK'] = 3662,
+    ["BOILED_CLAMS"] = 5525,
+    ["COYOTE_STEAK"] = 2684,
+    ["DRY_PORK_RIBS"] = 2687,
+    ["CRAB_CAKE"] = 2683,
+    ["BLOOD_SAUSAGE"] = 3220,
+    ["GORETUSK_LIVER_PIE"] = 724,
+    ["FILLET_OF_FRENZY"] = 5476,
+    ["STRIDER_STEW"] = 5477,
+    ["CROCOLISK_STEAK"] = 3662,
 
     -- level 10
-    ['SMOKED_SAGEFISH'] = 21072,
-    ['REDRIDGE_GOULASH'] = 1082,
+    ["SMOKED_SAGEFISH"] = 21072,
+    ["REDRIDGE_GOULASH"] = 1082,
 
     -- level 12
-    ['CRISPY_LIZARD_TAIL'] = 5479,
+    ["CRISPY_LIZARD_TAIL"] = 5479,
 
     -- level 15
-    ['GOBLIN_DEVILED_CLAMS'] = 5527,
-    ['LEAN_WOLF_STEAK'] = 12209,
-    ['CURIOUSLY_TASTY_OMELET'] = 3665,
-    ['HOT_LION_CHOPS'] = 3727,
-    ['CROCOLISK_GUMBO'] = 3664,
-    ['MURLOC_FIN_SOUP'] = 3663,
-    ['SEASONED_WOLF_KABOB'] = 1017,
-    ['BIG_BEAR_STEAK'] = 3726,
-    ['LEAN_VENISON'] = 5480,
-    ['GOOEY_SPIDER_CAKE'] = 3666,
+    ["GOBLIN_DEVILED_CLAMS"] = 5527,
+    ["LEAN_WOLF_STEAK"] = 12209,
+    ["CURIOUSLY_TASTY_OMELET"] = 3665,
+    ["HOT_LION_CHOPS"] = 3727,
+    ["CROCOLISK_GUMBO"] = 3664,
+    ["MURLOC_FIN_SOUP"] = 3663,
+    ["SEASONED_WOLF_KABOB"] = 1017,
+    ["BIG_BEAR_STEAK"] = 3726,
+    ["LEAN_VENISON"] = 5480,
+    ["GOOEY_SPIDER_CAKE"] = 3666,
 
     -- level 20
-    ['TASTY_LION_STEAK'] = 3728,
-    ['HEAVY_CROCOLISK_STEW'] = 20074,
+    ["TASTY_LION_STEAK"] = 3728,
+    ["HEAVY_CROCOLISK_STEW"] = 20074,
 
     -- level 25
-    ['BARBECUED_BUZZARD_WING'] = 4457,
-    ['SOOTHING_TURTLE_BISQUE'] = 3729,
-    ['ROAST_RAPTOR'] = 12210,
-    ['CARRION_SURPRISE'] = 12213,
-    ['MYSTERY_STEW'] = 12214,
-    ['HOT_WOLF_RIBS'] = 13851,
-    ['GIANT_CLAM_SCORCHO'] = 6038,
-    ['JUNGLE_STEW'] = 12212,
+    ["BARBECUED_BUZZARD_WING"] = 4457,
+    ["SOOTHING_TURTLE_BISQUE"] = 3729,
+    ["ROAST_RAPTOR"] = 12210,
+    ["CARRION_SURPRISE"] = 12213,
+    ["MYSTERY_STEW"] = 12214,
+    ["HOT_WOLF_RIBS"] = 13851,
+    ["GIANT_CLAM_SCORCHO"] = 6038,
+    ["JUNGLE_STEW"] = 12212,
 
     -- level 35
-    ['POACHED_SUNSCALE_SALMON'] = 13932,
-    ['HOT_SMOKED_BASS'] = 13929,
-    ['COOKED_GLOSSY_MIGHTFISH'] = 13927,
+    ["POACHED_SUNSCALE_SALMON"] = 13932,
+    ["HOT_SMOKED_BASS"] = 13929,
+    ["COOKED_GLOSSY_MIGHTFISH"] = 13927,
 
     -- level 45
-    ['RUNN_TUM_TUBER_SURPRISE'] = 18254,
-    ['MIGHTFISH_STEAK'] = 13934,
+    ["RUNN_TUM_TUBER_SURPRISE"] = 18254,
+    ["MIGHTFISH_STEAK"] = 13934,
 
     -- TBC food
-    ['BAT_BITES'] = 27636,
-    ['BLACKENED_BASILISK'] = 27657,
-    ['BLACKENED_SPOREFISH'] = 27663,
-    ['BROILED_BLOODFIN'] = 33867,
-    ['BUZZARD_BITES'] = 27651,
-    ['CACTUS_APPLE_SURPRISE'] = 11584,
-    ['CANDY_BAR'] = 7807,
-    ['CHARRED_BEAR_KABOBS'] = 35563,
-    ['CHOCOLATE_SQUARE'] = 7808,
-    ['CLAM_BAR'] = 30155,
-    ['COOKIES_JUMBO_GUMBO'] = 23756,
-    ['CRUNCHY_SERPENT'] = 31673,
-    ['CRUNCHY_SPIDER_SURPRISE'] = 22645,
-    ['DRIED_FRUIT_RATIONS'] = 24009,
-    ['DRIED_MUSHROOM_RATIONS'] = 24008,
-    ['FELTAIL_DELIGHT'] = 27662,
-    ['FISHERMANS_FEAST'] = 33052,
-    ['GOLDEN_FISH_STICKS'] = 27666,
-    ['GRILLED_MUDFISH'] = 27664,
-    ['HELBOAR_BACON'] = 29292,
-    ['JUICY_BEAR_BURGER'] = 35565,
-    ['LOLLIPOP'] = 7806,
-    ['LYNX_STEAK'] = 27635,
-    ['MARSH_LICHEN'] = 24539,
-    ['MOKNATHAL_SHORTRIBS'] = 31672,
-    ['ORONOKS_TUBER_OF_AGILITY'] = 30358,
-    ['ORONOKS_TUBER_OF_HEALING'] = 30357,
-    ['ORONOKS_TUBER_OF_SPELL_POWER'] = 30361,
-    ['ORONOKS_TUBER_OF_STRENGTH'] = 30359,
-    ['POACHED_BLUEFISH'] = 27665,
-    ['RAVAGER_DOG'] = 27655,
-    ['RAVAGER_EGG_OMELET'] = 28501,
-    ['ROASTED_CLEFTHOOF'] = 27658,
-    ['ROASTED_KODO_MEAT'] = 5474,
-    ['ROASTED_MOONGRAZE_TENDERLOIN'] = 24105,
-    ['SKYGUARD_RATIONS'] = 32721,
-    ['SPICY_CRAWDAD'] = 27667,
-    ['SPICY_HOT_TALBUK'] = 33872,
-    ['TALBUK_STEAK'] = 27660,
-    ['WARP_BURGER'] = 27659,
-    ['BONESTRIPPER_BUZZARD_HOTWINGS'] = 29293,
-    ['CLAMLETTE_SURPRISE_2'] = 33004,
-    ['DRIED_SAUSAGE'] = 34063,
-    ['HONEYED_HOLIDAY_HAM'] = 34410,
-    ['PICKLED_SAUSAGE'] = 33024,
-    ['SAVORY_SAUSAGE'] = 33023,
-    ['SPARKLING_APPLE_CIDER'] = 34412,
-    ['SPICED_ONION_CHEESE'] = 34065,
-    ['SPICED_WOLF_RIBS'] = 12211,
-    ['SPICY_SMOKED_SAUSAGE'] = 33025,
-    ['SUCCULENT_SAUSAGE'] = 34064,
-    ['THE_ESSENTIAL_BREWFEST_PRETZEL'] = 33043,
-    ['THE_GOLDEN_LINK'] = 33026,
-    ['WINDBLOSSOM_BERRIES'] = 11950,
-    ['BAD_EGG_NOG'] = 17199,
-
+    ["BAT_BITES"] = 27636,
+    ["BLACKENED_BASILISK"] = 27657,
+    ["BLACKENED_SPOREFISH"] = 27663,
+    ["BROILED_BLOODFIN"] = 33867,
+    ["BUZZARD_BITES"] = 27651,
+    ["CACTUS_APPLE_SURPRISE"] = 11584,
+    ["CANDY_BAR"] = 7807,
+    ["CHARRED_BEAR_KABOBS"] = 35563,
+    ["CHOCOLATE_SQUARE"] = 7808,
+    ["CLAM_BAR"] = 30155,
+    ["COOKIES_JUMBO_GUMBO"] = 23756,
+    ["CRUNCHY_SERPENT"] = 31673,
+    ["CRUNCHY_SPIDER_SURPRISE"] = 22645,
+    ["DRIED_FRUIT_RATIONS"] = 24009,
+    ["DRIED_MUSHROOM_RATIONS"] = 24008,
+    ["FELTAIL_DELIGHT"] = 27662,
+    ["FISHERMANS_FEAST"] = 33052,
+    ["GOLDEN_FISH_STICKS"] = 27666,
+    ["GRILLED_MUDFISH"] = 27664,
+    ["HELBOAR_BACON"] = 29292,
+    ["JUICY_BEAR_BURGER"] = 35565,
+    ["LOLLIPOP"] = 7806,
+    ["LYNX_STEAK"] = 27635,
+    ["MARSH_LICHEN"] = 24539,
+    ["MOKNATHAL_SHORTRIBS"] = 31672,
+    ["ORONOKS_TUBER_OF_AGILITY"] = 30358,
+    ["ORONOKS_TUBER_OF_HEALING"] = 30357,
+    ["ORONOKS_TUBER_OF_SPELL_POWER"] = 30361,
+    ["ORONOKS_TUBER_OF_STRENGTH"] = 30359,
+    ["POACHED_BLUEFISH"] = 27665,
+    ["RAVAGER_DOG"] = 27655,
+    ["RAVAGER_EGG_OMELET"] = 28501,
+    ["ROASTED_CLEFTHOOF"] = 27658,
+    ["ROASTED_KODO_MEAT"] = 5474,
+    ["ROASTED_MOONGRAZE_TENDERLOIN"] = 24105,
+    ["SKYGUARD_RATIONS"] = 32721,
+    ["SPICY_CRAWDAD"] = 27667,
+    ["SPICY_HOT_TALBUK"] = 33872,
+    ["TALBUK_STEAK"] = 27660,
+    ["WARP_BURGER"] = 27659,
+    ["BONESTRIPPER_BUZZARD_HOTWINGS"] = 29293,
+    ["CLAMLETTE_SURPRISE_2"] = 33004,
+    ["DRIED_SAUSAGE"] = 34063,
+    ["HONEYED_HOLIDAY_HAM"] = 34410,
+    ["PICKLED_SAUSAGE"] = 33024,
+    ["SAVORY_SAUSAGE"] = 33023,
+    ["SPARKLING_APPLE_CIDER"] = 34412,
+    ["SPICED_ONION_CHEESE"] = 34065,
+    ["SPICED_WOLF_RIBS"] = 12211,
+    ["SPICY_SMOKED_SAUSAGE"] = 33025,
+    ["SUCCULENT_SAUSAGE"] = 34064,
+    ["THE_ESSENTIAL_BREWFEST_PRETZEL"] = 33043,
+    ["THE_GOLDEN_LINK"] = 33026,
+    ["WINDBLOSSOM_BERRIES"] = 11950,
+    ["BAD_EGG_NOG"] = 17199,
 }
 
 ---@type table<integer,ResolvedEnchant>
@@ -822,7 +820,6 @@ ns.mappedEnchantSpells = {
     [ns.mappedItems.FROSTBRAND_WEAPON_3] = { duration = 5, id = 524, level = 38 },
     [ns.mappedItems.FROSTBRAND_WEAPON_4] = { duration = 5, id = 1667, level = 48 },
     [ns.mappedItems.FROSTBRAND_WEAPON_5] = { duration = 5, id = 1668, level = 58 },
-
 }
 ---@type table<integer,ResolvedEnchant>
 ns.mappedEnchantItems = {
@@ -922,7 +919,6 @@ else
     ns.isSoD = false
 end
 if expansionLevel >= 1 then
-
     -- duration changed for all these
     ns.mappedEnchantItems[ns.mappedItems.ROUGH_SHARPENING_STONE].duration = 60
     ns.mappedEnchantItems[ns.mappedItems.COARSE_SHARPENING_STONE].duration = 60
@@ -990,7 +986,6 @@ if expansionLevel >= 1 then
         [ns.mappedItems.ADAMANTITE_WEIGHTSTONE] = { duration = 60, id = 2955, level = 60 },
 
         [ns.mappedItems.SHARPENED_FISHING_HOOK] = { duration = 10, id = 266, skill = 100 },
-
     }) do
         ns.mappedEnchantItems[k] = v
     end
@@ -1015,60 +1010,84 @@ end
 -- luacheck: ignore ConsumableTrackerFoods
 -- WIP: not yet wired up.
 local ConsumableTrackerFoods = {
-    { level = nil, buff = 19705, ids = {
-        ns.mappedItems.SPICED_WOLF_MEAT,
-        ns.mappedItems.HERB_BAKED_EGG,
-        ns.mappedItems.GINGERBREAD_COOKIE,
-        ns.mappedItems.CRISPY_BAT_WING,
-        ns.mappedItems.EGG_NOG,
-        ns.mappedItems.KALDOREI_SPIDER_KABOB,
-        ns.mappedItems.BEER_BASTED_BOAR_RIBS,
-    } },
-    { level = 5, buff = 19706, ids = {
-        ns.mappedItems.BOILED_CLAMS,
-        ns.mappedItems.COYOTE_STEAK,
-        ns.mappedItems.DRY_PORK_RIBS,
-        ns.mappedItems.CRAB_CAKE,
-        ns.mappedItems.BLOOD_SAUSAGE,
-        ns.mappedItems.GORETUSK_LIVER_PIE,
-        ns.mappedItems.FILLET_OF_FRENZY,
-        ns.mappedItems.STRIDER_STEW,
-        ns.mappedItems.CROCOLISK_STEAK,
-    } },
+    {
+        level = nil,
+        buff = 19705,
+        ids = {
+            ns.mappedItems.SPICED_WOLF_MEAT,
+            ns.mappedItems.HERB_BAKED_EGG,
+            ns.mappedItems.GINGERBREAD_COOKIE,
+            ns.mappedItems.CRISPY_BAT_WING,
+            ns.mappedItems.EGG_NOG,
+            ns.mappedItems.KALDOREI_SPIDER_KABOB,
+            ns.mappedItems.BEER_BASTED_BOAR_RIBS,
+        },
+    },
+    {
+        level = 5,
+        buff = 19706,
+        ids = {
+            ns.mappedItems.BOILED_CLAMS,
+            ns.mappedItems.COYOTE_STEAK,
+            ns.mappedItems.DRY_PORK_RIBS,
+            ns.mappedItems.CRAB_CAKE,
+            ns.mappedItems.BLOOD_SAUSAGE,
+            ns.mappedItems.GORETUSK_LIVER_PIE,
+            ns.mappedItems.FILLET_OF_FRENZY,
+            ns.mappedItems.STRIDER_STEW,
+            ns.mappedItems.CROCOLISK_STEAK,
+        },
+    },
     { level = 10, buff = 25703, ids = { ns.mappedItems.SMOKED_SAGEFISH } },
     { level = 10, buff = 19708, ids = { ns.mappedItems.REDRIDGE_GOULASH } },
     { level = 12, buff = 19708, ids = { ns.mappedItems.CRISPY_LIZARD_TAIL } },
-    { level = 15, buff = 19708, ids = {
-        ns.mappedItems.GOBLIN_DEVILED_CLAMS,
-        ns.mappedItems.LEAN_WOLF_STEAK,
-        ns.mappedItems.CURIOUSLY_TASTY_OMELET,
-        ns.mappedItems.HOT_LION_CHOPS,
-        ns.mappedItems.CROCOLISK_GUMBO,
-        ns.mappedItems.MURLOC_FIN_SOUP,
-        ns.mappedItems.SEASONED_WOLF_KABOB,
-        ns.mappedItems.BIG_BEAR_STEAK,
-        ns.mappedItems.LEAN_VENISON,
-        ns.mappedItems.GOOEY_SPIDER_CAKE,
-    } },
+    {
+        level = 15,
+        buff = 19708,
+        ids = {
+            ns.mappedItems.GOBLIN_DEVILED_CLAMS,
+            ns.mappedItems.LEAN_WOLF_STEAK,
+            ns.mappedItems.CURIOUSLY_TASTY_OMELET,
+            ns.mappedItems.HOT_LION_CHOPS,
+            ns.mappedItems.CROCOLISK_GUMBO,
+            ns.mappedItems.MURLOC_FIN_SOUP,
+            ns.mappedItems.SEASONED_WOLF_KABOB,
+            ns.mappedItems.BIG_BEAR_STEAK,
+            ns.mappedItems.LEAN_VENISON,
+            ns.mappedItems.GOOEY_SPIDER_CAKE,
+        },
+    },
     { level = 20, buff = 19709, ids = { ns.mappedItems.TASTY_LION_STEAK, ns.mappedItems.HEAVY_CROCOLISK_STEW } },
-    { level = 25, buff = 19709, ids = {
-        ns.mappedItems.BARBECUED_BUZZARD_WING,
-        ns.mappedItems.SOOTHING_TURTLE_BISQUE,
-        ns.mappedItems.ROAST_RAPTOR,
-        ns.mappedItems.CARRION_SURPRISE,
-        ns.mappedItems.MYSTERY_STEW,
-        ns.mappedItems.HOT_WOLF_RIBS,
-        ns.mappedItems.GIANT_CLAM_SCORCHO,
-        ns.mappedItems.JUNGLE_STEW,
-    } },
+    {
+        level = 25,
+        buff = 19709,
+        ids = {
+            ns.mappedItems.BARBECUED_BUZZARD_WING,
+            ns.mappedItems.SOOTHING_TURTLE_BISQUE,
+            ns.mappedItems.ROAST_RAPTOR,
+            ns.mappedItems.CARRION_SURPRISE,
+            ns.mappedItems.MYSTERY_STEW,
+            ns.mappedItems.HOT_WOLF_RIBS,
+            ns.mappedItems.GIANT_CLAM_SCORCHO,
+            ns.mappedItems.JUNGLE_STEW,
+        },
+    },
     { level = 30, buff = 25889, ids = { ns.mappedItems.SAGEFISH_DELIGHT } },
     { level = 35, buff = 18194, ids = { ns.mappedItems.NIGHTFIN_SOUP } },
     { level = 35, buff = 18192, ids = { ns.mappedItems.GRILLED_SQUID } },
-    { level = 35, buff = 19710, ids = { ns.mappedItems.CLAMLETTE_SURPRISE, ns.mappedItems.HEAVY_KODO_STEW, ns.mappedItems.SPIDER_SAUSAGE } },
+    {
+        level = 35,
+        buff = 19710,
+        ids = { ns.mappedItems.CLAMLETTE_SURPRISE, ns.mappedItems.HEAVY_KODO_STEW, ns.mappedItems.SPIDER_SAUSAGE },
+    },
     { level = 35, buff = 18222, ids = { ns.mappedItems.POACHED_SUNSCALE_SALMON } },
     { level = 35, buff = 18193, ids = { ns.mappedItems.HOT_SMOKED_BASS } },
     { level = 35, buff = 18191, ids = { ns.mappedItems.COOKED_GLOSSY_MIGHTFISH } },
-    { level = 40, buff = 19710, ids = { ns.mappedItems.MONSTER_OMELETTE, ns.mappedItems.TENDER_WOLF_STEAK, ns.mappedItems.SPICED_CHILI_CRAB } },
+    {
+        level = 40,
+        buff = 19710,
+        ids = { ns.mappedItems.MONSTER_OMELETTE, ns.mappedItems.TENDER_WOLF_STEAK, ns.mappedItems.SPICED_CHILI_CRAB },
+    },
     { level = 45, buff = 24799, ids = { ns.mappedItems.SMOKED_DESERT_DUMPLING } },
     { level = 45, buff = 22730, ids = { ns.mappedItems.RUNN_TUM_TUBER_SURPRISE } },
     { level = 45, buff = 18191, ids = { ns.mappedItems.MIGHTFISH_STEAK } },

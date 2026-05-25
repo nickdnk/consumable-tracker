@@ -8,22 +8,26 @@ ns.Pure = {}
 ---@param isInGroup boolean
 ---@return 'raid'|'party'|'solo'
 function ns.Pure.GetGroupType(isInRaid, isInGroup)
-    if isInRaid then return 'raid' end
-    if isInGroup then return 'party' end
-    return 'solo'
+    if isInRaid then
+        return "raid"
+    end
+    if isInGroup then
+        return "party"
+    end
+    return "solo"
 end
 
 ---@param mainVisibility 'always'|'raid'|'raid_party'|string
 ---@param groupType 'raid'|'party'|'solo'
 ---@return boolean
 function ns.Pure.ShouldBeVisible(mainVisibility, groupType)
-    if mainVisibility == 'raid_party' and (groupType == 'raid' or groupType == 'party') then
+    if mainVisibility == "raid_party" and (groupType == "raid" or groupType == "party") then
         return true
     end
-    if mainVisibility == 'raid' and groupType == 'raid' then
+    if mainVisibility == "raid" and groupType == "raid" then
         return true
     end
-    return mainVisibility == 'always'
+    return mainVisibility == "always"
 end
 
 ---@class ProtectionPotionLike
@@ -118,8 +122,9 @@ function ns.Pure.DetermineIconForNonActiveSpell(resolvedRow)
         name = resolvedRow.name
     end
     if not textColor then
-        textColor = (hasUseableSpell or (resolvedRow.totalItemCount ~= nil and resolvedRow.totalItemCount > 0)) and
-            warningColor or noItemColor
+        textColor = (hasUseableSpell or (resolvedRow.totalItemCount ~= nil and resolvedRow.totalItemCount > 0))
+                and warningColor
+            or noItemColor
     end
 
     if resolvedRow.enchantSlot then
@@ -162,7 +167,7 @@ function ns.Pure.ComputeBuffState(resolvedBuff, auraData, deps)
     ---@type StateUpdate
     local state = {
         textColor = { r = 1, g = 1, b = 1 },
-        desaturateIcon = false
+        desaturateIcon = false,
     }
 
     if not resolvedBuff.item then
@@ -185,7 +190,7 @@ function ns.Pure.ComputeBuffState(resolvedBuff, auraData, deps)
         }
         state.charges = {
             maximum = 0,
-            remaining = 0
+            remaining = 0,
         }
     end
 
@@ -196,8 +201,7 @@ function ns.Pure.ComputeBuffState(resolvedBuff, auraData, deps)
     if potion then
         -- Reset absorbed counter if this is a fresh application.
         -- 5ms grace covers GetTime() imprecision.
-        if not deps.currentAbsorbed
-            or (auraData.expirationTime + 0.005) - deps.currentTime >= auraData.duration then
+        if not deps.currentAbsorbed or (auraData.expirationTime + 0.005) - deps.currentTime >= auraData.duration then
             shouldResetAbsorbed = true
             absorbedAfter = 0
         else
@@ -207,14 +211,14 @@ function ns.Pure.ComputeBuffState(resolvedBuff, auraData, deps)
             min = potion.min_value,
             max = potion.max_value,
             average = ns.Pure.GetAverageForProtection(potion),
-            absorbed = absorbedAfter
+            absorbed = absorbedAfter,
         }
     else
         state.protection = {
             min = 0,
             max = 0,
             average = 0,
-            absorbed = 0
+            absorbed = 0,
         }
     end
 

@@ -16,7 +16,6 @@ function ConsumableTrackerAddon:BuildDefaultConfig()
     local _, _, classIndex = UnitClass("player")
 
     local function buildClassic()
-
         -- Flask sets.
         local flaskSets = {
             physical = {
@@ -86,20 +85,20 @@ function ConsumableTrackerAddon:BuildDefaultConfig()
         }
 
         local elixirNames = {
-            strength    = "Strength",
-            ap          = "Attack Power",
-            agility     = "Agility",
-            spell       = "Spell Power",
-            fire        = "Elixir of Firepower",
-            frost       = "Elixir of Frost Power",
-            shadow      = "Elixir of Shadow Power",
-            mageblood   = "Mageblood",
-            fortitude   = "Elixir of Fortitude",
-            defense     = "Elixir of Defense",
-            trolls      = "Troll's Blood",
-            arthas      = "Gift of Arthas",
-            mongoose    = "Elixir of the Mongoose",
-            jujuMight   = "Juju Might",
+            strength = "Strength",
+            ap = "Attack Power",
+            agility = "Agility",
+            spell = "Spell Power",
+            fire = "Elixir of Firepower",
+            frost = "Elixir of Frost Power",
+            shadow = "Elixir of Shadow Power",
+            mageblood = "Mageblood",
+            fortitude = "Elixir of Fortitude",
+            defense = "Elixir of Defense",
+            trolls = "Troll's Blood",
+            arthas = "Gift of Arthas",
+            mongoose = "Elixir of the Mongoose",
+            jujuMight = "Juju Might",
         }
 
         -- Blasted Lands / Zanza sets.
@@ -218,7 +217,7 @@ function ConsumableTrackerAddon:BuildDefaultConfig()
                     ns.mappedItems.RUMSEY_RUM,
                     ns.mappedItems.RUMSEY_RUM_BLACK_LABEL,
                     ns.mappedItems.GORDOK_GREEN_GROG,
-                }
+                },
             },
             {
                 name = "Food",
@@ -233,7 +232,7 @@ function ConsumableTrackerAddon:BuildDefaultConfig()
                             ns.mappedItems.SPIDER_SAUSAGE,
                             ns.mappedItems.TENDER_WOLF_STEAK,
                         },
-                        buff = 19710
+                        buff = 19710,
                     },
                     -- Agility Squid
                     { ids = { ns.mappedItems.GRILLED_SQUID }, buff = 18192 },
@@ -247,32 +246,47 @@ function ConsumableTrackerAddon:BuildDefaultConfig()
                     { ids = { ns.mappedItems.BLESSED_SUNFRUIT }, buff = 18125 },
                     -- Blessed Sunfruit Juice
                     { ids = { ns.mappedItems.BLESSED_SUNFRUIT_JUICE }, buff = 18141 },
-                }
+                },
             },
         }
 
         -- Protection potions.
         local protectionPotions = {
-            { name = "Fire Protection", items = {
-                ns.mappedItems.FIRE_PROTECTION_POTION,
-                ns.mappedItems.GREATER_FIRE_PROTECTION_POTION,
-            } },
-            { name = "Shadow Protection", items = {
-                ns.mappedItems.SHADOW_PROTECTION_POTION,
-                ns.mappedItems.GREATER_SHADOW_PROTECTION_POTION,
-            } },
-            { name = "Nature Protection", items = {
-                ns.mappedItems.NATURE_PROTECTION_POTION,
-                ns.mappedItems.GREATER_NATURE_PROTECTION_POTION,
-            } },
-            { name = "Arcane Protection", items = {
-                -- no regular arcane protection potion exists
-                ns.mappedItems.GREATER_ARCANE_PROTECTION_POTION,
-            } },
-            { name = "Frost Protection", items = {
-                ns.mappedItems.FROST_PROTECTION_POTION,
-                ns.mappedItems.GREATER_FROST_PROTECTION_POTION,
-            } },
+            {
+                name = "Fire Protection",
+                items = {
+                    ns.mappedItems.FIRE_PROTECTION_POTION,
+                    ns.mappedItems.GREATER_FIRE_PROTECTION_POTION,
+                },
+            },
+            {
+                name = "Shadow Protection",
+                items = {
+                    ns.mappedItems.SHADOW_PROTECTION_POTION,
+                    ns.mappedItems.GREATER_SHADOW_PROTECTION_POTION,
+                },
+            },
+            {
+                name = "Nature Protection",
+                items = {
+                    ns.mappedItems.NATURE_PROTECTION_POTION,
+                    ns.mappedItems.GREATER_NATURE_PROTECTION_POTION,
+                },
+            },
+            {
+                name = "Arcane Protection",
+                items = {
+                    -- no regular arcane protection potion exists
+                    ns.mappedItems.GREATER_ARCANE_PROTECTION_POTION,
+                },
+            },
+            {
+                name = "Frost Protection",
+                items = {
+                    ns.mappedItems.FROST_PROTECTION_POTION,
+                    ns.mappedItems.GREATER_FROST_PROTECTION_POTION,
+                },
+            },
         }
 
         -- Common role bundles.
@@ -314,33 +328,46 @@ function ConsumableTrackerAddon:BuildDefaultConfig()
         elseif classIndex == 2 then
             -- Paladin
             rows = concatTables({
-                { name = "Salvation", buffs = {
-                    ns.mappedClassSpells.SALVATION,
-                    ns.mappedClassSpells.GREATER_SALVATION,
-                } },
-                { name = "Aura", buffs = {
-                    ns.mappedClassSpells.AURA_SHADOW_RESISTANCE_3,
-                    ns.mappedClassSpells.AURA_RETRIBUTION_5,
-                    ns.mappedClassSpells.AURA_DEVOTION_7,
-                    ns.mappedClassSpells.AURA_FIRE_RESISTANCE_3,
-                    ns.mappedClassSpells.AURA_FROST_RESISTANCE_3,
-                    ns.mappedClassSpells.AURA_CONCENTRATION,
-                } },
+                {
+                    name = "Salvation",
+                    buffs = {
+                        ns.mappedClassSpells.SALVATION,
+                        ns.mappedClassSpells.GREATER_SALVATION,
+                    },
+                },
+                {
+                    name = "Aura",
+                    buffs = {
+                        ns.mappedClassSpells.AURA_SHADOW_RESISTANCE_3,
+                        ns.mappedClassSpells.AURA_RETRIBUTION_5,
+                        ns.mappedClassSpells.AURA_DEVOTION_7,
+                        ns.mappedClassSpells.AURA_FIRE_RESISTANCE_3,
+                        ns.mappedClassSpells.AURA_FROST_RESISTANCE_3,
+                        ns.mappedClassSpells.AURA_CONCENTRATION,
+                    },
+                },
             }, healerRows())
         elseif classIndex == 3 then
             -- Hunter
             rows = {
-                { name = "Trueshot Aura", buffs = {
-                    ns.mappedClassSpells.TRUESHOT_AURA_3,
-                } },
-                { name = "Aspect", buffs = {
-                    -- AQ20 book for classic
-                    IsSpellKnown(ns.mappedClassSpells.ASPECT_HAWK_7) and ns.mappedClassSpells.ASPECT_HAWK_7 or ns.mappedClassSpells.ASPECT_HAWK_6,
-                    ns.mappedClassSpells.ASPECT_MONKEY,
-                    ns.mappedClassSpells.ASPECT_WILD,
-                    ns.mappedClassSpells.ASPECT_PACK,
-                    ns.mappedClassSpells.ASPECT_CHEETAH,
-                } },
+                {
+                    name = "Trueshot Aura",
+                    buffs = {
+                        ns.mappedClassSpells.TRUESHOT_AURA_3,
+                    },
+                },
+                {
+                    name = "Aspect",
+                    buffs = {
+                        -- AQ20 book for classic
+                        IsSpellKnown(ns.mappedClassSpells.ASPECT_HAWK_7) and ns.mappedClassSpells.ASPECT_HAWK_7
+                            or ns.mappedClassSpells.ASPECT_HAWK_6,
+                        ns.mappedClassSpells.ASPECT_MONKEY,
+                        ns.mappedClassSpells.ASPECT_WILD,
+                        ns.mappedClassSpells.ASPECT_PACK,
+                        ns.mappedClassSpells.ASPECT_CHEETAH,
+                    },
+                },
                 elixir("jujuMight"),
                 flask("physical"),
                 elixir("mongoose"),
@@ -360,29 +387,44 @@ function ConsumableTrackerAddon:BuildDefaultConfig()
         elseif classIndex == 5 then
             -- Priest
             rows = concatTables({
-                { name = "Inner Fire", buffs = {
-                    ns.mappedClassSpells.INNER_FIRE_6,
-                } },
-                { name = "Divine Spirit", buffs = {
-                    ns.mappedClassSpells.DIVINE_SPIRIT_4,
-                    ns.mappedClassSpells.PRAYER_SPIRIT_1,
-                } },
-                { name = "Prayer/PW Fortitude", buffs = {
-                    ns.mappedClassSpells.PW_FORTITUDE_6,
-                    ns.mappedClassSpells.PRAYER_FORTITUDE_2,
-                } },
-                { name = "Shadow Protection", buffs = {
-                    ns.mappedClassSpells.PRAYER_SHADOW_PROTECTION_2,
-                    ns.mappedClassSpells.SHADOW_PROTECTION_3,
-                    ns.mappedClassSpells.AURA_SHADOW_RESISTANCE_3, -- Pala Shadow protection; doesn't stack.
-                } },
+                {
+                    name = "Inner Fire",
+                    buffs = {
+                        ns.mappedClassSpells.INNER_FIRE_6,
+                    },
+                },
+                {
+                    name = "Divine Spirit",
+                    buffs = {
+                        ns.mappedClassSpells.DIVINE_SPIRIT_4,
+                        ns.mappedClassSpells.PRAYER_SPIRIT_1,
+                    },
+                },
+                {
+                    name = "Prayer/PW Fortitude",
+                    buffs = {
+                        ns.mappedClassSpells.PW_FORTITUDE_6,
+                        ns.mappedClassSpells.PRAYER_FORTITUDE_2,
+                    },
+                },
+                {
+                    name = "Shadow Protection",
+                    buffs = {
+                        ns.mappedClassSpells.PRAYER_SHADOW_PROTECTION_2,
+                        ns.mappedClassSpells.SHADOW_PROTECTION_3,
+                        ns.mappedClassSpells.AURA_SHADOW_RESISTANCE_3, -- Pala Shadow protection; doesn't stack.
+                    },
+                },
             }, healerRows())
         elseif classIndex == 7 then
             -- Shaman (replace mana oil row with mana oil + imbues)
             rows = {
-                { name = "Lightning Shield", buffs = {
-                    ns.mappedClassSpells.LIGHTNING_SHIELD_7,
-                } },
+                {
+                    name = "Lightning Shield",
+                    buffs = {
+                        ns.mappedClassSpells.LIGHTNING_SHIELD_7,
+                    },
+                },
                 manaOil("mainhand", "Mana Oil/Imbue", shamanImbues),
                 flask("healer"),
                 elixir("mageblood"),
@@ -391,46 +433,64 @@ function ConsumableTrackerAddon:BuildDefaultConfig()
         elseif classIndex == 8 then
             -- Mage
             rows = concatTables({
-                { name = "Armor", buffs = {
-                    ns.mappedClassSpells.MAGE_ARMOR_3,
-                    ns.mappedClassSpells.ICE_ARMOR_4,
-                    ns.mappedClassSpells.FROST_ARMOR_3,
-                } },
-                { name = "Arcane Intellect", buffs = {
-                    ns.mappedClassSpells.ARCANE_INTELLECT_5,
-                    ns.mappedClassSpells.ARCANE_BRILLIANCE_1,
-                } },
+                {
+                    name = "Armor",
+                    buffs = {
+                        ns.mappedClassSpells.MAGE_ARMOR_3,
+                        ns.mappedClassSpells.ICE_ARMOR_4,
+                        ns.mappedClassSpells.FROST_ARMOR_3,
+                    },
+                },
+                {
+                    name = "Arcane Intellect",
+                    buffs = {
+                        ns.mappedClassSpells.ARCANE_INTELLECT_5,
+                        ns.mappedClassSpells.ARCANE_BRILLIANCE_1,
+                    },
+                },
                 elixir("frost"),
             }, casterRows())
         elseif classIndex == 9 then
             -- Warlock
             rows = concatTables({
-                { name = "Demon Armor", buffs = {
-                    ns.mappedClassSpells.DEMON_ARMOR_5,
-                } },
-                { name = "Pet/Sacrifice", buffs = {
-                    ns.mappedClassSpells.BURNING_WISH,
-                    ns.mappedClassSpells.FEL_STAMINA,
-                    ns.mappedClassSpells.TOUCH_OF_SHADOW_SUCCUBUS,
-                    ns.mappedClassSpells.BLOOD_PACT_5,
-                    ns.mappedClassSpells.SOUL_LINK,
-                    ns.mappedClassSpells.MASTER_DEMONOLOGIST,
-                } },
+                {
+                    name = "Demon Armor",
+                    buffs = {
+                        ns.mappedClassSpells.DEMON_ARMOR_5,
+                    },
+                },
+                {
+                    name = "Pet/Sacrifice",
+                    buffs = {
+                        ns.mappedClassSpells.BURNING_WISH,
+                        ns.mappedClassSpells.FEL_STAMINA,
+                        ns.mappedClassSpells.TOUCH_OF_SHADOW_SUCCUBUS,
+                        ns.mappedClassSpells.BLOOD_PACT_5,
+                        ns.mappedClassSpells.SOUL_LINK,
+                        ns.mappedClassSpells.MASTER_DEMONOLOGIST,
+                    },
+                },
                 elixir("shadow"),
             }, casterRows())
         elseif classIndex == 11 then
             -- Druid
             rows = concatTables({
-                { name = "Mark/Gift of the Wild", buffs = {
-                    ns.mappedClassSpells.MARK_WILD_7,
-                    ns.mappedClassSpells.GIFT_WILD_2,
-                } },
+                {
+                    name = "Mark/Gift of the Wild",
+                    buffs = {
+                        ns.mappedClassSpells.MARK_WILD_7,
+                        ns.mappedClassSpells.GIFT_WILD_2,
+                    },
+                },
                 { name = "Thorns", buffs = {
                     ns.mappedClassSpells.THORNS_6,
                 } },
-                { name = "Omen of Clarity", buffs = {
-                    ns.mappedClassSpells.OMEN_CLARITY,
-                } },
+                {
+                    name = "Omen of Clarity",
+                    buffs = {
+                        ns.mappedClassSpells.OMEN_CLARITY,
+                    },
+                },
                 elixir("mongoose"),
                 elixir("arthas"),
             }, healerRows())
@@ -440,7 +500,6 @@ function ConsumableTrackerAddon:BuildDefaultConfig()
     end
 
     local function buildTBC()
-
         -- Flask sets (counts as both Battle + Guardian).
         local flaskSets = {
             physical = {
@@ -620,30 +679,48 @@ function ConsumableTrackerAddon:BuildDefaultConfig()
 
         -- Protection potions (uncategorized — not bound by elixir slot).
         local protectionPotions = {
-            { name = "Fire Protection", items = {
-                ns.mappedItems.GREATER_FIRE_PROTECTION_POTION,
-                ns.mappedItems.MAJOR_FIRE_PROTECTION_POTION,
-            } },
-            { name = "Shadow Protection", items = {
-                ns.mappedItems.GREATER_SHADOW_PROTECTION_POTION,
-                ns.mappedItems.MAJOR_SHADOW_PROTECTION_POTION,
-            } },
-            { name = "Nature Protection", items = {
-                ns.mappedItems.GREATER_NATURE_PROTECTION_POTION,
-                ns.mappedItems.MAJOR_NATURE_PROTECTION_POTION,
-            } },
-            { name = "Arcane Protection", items = {
-                ns.mappedItems.GREATER_ARCANE_PROTECTION_POTION,
-                ns.mappedItems.MAJOR_ARCANE_PROTECTION_POTION,
-            } },
-            { name = "Frost Protection", items = {
-                ns.mappedItems.GREATER_FROST_PROTECTION_POTION,
-                ns.mappedItems.MAJOR_FROST_PROTECTION_POTION,
-            } },
-            { name = "Holy Protection", items = {
-                ns.mappedItems.GREATER_HOLY_PROTECTION_POTION,
-                ns.mappedItems.MAJOR_HOLY_PROTECTION_POTION,
-            } },
+            {
+                name = "Fire Protection",
+                items = {
+                    ns.mappedItems.GREATER_FIRE_PROTECTION_POTION,
+                    ns.mappedItems.MAJOR_FIRE_PROTECTION_POTION,
+                },
+            },
+            {
+                name = "Shadow Protection",
+                items = {
+                    ns.mappedItems.GREATER_SHADOW_PROTECTION_POTION,
+                    ns.mappedItems.MAJOR_SHADOW_PROTECTION_POTION,
+                },
+            },
+            {
+                name = "Nature Protection",
+                items = {
+                    ns.mappedItems.GREATER_NATURE_PROTECTION_POTION,
+                    ns.mappedItems.MAJOR_NATURE_PROTECTION_POTION,
+                },
+            },
+            {
+                name = "Arcane Protection",
+                items = {
+                    ns.mappedItems.GREATER_ARCANE_PROTECTION_POTION,
+                    ns.mappedItems.MAJOR_ARCANE_PROTECTION_POTION,
+                },
+            },
+            {
+                name = "Frost Protection",
+                items = {
+                    ns.mappedItems.GREATER_FROST_PROTECTION_POTION,
+                    ns.mappedItems.MAJOR_FROST_PROTECTION_POTION,
+                },
+            },
+            {
+                name = "Holy Protection",
+                items = {
+                    ns.mappedItems.GREATER_HOLY_PROTECTION_POTION,
+                    ns.mappedItems.MAJOR_HOLY_PROTECTION_POTION,
+                },
+            },
         }
 
         -- Classic food still good in TBC; user adds TBC food via UI.
@@ -651,14 +728,17 @@ function ConsumableTrackerAddon:BuildDefaultConfig()
             name = "Food",
             items = {
                 -- Well Fed +12 (classic)
-                { ids = {
-                    ns.mappedItems.CLAMLETTE_SURPRISE,
-                    ns.mappedItems.HEAVY_KODO_STEW,
-                    ns.mappedItems.MONSTER_OMELETTE,
-                    ns.mappedItems.SPICED_CHILI_CRAB,
-                    ns.mappedItems.SPIDER_SAUSAGE,
-                    ns.mappedItems.TENDER_WOLF_STEAK,
-                }, buff = 19710 },
+                {
+                    ids = {
+                        ns.mappedItems.CLAMLETTE_SURPRISE,
+                        ns.mappedItems.HEAVY_KODO_STEW,
+                        ns.mappedItems.MONSTER_OMELETTE,
+                        ns.mappedItems.SPICED_CHILI_CRAB,
+                        ns.mappedItems.SPIDER_SAUSAGE,
+                        ns.mappedItems.TENDER_WOLF_STEAK,
+                    },
+                    buff = 19710,
+                },
                 -- Chimera (level 55)
                 { ids = { ns.mappedItems.DIRGES_CHIMERA_CHOPS }, buff = 25661 },
                 -- Smoked Desert Dumplings
@@ -682,19 +762,25 @@ function ConsumableTrackerAddon:BuildDefaultConfig()
         elseif classIndex == 2 then
             -- Paladin (Holy/Ret/Prot)
             rows = {
-                { name = "Salvation", buffs = {
-                    ns.mappedClassSpells.GREATER_SALVATION,
-                    ns.mappedClassSpells.SALVATION,
-                } },
-                { name = "Aura", buffs = {
-                    ns.mappedClassSpells.AURA_SHADOW_RESISTANCE_4,
-                    ns.mappedClassSpells.AURA_RETRIBUTION_6,
-                    ns.mappedClassSpells.AURA_DEVOTION_8,
-                    ns.mappedClassSpells.AURA_FIRE_RESISTANCE_4,
-                    ns.mappedClassSpells.AURA_FROST_RESISTANCE_4,
-                    ns.mappedClassSpells.AURA_CONCENTRATION,
-                    ns.mappedClassSpells.AURA_CRUSADER,
-                } },
+                {
+                    name = "Salvation",
+                    buffs = {
+                        ns.mappedClassSpells.GREATER_SALVATION,
+                        ns.mappedClassSpells.SALVATION,
+                    },
+                },
+                {
+                    name = "Aura",
+                    buffs = {
+                        ns.mappedClassSpells.AURA_SHADOW_RESISTANCE_4,
+                        ns.mappedClassSpells.AURA_RETRIBUTION_6,
+                        ns.mappedClassSpells.AURA_DEVOTION_8,
+                        ns.mappedClassSpells.AURA_FIRE_RESISTANCE_4,
+                        ns.mappedClassSpells.AURA_FROST_RESISTANCE_4,
+                        ns.mappedClassSpells.AURA_CONCENTRATION,
+                        ns.mappedClassSpells.AURA_CRUSADER,
+                    },
+                },
                 flask("healer", "physical", "tank"),
                 battle("healing", "strength", "spell"),
                 guardian("mana", "wisdom", "defense", "fortitude"),
@@ -704,16 +790,22 @@ function ConsumableTrackerAddon:BuildDefaultConfig()
         elseif classIndex == 3 then
             -- Hunter (DPS)
             rows = {
-                { name = "Trueshot Aura", buffs = {
-                    ns.mappedClassSpells.TRUESHOT_AURA_4,
-                } },
-                { name = "Aspect", buffs = {
-                    ns.mappedClassSpells.ASPECT_HAWK_8,
-                    ns.mappedClassSpells.ASPECT_MONKEY,
-                    ns.mappedClassSpells.ASPECT_WILD,
-                    ns.mappedClassSpells.ASPECT_PACK,
-                    ns.mappedClassSpells.ASPECT_CHEETAH,
-                } },
+                {
+                    name = "Trueshot Aura",
+                    buffs = {
+                        ns.mappedClassSpells.TRUESHOT_AURA_4,
+                    },
+                },
+                {
+                    name = "Aspect",
+                    buffs = {
+                        ns.mappedClassSpells.ASPECT_HAWK_8,
+                        ns.mappedClassSpells.ASPECT_MONKEY,
+                        ns.mappedClassSpells.ASPECT_WILD,
+                        ns.mappedClassSpells.ASPECT_PACK,
+                        ns.mappedClassSpells.ASPECT_CHEETAH,
+                    },
+                },
                 flask("physical"),
                 battle("agility"),
                 guardian("mana", "fortitude"),
@@ -725,28 +817,48 @@ function ConsumableTrackerAddon:BuildDefaultConfig()
                 flask("physical"),
                 battle("agility"),
                 guardian("fortitude", "mana"),
-                { name = "Poison/Stone", enchants = concatTables({}, roguePoisonEnchants, sharpStoneEnchants), slot = "mainhand" },
-                { name = "Poison/Stone", enchants = concatTables({}, roguePoisonEnchants, sharpStoneEnchants), slot = "offhand" },
+                {
+                    name = "Poison/Stone",
+                    enchants = concatTables({}, roguePoisonEnchants, sharpStoneEnchants),
+                    slot = "mainhand",
+                },
+                {
+                    name = "Poison/Stone",
+                    enchants = concatTables({}, roguePoisonEnchants, sharpStoneEnchants),
+                    slot = "offhand",
+                },
             }
         elseif classIndex == 5 then
             -- Priest (Holy/Disc/Shadow)
             rows = {
-                { name = "Inner Fire", buffs = {
-                    ns.mappedClassSpells.INNER_FIRE_7,
-                } },
-                { name = "Divine Spirit", buffs = {
-                    ns.mappedClassSpells.DIVINE_SPIRIT_5,
-                    ns.mappedClassSpells.PRAYER_SPIRIT_2,
-                } },
-                { name = "Prayer/PW Fortitude", buffs = {
-                    ns.mappedClassSpells.PW_FORTITUDE_7,
-                    ns.mappedClassSpells.PRAYER_FORTITUDE_3,
-                } },
-                { name = "Shadow Protection", buffs = {
-                    ns.mappedClassSpells.PRAYER_SHADOW_PROTECTION_3,
-                    ns.mappedClassSpells.SHADOW_PROTECTION_4,
-                    ns.mappedClassSpells.AURA_SHADOW_RESISTANCE_4,
-                } },
+                {
+                    name = "Inner Fire",
+                    buffs = {
+                        ns.mappedClassSpells.INNER_FIRE_7,
+                    },
+                },
+                {
+                    name = "Divine Spirit",
+                    buffs = {
+                        ns.mappedClassSpells.DIVINE_SPIRIT_5,
+                        ns.mappedClassSpells.PRAYER_SPIRIT_2,
+                    },
+                },
+                {
+                    name = "Prayer/PW Fortitude",
+                    buffs = {
+                        ns.mappedClassSpells.PW_FORTITUDE_7,
+                        ns.mappedClassSpells.PRAYER_FORTITUDE_3,
+                    },
+                },
+                {
+                    name = "Shadow Protection",
+                    buffs = {
+                        ns.mappedClassSpells.PRAYER_SHADOW_PROTECTION_3,
+                        ns.mappedClassSpells.SHADOW_PROTECTION_4,
+                        ns.mappedClassSpells.AURA_SHADOW_RESISTANCE_4,
+                    },
+                },
                 flask("healer", "caster"),
                 battle("healing", "shadow", "spell"),
                 guardian("mana", "wisdom"),
@@ -756,27 +868,40 @@ function ConsumableTrackerAddon:BuildDefaultConfig()
         elseif classIndex == 7 then
             -- Shaman (Resto/Ele/Enh)
             rows = {
-                { name = "Lightning Shield", buffs = {
-                    ns.mappedClassSpells.LIGHTNING_SHIELD_9,
-                } },
+                {
+                    name = "Lightning Shield",
+                    buffs = {
+                        ns.mappedClassSpells.LIGHTNING_SHIELD_9,
+                    },
+                },
                 flask("healer", "caster", "physical"),
                 battle("healing", "spell", "strength"),
                 guardian("mana", "wisdom"),
-                { name = "Mana Oil/Imbue", enchants = concatTables({}, manaOilEnchants, shamanImbueEnchants), slot = "mainhand" },
+                {
+                    name = "Mana Oil/Imbue",
+                    enchants = concatTables({}, manaOilEnchants, shamanImbueEnchants),
+                    slot = "mainhand",
+                },
                 { name = "Imbue", enchants = shamanImbueEnchants, slot = "offhand" },
             }
         elseif classIndex == 8 then
             -- Mage
             rows = {
-                { name = "Armor", buffs = {
-                    ns.mappedClassSpells.MAGE_ARMOR_4,
-                    ns.mappedClassSpells.ICE_ARMOR_5,
-                    ns.mappedClassSpells.FROST_ARMOR_4,
-                } },
-                { name = "Arcane Intellect", buffs = {
-                    ns.mappedClassSpells.ARCANE_INTELLECT_6,
-                    ns.mappedClassSpells.ARCANE_BRILLIANCE_2,
-                } },
+                {
+                    name = "Armor",
+                    buffs = {
+                        ns.mappedClassSpells.MAGE_ARMOR_4,
+                        ns.mappedClassSpells.ICE_ARMOR_5,
+                        ns.mappedClassSpells.FROST_ARMOR_4,
+                    },
+                },
+                {
+                    name = "Arcane Intellect",
+                    buffs = {
+                        ns.mappedClassSpells.ARCANE_INTELLECT_6,
+                        ns.mappedClassSpells.ARCANE_BRILLIANCE_2,
+                    },
+                },
                 flask("caster"),
                 battle("fire", "frost", "spell"),
                 guardian("mana", "wisdom"),
@@ -785,19 +910,25 @@ function ConsumableTrackerAddon:BuildDefaultConfig()
         elseif classIndex == 9 then
             -- Warlock
             rows = {
-                { name = "Demon Armor", buffs = {
-                    ns.mappedClassSpells.DEMON_ARMOR_6,
-                } },
-                { name = "Pet/Sacrifice", buffs = {
-                    ns.mappedClassSpells.BURNING_WISH,
-                    ns.mappedClassSpells.FEL_STAMINA,
-                    ns.mappedClassSpells.TOUCH_OF_SHADOW_SUCCUBUS,
-                    ns.mappedClassSpells.TOUCH_OF_SHADOW_FELGUARD,
-                    ns.mappedClassSpells.FEL_ENERGY,
-                    ns.mappedClassSpells.BLOOD_PACT_6,
-                    ns.mappedClassSpells.SOUL_LINK,
-                    ns.mappedClassSpells.MASTER_DEMONOLOGIST,
-                } },
+                {
+                    name = "Demon Armor",
+                    buffs = {
+                        ns.mappedClassSpells.DEMON_ARMOR_6,
+                    },
+                },
+                {
+                    name = "Pet/Sacrifice",
+                    buffs = {
+                        ns.mappedClassSpells.BURNING_WISH,
+                        ns.mappedClassSpells.FEL_STAMINA,
+                        ns.mappedClassSpells.TOUCH_OF_SHADOW_SUCCUBUS,
+                        ns.mappedClassSpells.TOUCH_OF_SHADOW_FELGUARD,
+                        ns.mappedClassSpells.FEL_ENERGY,
+                        ns.mappedClassSpells.BLOOD_PACT_6,
+                        ns.mappedClassSpells.SOUL_LINK,
+                        ns.mappedClassSpells.MASTER_DEMONOLOGIST,
+                    },
+                },
                 flask("caster"),
                 battle("shadow", "fire", "spell"),
                 guardian("mana", "wisdom"),
@@ -806,16 +937,22 @@ function ConsumableTrackerAddon:BuildDefaultConfig()
         elseif classIndex == 11 then
             -- Druid (Resto/Boomkin/Feral DPS/Feral Tank)
             rows = {
-                { name = "Mark/Gift of the Wild", buffs = {
-                    ns.mappedClassSpells.MARK_WILD_8,
-                    ns.mappedClassSpells.GIFT_WILD_3,
-                } },
+                {
+                    name = "Mark/Gift of the Wild",
+                    buffs = {
+                        ns.mappedClassSpells.MARK_WILD_8,
+                        ns.mappedClassSpells.GIFT_WILD_3,
+                    },
+                },
                 { name = "Thorns", buffs = {
                     ns.mappedClassSpells.THORNS_7,
                 } },
-                { name = "Omen of Clarity", buffs = {
-                    ns.mappedClassSpells.OMEN_CLARITY,
-                } },
+                {
+                    name = "Omen of Clarity",
+                    buffs = {
+                        ns.mappedClassSpells.OMEN_CLARITY,
+                    },
+                },
                 flask("healer", "caster", "physical", "tank"),
                 battle("healing", "spell", "agility"),
                 guardian("mana", "wisdom", "fortitude", "defense"),

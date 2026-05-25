@@ -162,35 +162,55 @@ GameTooltip = nil
 function CreateFrame(ftype, name, parent, template) end
 
 ---@return number
-function GetTime() return 0 end
+function GetTime()
+    return 0
+end
 ---@return integer
-function GetExpansionLevel() return WowMockFixtures.expansionLevel end
+function GetExpansionLevel()
+    return WowMockFixtures.expansionLevel
+end
 
 ---@return boolean
-function IsInRaid() return false end
+function IsInRaid()
+    return false
+end
 ---@return boolean
-function IsInGroup() return false end
+function IsInGroup()
+    return false
+end
 ---@return boolean
-function InCombatLockdown() return false end
+function InCombatLockdown()
+    return false
+end
 ---@return boolean
-function IsShiftKeyDown() return false end
+function IsShiftKeyDown()
+    return false
+end
 ---@return boolean
-function IsControlKeyDown() return false end
+function IsControlKeyDown()
+    return false
+end
 
 ---@param spellId integer
 ---@param petSpell boolean?
 ---@return boolean
-function IsSpellKnown(spellId, petSpell) return WowMockFixtures.spellKnown end
+function IsSpellKnown(spellId, petSpell)
+    return WowMockFixtures.spellKnown
+end
 
 ---@param spellId integer
 ---@return table?
-function GetSpellInfo(spellId) return WowMockFixtures.spells[spellId] end
+function GetSpellInfo(spellId)
+    return WowMockFixtures.spells[spellId]
+end
 
 ---@param id integer|string
 ---@return string?, string?, integer?, integer?, integer?, string?, string?, integer?, string?, integer?
 function GetItemInfo(id)
     local name = WowMockFixtures.items[id]
-    if not name then return nil end
+    if not name then
+        return nil
+    end
     return name, nil, 1, 60, 60, "Consumable", "Food", 20, "", 12345
 end
 
@@ -198,14 +218,18 @@ end
 ---@return string?, integer?
 function GetItemSpell(id)
     local spellId = WowMockFixtures.itemSpells[id]
-    if not spellId then return nil end
+    if not spellId then
+        return nil
+    end
     local sp = WowMockFixtures.spells[spellId]
     return sp and sp.name or nil, spellId
 end
 
 ---@param spellId integer
 ---@return number, number, integer, number?
-function GetSpellCooldown(spellId) return 0, 0, 0, nil end
+function GetSpellCooldown(spellId)
+    return 0, 0, 0, nil
+end
 
 ---@return boolean, number, integer, integer, boolean, number, integer, integer, boolean, number, integer, integer
 function GetWeaponEnchantInfo()
@@ -215,36 +239,52 @@ end
 ---@param index integer
 ---@param bookType string
 ---@return string?
-function GetSpellBookItemName(index, bookType) return nil end
+function GetSpellBookItemName(index, bookType)
+    return nil
+end
 
 ---@param unit UnitToken?
 ---@return string, string, integer
-function UnitClass(unit) return "Warrior", "WARRIOR", 1 end
+function UnitClass(unit)
+    return "Warrior", "WARRIOR", 1
+end
 
 ---@param unit UnitToken
 ---@return string
-function UnitGUID(unit) return "Player-0-00000000" end
+function UnitGUID(unit)
+    return "Player-0-00000000"
+end
 
 ---@return integer
-function GetNumBindings() return 0 end
+function GetNumBindings()
+    return 0
+end
 
 ---@param index integer
 ---@return string, ...
-function GetBinding(index) return "" end
+function GetBinding(index)
+    return ""
+end
 
 ---@param key string
 ---@param command string?
 ---@return boolean
-function SetBinding(key, command) return true end
+function SetBinding(key, command)
+    return true
+end
 
 ---@param which integer?
 function SaveBindings(which) end
 
 ---@return integer
-function GetCurrentBindingSet() return 1 end
+function GetCurrentBindingSet()
+    return 1
+end
 
 ---@return ...
-function CombatLogGetCurrentEventInfo() return nil end
+function CombatLogGetCurrentEventInfo()
+    return nil
+end
 
 ---@param path string
 ---@param channel string?
@@ -253,7 +293,9 @@ function PlaySoundFile(path, channel) end
 function GameTooltip_Hide() end
 
 ---@return table
-function UIDropDownMenu_CreateInfo() return {} end
+function UIDropDownMenu_CreateInfo()
+    return {}
+end
 
 ---@param info table
 ---@param level integer?
@@ -283,9 +325,15 @@ format = string.format
 ---@field NewTimer fun(seconds:number, callback:function):FunctionContainer
 ---@field NewTicker fun(seconds:number, callback:function, iterations:integer?):FunctionContainer
 C_Timer = {
-    After = function() return {} end,
-    NewTimer = function() return {} end,
-    NewTicker = function() return {} end,
+    After = function()
+        return {}
+    end,
+    NewTimer = function()
+        return {}
+    end,
+    NewTicker = function()
+        return {}
+    end,
 }
 
 ---@class C_Item
@@ -295,33 +343,45 @@ C_Timer = {
 C_Item = {
     GetItemInfo = GetItemInfo,
     GetItemSpell = GetItemSpell,
-    GetItemCount = function(id) return WowMockFixtures.itemCounts[id] or 0 end,
+    GetItemCount = function(id)
+        return WowMockFixtures.itemCounts[id] or 0
+    end,
 }
 
 ---@class C_Spell
 ---@field GetSpellInfo fun(id:integer):table?
 C_Spell = {
-    GetSpellInfo = function(id) return WowMockFixtures.spells[id] end,
+    GetSpellInfo = function(id)
+        return WowMockFixtures.spells[id]
+    end,
 }
 
 ---@class C_UnitAuras
 ---@field GetAuraDataByAuraInstanceID fun(unit:string, id:integer):AuraData?
 ---@field GetBuffDataByIndex fun(unit:string, index:integer, filter:string?):AuraData?
 C_UnitAuras = {
-    GetAuraDataByAuraInstanceID = function() return nil end,
-    GetBuffDataByIndex = function() return nil end,
+    GetAuraDataByAuraInstanceID = function()
+        return nil
+    end,
+    GetBuffDataByIndex = function()
+        return nil
+    end,
 }
 
 ---@class C_Container
 ---@field GetItemCooldown fun(id:integer):number, number, integer?, number?
 C_Container = {
-    GetItemCooldown = function() return 0, 0, 0, nil end,
+    GetItemCooldown = function()
+        return 0, 0, 0, nil
+    end,
 }
 
 ---@class C_AddOns
 ---@field GetAddOnMetadata fun(addon:string, field:string):string?
 C_AddOns = {
-    GetAddOnMetadata = function() return nil end,
+    GetAddOnMetadata = function()
+        return nil
+    end,
 }
 
 ---@class C_Engraving

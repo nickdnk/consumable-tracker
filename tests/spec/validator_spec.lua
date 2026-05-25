@@ -6,7 +6,9 @@
 -- ===== Load stubs (provides mock WoW globals) =====
 local function loadModule(path, ns)
     local loader, err = loadfile(path)
-    if not loader then error("could not load " .. path .. ": " .. tostring(err)) end
+    if not loader then
+        error("could not load " .. path .. ": " .. tostring(err))
+    end
     return loader("ConsumableTracker", ns)
 end
 
@@ -26,14 +28,14 @@ WowMockFixtures.items = {
     [22846] = "Major Shadow Protection Potion",
 }
 WowMockFixtures.spells = {
-    [19710] = { spellID = 19710, name = "Well Fed +12",              iconID = 99999 },
-    [33263] = { spellID = 33263, name = "Well Fed SP",               iconID = 99999 },
-    [11405] = { spellID = 11405, name = "Elixir of Major Strength",  iconID = 99999 },
-    [28583] = { spellID = 28583, name = "Major Fire Protection",     iconID = 99999 },
-    [28538] = { spellID = 28538, name = "Major Shadow Protection",   iconID = 99999 },
+    [19710] = { spellID = 19710, name = "Well Fed +12", iconID = 99999 },
+    [33263] = { spellID = 33263, name = "Well Fed SP", iconID = 99999 },
+    [11405] = { spellID = 11405, name = "Elixir of Major Strength", iconID = 99999 },
+    [28583] = { spellID = 28583, name = "Major Fire Protection", iconID = 99999 },
+    [28538] = { spellID = 28538, name = "Major Shadow Protection", iconID = 99999 },
     [25898] = { spellID = 25898, name = "Greater Blessing of Kings", iconID = 99999 },
-    [2636]  = { spellID = 2636,  name = "Sharpening Stone Enchant",  iconID = 99999 },
-    [2643]  = { spellID = 2643,  name = "Deadly Poison VII Proc",    iconID = 99999 },
+    [2636] = { spellID = 2636, name = "Sharpening Stone Enchant", iconID = 99999 },
+    [2643] = { spellID = 2643, name = "Deadly Poison VII Proc", iconID = 99999 },
 }
 WowMockFixtures.itemSpells = {
     [22841] = 28583,

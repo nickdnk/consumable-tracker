@@ -3,7 +3,9 @@
 local ns = {}
 local function loadModule(path)
     local loader, err = loadfile(path)
-    if not loader then error("could not load " .. path .. ": " .. tostring(err)) end
+    if not loader then
+        error("could not load " .. path .. ": " .. tostring(err))
+    end
     return loader("ConsumableTracker", ns)
 end
 
@@ -22,52 +24,48 @@ describe("Pure.ShouldSkipConstraintUpdate", function()
         assert.is_false(Pure.ShouldSkipConstraintUpdate({ showProtectionBar = true }, true, true))
     end)
     it("true when both fields match", function()
-        assert.is_true(Pure.ShouldSkipConstraintUpdate(
-            { rightAlign = true, showProtectionBar = false }, true, false))
-        assert.is_true(Pure.ShouldSkipConstraintUpdate(
-            { rightAlign = false, showProtectionBar = true }, false, true))
+        assert.is_true(Pure.ShouldSkipConstraintUpdate({ rightAlign = true, showProtectionBar = false }, true, false))
+        assert.is_true(Pure.ShouldSkipConstraintUpdate({ rightAlign = false, showProtectionBar = true }, false, true))
     end)
     it("false when rightAlign differs", function()
-        assert.is_false(Pure.ShouldSkipConstraintUpdate(
-            { rightAlign = true, showProtectionBar = true }, false, true))
+        assert.is_false(Pure.ShouldSkipConstraintUpdate({ rightAlign = true, showProtectionBar = true }, false, true))
     end)
     it("false when showProtectionBar differs", function()
-        assert.is_false(Pure.ShouldSkipConstraintUpdate(
-            { rightAlign = true, showProtectionBar = true }, true, false))
+        assert.is_false(Pure.ShouldSkipConstraintUpdate({ rightAlign = true, showProtectionBar = true }, true, false))
     end)
 end)
 
 describe("Pure.GetGroupType", function()
     it("returns 'raid' when in raid", function()
-        assert.equals('raid', Pure.GetGroupType(true, true))
-        assert.equals('raid', Pure.GetGroupType(true, false))
+        assert.equals("raid", Pure.GetGroupType(true, true))
+        assert.equals("raid", Pure.GetGroupType(true, false))
     end)
     it("returns 'party' when grouped but not raid", function()
-        assert.equals('party', Pure.GetGroupType(false, true))
+        assert.equals("party", Pure.GetGroupType(false, true))
     end)
     it("returns 'solo' when not grouped", function()
-        assert.equals('solo', Pure.GetGroupType(false, false))
+        assert.equals("solo", Pure.GetGroupType(false, false))
     end)
 end)
 
 describe("Pure.ShouldBeVisible", function()
     it("'always' is true in all group types", function()
-        assert.is_true(Pure.ShouldBeVisible('always', 'solo'))
-        assert.is_true(Pure.ShouldBeVisible('always', 'party'))
-        assert.is_true(Pure.ShouldBeVisible('always', 'raid'))
+        assert.is_true(Pure.ShouldBeVisible("always", "solo"))
+        assert.is_true(Pure.ShouldBeVisible("always", "party"))
+        assert.is_true(Pure.ShouldBeVisible("always", "raid"))
     end)
     it("'raid' is true only in raid", function()
-        assert.is_false(Pure.ShouldBeVisible('raid', 'solo'))
-        assert.is_false(Pure.ShouldBeVisible('raid', 'party'))
-        assert.is_true(Pure.ShouldBeVisible('raid', 'raid'))
+        assert.is_false(Pure.ShouldBeVisible("raid", "solo"))
+        assert.is_false(Pure.ShouldBeVisible("raid", "party"))
+        assert.is_true(Pure.ShouldBeVisible("raid", "raid"))
     end)
     it("'raid_party' is true in raid or party", function()
-        assert.is_false(Pure.ShouldBeVisible('raid_party', 'solo'))
-        assert.is_true(Pure.ShouldBeVisible('raid_party', 'party'))
-        assert.is_true(Pure.ShouldBeVisible('raid_party', 'raid'))
+        assert.is_false(Pure.ShouldBeVisible("raid_party", "solo"))
+        assert.is_true(Pure.ShouldBeVisible("raid_party", "party"))
+        assert.is_true(Pure.ShouldBeVisible("raid_party", "raid"))
     end)
     it("unknown visibility returns false", function()
-        assert.is_false(Pure.ShouldBeVisible('foo', 'raid'))
+        assert.is_false(Pure.ShouldBeVisible("foo", "raid"))
     end)
 end)
 
@@ -217,10 +215,12 @@ describe("Pure.DetermineIconForNonActiveSpell", function()
             isMissingOrBelowWarning = true,
             name = "Well Fed",
             totalItemCount = 3,
-            buffs = { multiItemBuff({
-                { itemID = 1, name = "A", icon = 401, count = 0 },
-                { itemID = 2, name = "B", icon = 402, count = 3 },
-            }) },
+            buffs = {
+                multiItemBuff({
+                    { itemID = 1, name = "A", icon = 401, count = 0 },
+                    { itemID = 2, name = "B", icon = 402, count = 3 },
+                }),
+            },
         }
         local icon = Pure.DetermineIconForNonActiveSpell(row)
         assert.equals(402, icon)
@@ -233,10 +233,12 @@ describe("Pure.DetermineIconForNonActiveSpell", function()
             isMissingOrBelowWarning = true,
             name = "Well Fed",
             totalItemCount = 0,
-            buffs = { multiItemBuff({
-                { itemID = 1, name = "A", icon = 401, count = 0 },
-                { itemID = 2, name = "B", icon = 402, count = 0 },
-            }) },
+            buffs = {
+                multiItemBuff({
+                    { itemID = 1, name = "A", icon = 401, count = 0 },
+                    { itemID = 2, name = "B", icon = 402, count = 0 },
+                }),
+            },
         }
         local icon, _, color = Pure.DetermineIconForNonActiveSpell(row)
         assert.equals(401, icon)

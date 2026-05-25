@@ -17,8 +17,8 @@ local utils = ns.utils
 ---@field frames UIElements
 ConsumableTrackerAddon = LibStub("AceAddon-3.0"):NewAddon("ConsumableTracker", "AceEvent-3.0", "AceConsole-3.0")
 
-local spacing = 1              -- space between rows
-local durationWidth = 32       -- minimum width of the container holding the time remaining text
+local spacing = 1 -- space between rows
+local durationWidth = 32 -- minimum width of the container holding the time remaining text
 local currentConfigVersion = 8 -- for migration purposes, we update this when changing the saved variables
 
 --- This keeps track of the current state of the loaded configuration.
@@ -106,11 +106,11 @@ function ConsumableTrackerAddon:resetState()
         spellIdToResolvedBuff = {},
         enchantIdIdToResolvedBuff = {
             [utils.ENCHANT_SLOT_MAINHAND] = {},
-            [utils.ENCHANT_SLOT_OFFHAND] = {}
+            [utils.ENCHANT_SLOT_OFFHAND] = {},
         },
         resolvedConfiguration = {},
         rowSelectionOpen = false,
-        groupType = getGroupType()
+        groupType = getGroupType(),
     }
 end
 
@@ -269,11 +269,12 @@ local keybindCommand = "CONSUMABLETRACKER_TOGGLECOLLAPSE"
 
 ---@param newKey string?
 local function setKeybind(newKey)
-
     for i = 1, GetNumBindings() do
         local cmd, _, key1, _ = GetBinding(i)
         if cmd == keybindCommand then
-            if key1 then SetBinding(key1, nil) end
+            if key1 then
+                SetBinding(key1, nil)
+            end
         end
     end
 
@@ -357,8 +358,10 @@ local function createBar(index, resolvedRow, barCount, rightAlign)
     wrapper.bar = CreateFrame("StatusBar", nil, wrapper)
 
     wrapper.bar.texture = wrapper.bar:CreateTexture(nil, "ARTWORK")
-    wrapper.bar.texture:SetSize(ConsumableTrackerConfiguration.rowSize - (spacing / 2),
-        ConsumableTrackerConfiguration.rowSize - (spacing / 2))
+    wrapper.bar.texture:SetSize(
+        ConsumableTrackerConfiguration.rowSize - (spacing / 2),
+        ConsumableTrackerConfiguration.rowSize - (spacing / 2)
+    )
 
     if rightAlign then
         wrapper.bar.texture:SetPoint("RIGHT", wrapper, "RIGHT")
@@ -369,11 +372,7 @@ local function createBar(index, resolvedRow, barCount, rightAlign)
     wrapper.bar:SetStatusBarTexture("Interface\\Buttons\\WHITE8x8")
     wrapper.bar:SetMinMaxValues(0, 1)
     wrapper.bar:SetValue(0)
-    wrapper.bar:SetStatusBarColor(
-        utils.ActiveBarColor.r,
-        utils.ActiveBarColor.g,
-        utils.ActiveBarColor.b
-    )
+    wrapper.bar:SetStatusBarColor(utils.ActiveBarColor.r, utils.ActiveBarColor.g, utils.ActiveBarColor.b)
 
     local textFrame = CreateFrame("Frame", nil, wrapper.bar)
     textFrame:SetHeight(ConsumableTrackerConfiguration.rowSize)
@@ -420,8 +419,7 @@ local function createBar(index, resolvedRow, barCount, rightAlign)
     toggle:SetChecked(resolvedRow.isSelected)
     toggle:SetScript("OnClick", function()
         resolvedRow.isSelected = not resolvedRow.isSelected
-    end
-    );
+    end)
     toggle:Hide()
 
     wrapper.selectionToggle = toggle
@@ -517,8 +515,8 @@ local function createBar(index, resolvedRow, barCount, rightAlign)
     end
 
     ---@type ItemContainer
-    local itemContainer = CreateFrame("Frame", nil, wrapper,
-        "SecureHandlerAttributeTemplate,SecureHandlerEnterLeaveTemplate")
+    local itemContainer =
+        CreateFrame("Frame", nil, wrapper, "SecureHandlerAttributeTemplate,SecureHandlerEnterLeaveTemplate")
     if rightAlign then
         itemContainer:SetPoint("LEFT", wrapper, "RIGHT", 3, 0)
     else
@@ -528,7 +526,9 @@ local function createBar(index, resolvedRow, barCount, rightAlign)
     itemContainer.buttons = {}
     itemContainer:SetFrameStrata("HIGH")
     itemContainer:Hide()
-    itemContainer:SetAttribute("_onattributechanged", [[
+    itemContainer:SetAttribute(
+        "_onattributechanged",
+        [[
         if name == "foldout" then
             -- For some reason, RegisterAutoHide and UnregisterAutoHide are only available inside the template.
             if value then
@@ -539,7 +539,8 @@ local function createBar(index, resolvedRow, barCount, rightAlign)
                 self:UnregisterAutoHide()
             end
         end
-    ]])
+    ]]
+    )
     wrapper.itemContainer = itemContainer
 
     local containerBg = itemContainer:CreateTexture(nil, "BACKGROUND")
@@ -551,16 +552,20 @@ local function createBar(index, resolvedRow, barCount, rightAlign)
         if buff.item ~= nil then
             if buff.isMultiItem then
                 for _, item in ipairs(buff.item) do
-                    itemContainer.buttons[item.itemID] = createItemBtn(btnIndex, itemContainer, item,
-                        resolvedRow.enchantSlot or item.equipmentSlot)
+                    itemContainer.buttons[item.itemID] =
+                        createItemBtn(btnIndex, itemContainer, item, resolvedRow.enchantSlot or item.equipmentSlot)
                     btnIndex = btnIndex + 1
                 end
             else
-                itemContainer.buttons[buff.item.itemID] = createItemBtn(btnIndex, itemContainer, buff.item,
-                    resolvedRow.enchantSlot or buff.item.equipmentSlot)
+                itemContainer.buttons[buff.item.itemID] = createItemBtn(
+                    btnIndex,
+                    itemContainer,
+                    buff.item,
+                    resolvedRow.enchantSlot or buff.item.equipmentSlot
+                )
                 btnIndex = btnIndex + 1
             end
-        elseif (buff.spell.isUseable) then
+        elseif buff.spell.isUseable then
             itemContainer.buttons[buff.spell.spellID] = createSpellBtn(btnIndex, itemContainer, buff.spell)
             btnIndex = btnIndex + 1
         end
@@ -589,17 +594,20 @@ local function createBar(index, resolvedRow, barCount, rightAlign)
         --- we can't do loops inside the secure template, so we need to create one line here for each container to hide/show per bar
         local showActions = ""
         for i = 1, barCount do
-            showActions = showActions ..
-                string.format("self:GetFrameRef('row_%d'):SetAttribute('foldout', %s);", i, tostring(i == index))
+            showActions = showActions
+                .. string.format("self:GetFrameRef('row_%d'):SetAttribute('foldout', %s);", i, tostring(i == index))
         end
 
         -- show own item container and hide any others on hover
         hoverFrame:SetAttribute("_onenter", showActions)
         -- hide own item container on leave if the mouse is not currently on top of it (if you hover anything but left/right on the icon)
-        hoverFrame:SetAttribute("_onleave",
+        hoverFrame:SetAttribute(
+            "_onleave",
             string.format(
                 "local ic = self:GetFrameRef('row_%d');if ic:IsUnderMouse(true) then return end;ic:SetAttribute('foldout', false)",
-                index))
+                index
+            )
+        )
     end
 
     -- init bar state
@@ -608,7 +616,7 @@ local function createBar(index, resolvedRow, barCount, rightAlign)
         name = "",
         value = 0,
         lastWholeSecond = 0,
-        belowThreshold = nil
+        belowThreshold = nil,
     }
 
     setConstraintsForProtectionBar(wrapper, rightAlign, false)
@@ -659,8 +667,8 @@ local function setBuffContainerSize()
                     wrapper:SetAlpha(1)
                     height = height + ConsumableTrackerConfiguration.rowSize
                 else
-                    wrapper:SetHeight(1)         -- height 0 does not behave well
-                    wrapper:SetAlpha(0)          -- we use alpha 0 over hide as we need OnUpdate to still fire!
+                    wrapper:SetHeight(1) -- height 0 does not behave well
+                    wrapper:SetAlpha(0) -- we use alpha 0 over hide as we need OnUpdate to still fire!
                     enableMouse = false
                     wrapper.itemContainer:Hide() -- hide item container if shown while getting the buff
                 end
@@ -684,7 +692,10 @@ local function setBuffContainerSize()
 end
 
 local function attemptToUpdateVisibleRows()
-    if not ConsumableTrackerConfiguration.onlyShowMissingOrWarning or not ConsumableTrackerAddon.addonState.requiresFrameUpdates then
+    if
+        not ConsumableTrackerConfiguration.onlyShowMissingOrWarning
+        or not ConsumableTrackerAddon.addonState.requiresFrameUpdates
+    then
         return
     end
     if not InCombatLockdown() then
@@ -698,8 +709,10 @@ function ConsumableTrackerAddon:updateState(row, state)
     local wrapper = ConsumableTrackerAddon.addonState.bars[row]
     local bar = wrapper.bar
 
-    if (state.name ~= nil and state.name ~= wrapper.state.name)
-        or (state.itemCount ~= nil and state.itemCount ~= wrapper.state.itemCount) then
+    if
+        (state.name ~= nil and state.name ~= wrapper.state.name)
+        or (state.itemCount ~= nil and state.itemCount ~= wrapper.state.itemCount)
+    then
         local count, name = state.itemCount or wrapper.state.itemCount, state.name or wrapper.state.name
         if count then
             bar.text:SetText(string.format("%s (%d)", name, count))
@@ -774,24 +787,30 @@ function ConsumableTrackerAddon:updateState(row, state)
             wrapper.absorbBar.durationText:SetText(tostring(value))
             wrapper.absorbBar:SetScript("OnEnter", function(s)
                 GameTooltip:SetOwner(s, "ANCHOR_CURSOR_RIGHT")
-                GameTooltip:SetText(string.format("%s %s\n\n%s %d\n%s ~%d\n%s %d",
-                    utils.EncapsulateIconString(wrapper.state.icon, 14),
-                    wrapper.state.name,
-                    utils.EncapsulateStringInColor("Absorbed:", { r = 1, g = 1, b = 1 }),
-                    max(0, wrapper.state.protection.absorbed),
-                    utils.EncapsulateStringInColor("Remaining:", { r = 1, g = 1, b = 1 }),
-                    value,
-                    utils.EncapsulateStringInColor("Max:", { r = 1, g = 1, b = 1 }),
-                    wrapper.state.protection.max
-                ))
+                GameTooltip:SetText(
+                    string.format(
+                        "%s %s\n\n%s %d\n%s ~%d\n%s %d",
+                        utils.EncapsulateIconString(wrapper.state.icon, 14),
+                        wrapper.state.name,
+                        utils.EncapsulateStringInColor("Absorbed:", { r = 1, g = 1, b = 1 }),
+                        max(0, wrapper.state.protection.absorbed),
+                        utils.EncapsulateStringInColor("Remaining:", { r = 1, g = 1, b = 1 }),
+                        value,
+                        utils.EncapsulateStringInColor("Max:", { r = 1, g = 1, b = 1 }),
+                        wrapper.state.protection.max
+                    )
+                )
                 GameTooltip:Show()
             end)
             wrapper.absorbBar:SetScript("OnLeave", function()
                 GameTooltip:Hide()
             end)
             wrapper.state.lastWholeSecond = 0 -- triggers immediate update in the duration OnUpdate if only protection was updated.
-            setConstraintsForProtectionBar(wrapper, ConsumableTrackerConfiguration.rightAlign,
-                ConsumableTrackerConfiguration.protectionPotionMode == 'both')
+            setConstraintsForProtectionBar(
+                wrapper,
+                ConsumableTrackerConfiguration.rightAlign,
+                ConsumableTrackerConfiguration.protectionPotionMode == "both"
+            )
         else
             wrapper.absorbBar:SetMinMaxValues(0, 0)
             wrapper.absorbBar:SetValue(0)
@@ -802,10 +821,16 @@ function ConsumableTrackerAddon:updateState(row, state)
         end
     end
 
-    if state.duration ~= nil and (wrapper.state.duration == nil or (
-            state.duration.duration ~= wrapper.state.duration.duration
-            or state.duration.expirationTime ~= wrapper.state.duration.expirationTime
-        )) then
+    if
+        state.duration ~= nil
+        and (
+            wrapper.state.duration == nil
+            or (
+                state.duration.duration ~= wrapper.state.duration.duration
+                or state.duration.expirationTime ~= wrapper.state.duration.expirationTime
+            )
+        )
+    then
         wrapper.state.duration = state.duration
         ---@param b BuffStatusBar
         ---@param remainingWholeSeconds integer
@@ -842,21 +867,26 @@ function ConsumableTrackerAddon:updateState(row, state)
             local resolvedRow = ConsumableTrackerAddon.addonState.resolvedConfiguration[row]
 
             -- Determine warning level, either explicit per row or option default.
-            local configuredWarningLevel = resolvedRow.warning or
-                ConsumableTrackerConfiguration.remainingTimeWarning
+            local configuredWarningLevel = resolvedRow.warning or ConsumableTrackerConfiguration.remainingTimeWarning
 
             local value, warningLevel
             if chargesPercentage > 0 and chargesPercentage < durationPercentage then
-                b.durationText:SetText(string.format("%d/%d", wrapper.state.charges.remaining,
-                    wrapper.state.charges.maximum))
-                value, warningLevel = chargesPercentage,
-                (configuredWarningLevel / duration) * wrapper.state.charges.maximum
+                b.durationText:SetText(
+                    string.format("%d/%d", wrapper.state.charges.remaining, wrapper.state.charges.maximum)
+                )
+                value, warningLevel =
+                    chargesPercentage, (configuredWarningLevel / duration) * wrapper.state.charges.maximum
                 warnRemainingCharges = true
-            elseif haveProtectionPotion
+            elseif
+                haveProtectionPotion
                 and (
-                    (protectionPercentage < durationPercentage and ConsumableTrackerConfiguration.protectionPotionMode == 'auto')
-                    or ConsumableTrackerConfiguration.protectionPotionMode == 'amount'
-                ) then
+                    (
+                        protectionPercentage < durationPercentage
+                        and ConsumableTrackerConfiguration.protectionPotionMode == "auto"
+                    )
+                    or ConsumableTrackerConfiguration.protectionPotionMode == "amount"
+                )
+            then
                 b.durationText:SetText(tostring(dmgRemaining))
                 value, warningLevel = protectionPercentage, ConsumableTrackerConfiguration.protectionPortionWarning
             else
@@ -866,44 +896,73 @@ function ConsumableTrackerAddon:updateState(row, state)
             b:SetValue(value)
 
             --We have this out here as we want to do this for all protection potion modes, not just (auto + lower percentage) and amount.
-            warnRemainingDamage = haveProtectionPotion and protectionPercentage <= ConsumableTrackerConfiguration.protectionPortionWarning
+            warnRemainingDamage = haveProtectionPotion
+                and protectionPercentage <= ConsumableTrackerConfiguration.protectionPortionWarning
             local belowThreshold = value <= warningLevel or warnRemainingDamage
             if belowThreshold and not wrapper.state.belowThreshold then
                 -- For buffs that are shorter or equalto the warning level at full duration, we don't emit a warning or sound,
                 -- but we still want to show it if required, so we check this in here!
                 if duration > configuredWarningLevel then
                     -- prevent triggering audio and text warnings when closing settings.
-                    if ns.settingsClosedAt < t - 0.1 and ConsumableTrackerAddon.addonState.resolvedConfiguration[row].isSelected then
-                        if ConsumableTrackerAddon.frames.mainConsumablesContainer:IsShown()
+                    if
+                        ns.settingsClosedAt < t - 0.1
+                        and ConsumableTrackerAddon.addonState.resolvedConfiguration[row].isSelected
+                    then
+                        if
+                            ConsumableTrackerAddon.frames.mainConsumablesContainer:IsShown()
                             and ConsumableTrackerConfiguration.playWarningAudio
                             and ConsumableTrackerConfiguration.alarmSound
-                            and #ConsumableTrackerConfiguration.alarmSound > 0 then
+                            and #ConsumableTrackerConfiguration.alarmSound > 0
+                        then
                             -- prevent playing sounds too close to each other.
-                            if ConsumableTrackerAddon.addonState.lastSoundPlayed == 0 or t - ConsumableTrackerAddon.addonState.lastSoundPlayed > 0.3 then
-                                PlaySoundFile(ConsumableTrackerConfiguration.alarmSound,
-                                    ConsumableTrackerConfiguration.alarmChannel)
+                            if
+                                ConsumableTrackerAddon.addonState.lastSoundPlayed == 0
+                                or t - ConsumableTrackerAddon.addonState.lastSoundPlayed > 0.3
+                            then
+                                PlaySoundFile(
+                                    ConsumableTrackerConfiguration.alarmSound,
+                                    ConsumableTrackerConfiguration.alarmChannel
+                                )
                                 ConsumableTrackerAddon.addonState.lastSoundPlayed = t
                             end
                         end
                         if ConsumableTrackerConfiguration.warnInChat then
-                            local colorRed, colorSpell = { r = 1, g = 0.4, b = 0.4 },
-                                { r = 50 / 255, g = 177 / 255, b = 212 / 255 }
+                            local colorRed, colorSpell =
+                                { r = 1, g = 0.4, b = 0.4 }, { r = 50 / 255, g = 177 / 255, b = 212 / 255 }
 
                             if warnRemainingCharges then
-                                utils.PrintWarningText(string.format("%s %s has only %s charges remaining.",
-                                    utils.EncapsulateIconString(wrapper.state.icon, 12),
-                                    utils.EncapsulateStringInColor(wrapper.state.name, colorSpell),
-                                    utils.EncapsulateStringInColor(tostring(wrapper.state.charges.remaining), colorRed)))
+                                utils.PrintWarningText(
+                                    string.format(
+                                        "%s %s has only %s charges remaining.",
+                                        utils.EncapsulateIconString(wrapper.state.icon, 12),
+                                        utils.EncapsulateStringInColor(wrapper.state.name, colorSpell),
+                                        utils.EncapsulateStringInColor(
+                                            tostring(wrapper.state.charges.remaining),
+                                            colorRed
+                                        )
+                                    )
+                                )
                             elseif warnRemainingDamage then
-                                utils.PrintWarningText(string.format("%s %s has only %s damage remaining.",
-                                    utils.EncapsulateIconString(wrapper.state.icon, 12),
-                                    utils.EncapsulateStringInColor(wrapper.state.name, colorSpell),
-                                    utils.EncapsulateStringInColor(tostring(dmgRemaining), colorRed)))
+                                utils.PrintWarningText(
+                                    string.format(
+                                        "%s %s has only %s damage remaining.",
+                                        utils.EncapsulateIconString(wrapper.state.icon, 12),
+                                        utils.EncapsulateStringInColor(wrapper.state.name, colorSpell),
+                                        utils.EncapsulateStringInColor(tostring(dmgRemaining), colorRed)
+                                    )
+                                )
                             else
-                                utils.PrintWarningText(string.format("%s %s is running out in %s.",
-                                    utils.EncapsulateIconString(wrapper.state.icon, 12),
-                                    utils.EncapsulateStringInColor(wrapper.state.name, colorSpell),
-                                    utils.EncapsulateStringInColor(utils.FormatDuration(remainingWholeSeconds), colorRed)))
+                                utils.PrintWarningText(
+                                    string.format(
+                                        "%s %s is running out in %s.",
+                                        utils.EncapsulateIconString(wrapper.state.icon, 12),
+                                        utils.EncapsulateStringInColor(wrapper.state.name, colorSpell),
+                                        utils.EncapsulateStringInColor(
+                                            utils.FormatDuration(remainingWholeSeconds),
+                                            colorRed
+                                        )
+                                    )
+                                )
                             end
                         end
                     end
@@ -920,11 +979,7 @@ function ConsumableTrackerAddon:updateState(row, state)
                 end
             elseif not belowThreshold and wrapper.state.belowThreshold ~= false then
                 -- change back to green if we were in the yellow on previous value
-                bar:SetStatusBarColor(
-                    utils.ActiveBarColor.r,
-                    utils.ActiveBarColor.g,
-                    utils.ActiveBarColor.b
-                )
+                bar:SetStatusBarColor(utils.ActiveBarColor.r, utils.ActiveBarColor.g, utils.ActiveBarColor.b)
                 resolvedRow.isMissingOrBelowWarning = false
                 ConsumableTrackerAddon.addonState.requiresFrameUpdates = true
                 if updateFrames then
@@ -940,8 +995,8 @@ function ConsumableTrackerAddon:updateState(row, state)
         -- Set min/max must go before SetValue, or it doesn't render right.
         bar:SetMinMaxValues(0, 100)
         -- Remaining time cannot exceed total duration. This happens sometimes with ceil.
-        wrapper.state.lastWholeSecond = min(wrapper.state.duration.duration,
-            math.ceil(wrapper.state.duration.expirationTime - GetTime()))
+        wrapper.state.lastWholeSecond =
+            min(wrapper.state.duration.duration, math.ceil(wrapper.state.duration.expirationTime - GetTime()))
         onUpdate(bar, wrapper.state.lastWholeSecond, false) -- run script immediately
         bar:SetScript("OnUpdate", function(s)
             local timeLeft = math.ceil(wrapper.state.duration.expirationTime - GetTime())
@@ -954,11 +1009,7 @@ function ConsumableTrackerAddon:updateState(row, state)
         bar.durationText:Show()
     elseif state.fullBar ~= nil then
         bar:SetScript("OnUpdate", nil)
-        bar:SetStatusBarColor(
-            utils.ActiveBarColor.r,
-            utils.ActiveBarColor.g,
-            utils.ActiveBarColor.b
-        )
+        bar:SetStatusBarColor(utils.ActiveBarColor.r, utils.ActiveBarColor.g, utils.ActiveBarColor.b)
         bar:SetMinMaxValues(0, 1)
         bar:SetValue(state.fullBar and 1 or 0)
         bar.durationText:Hide()
@@ -988,11 +1039,9 @@ local function reanchorMainContainer()
     local parentCenterX, parentCenterY = mainConsumablesContainer:GetParent():GetCenter()
     local x, y
     if ConsumableTrackerConfiguration.mainAnchor == "TOPLEFT" then
-        x, y = mainConsumablesContainer:GetLeft() - parentCenterX,
-            mainConsumablesContainer:GetTop() - parentCenterY
+        x, y = mainConsumablesContainer:GetLeft() - parentCenterX, mainConsumablesContainer:GetTop() - parentCenterY
     else
-        x, y = mainConsumablesContainer:GetLeft() - parentCenterX,
-            mainConsumablesContainer:GetBottom() - parentCenterY
+        x, y = mainConsumablesContainer:GetLeft() - parentCenterX, mainConsumablesContainer:GetBottom() - parentCenterY
     end
     mainConsumablesContainer:ClearAllPoints()
     mainConsumablesContainer:SetPoint(ConsumableTrackerConfiguration.mainAnchor, UIParent, "CENTER", x, y)
@@ -1153,7 +1202,9 @@ function ConsumableTrackerAddon:ShowSettingsDropdownMenu()
     ---@param _ any
     ---@param level integer
     local function InitMenu(_, level)
-        if level ~= 1 then return end
+        if level ~= 1 then
+            return
+        end
 
         local title = UIDropDownMenu_CreateInfo()
         title.text = "ConsumableTracker"
@@ -1252,7 +1303,7 @@ local function resetBuff(row)
         icon = icon,
         textColor = textColor,
         protection = { average = 0, min = 0, max = 0, absorbed = 0 },
-        desaturateIcon = false
+        desaturateIcon = false,
     }
 
     -- Only update itemCount if we have one for the key, otherwise nil
@@ -1268,13 +1319,16 @@ end
 ---@param chargesOnly boolean
 ---@return table<integer,true>
 local function checkEnchants(chargesOnly)
-    if next(ConsumableTrackerAddon.addonState.enchantIdIdToResolvedBuff[utils.ENCHANT_SLOT_MAINHAND]) == nil
-        and next(ConsumableTrackerAddon.addonState.enchantIdIdToResolvedBuff[utils.ENCHANT_SLOT_OFFHAND]) == nil then
+    if
+        next(ConsumableTrackerAddon.addonState.enchantIdIdToResolvedBuff[utils.ENCHANT_SLOT_MAINHAND]) == nil
+        and next(ConsumableTrackerAddon.addonState.enchantIdIdToResolvedBuff[utils.ENCHANT_SLOT_OFFHAND]) == nil
+    then
         -- No enchants mapped, nothing to do.
         return {}
     end
 
-    local hasMh, mhExpiration, mhCharges, mhEnchantId, hasOh, ohExpiration, ohCharges, ohEnchantId = GetWeaponEnchantInfo()
+    local hasMh, mhExpiration, mhCharges, mhEnchantId, hasOh, ohExpiration, ohCharges, ohEnchantId =
+        GetWeaponEnchantInfo()
 
     if chargesOnly and (not hasMh or mhCharges == 0) and (not hasOh or ohCharges == 0) then
         return {} -- return value ignored here.
@@ -1290,23 +1344,25 @@ local function checkEnchants(chargesOnly)
         return GetTime() + (msExpiration / 1000)
     end
 
-    if (hasMh or hasOh) then
+    if hasMh or hasOh then
         for slot, map in pairs(ConsumableTrackerAddon.addonState.enchantIdIdToResolvedBuff) do
             for enchantId, data in pairs(map) do
-                if (slot == utils.ENCHANT_SLOT_MAINHAND and enchantId == mhEnchantId)
-                    or (slot == utils.ENCHANT_SLOT_OFFHAND and enchantId == ohEnchantId) then
+                if
+                    (slot == utils.ENCHANT_SLOT_MAINHAND and enchantId == mhEnchantId)
+                    or (slot == utils.ENCHANT_SLOT_OFFHAND and enchantId == ohEnchantId)
+                then
                     -- used to prevent resetting updated rows after this function.
                     foundEnchantsAtRows[data.row] = true
 
                     ---@type PoisonCharges
                     local charges = {
                         remaining = slot == utils.ENCHANT_SLOT_MAINHAND and mhCharges or ohCharges,
-                        maximum = (data.enchant and data.enchant.charges) or 0
+                        maximum = (data.enchant and data.enchant.charges) or 0,
                     }
 
                     if chargesOnly then
                         ConsumableTrackerAddon:updateState(data.row, {
-                            charges = charges
+                            charges = charges,
                         })
                     else
                         ---@type StateUpdate
@@ -1315,13 +1371,11 @@ local function checkEnchants(chargesOnly)
                             duration = {
                                 duration = data.enchant.duration * 60, -- provided in minutes
                                 expirationTime = convertExpiration(
-                                    slot == utils.ENCHANT_SLOT_MAINHAND
-                                    and mhExpiration
-                                    or ohExpiration
-                                )
+                                    slot == utils.ENCHANT_SLOT_MAINHAND and mhExpiration or ohExpiration
+                                ),
                             },
                             textColor = { r = 1, g = 1, b = 1 },
-                            desaturateIcon = false
+                            desaturateIcon = false,
                         }
                         if data.item then
                             -- Use the name and icon of the applied item
@@ -1414,8 +1468,8 @@ local function countItems()
 
             -- Skip rows with active buffs/enchants
             if not rowsWithActiveBuffs[row] then
-                local icon, name, textColor, hasUseableSpell = determineIconForNonActiveSpell(ConsumableTrackerAddon.addonState
-                    .resolvedConfiguration[row])
+                local icon, name, textColor, hasUseableSpell =
+                    determineIconForNonActiveSpell(ConsumableTrackerAddon.addonState.resolvedConfiguration[row])
                 state.name = name
                 state.icon = icon
                 state.textColor = textColor
@@ -1437,8 +1491,8 @@ local function setBuffTimer(resolvedBuff, auraData)
     local spellId = resolvedBuff.spell.spellID
     local multiItemIcon, multiItemName
     if resolvedBuff.isMultiItem then
-        multiItemIcon, multiItemName = determineIconForNonActiveSpell(
-            ConsumableTrackerAddon.addonState.resolvedConfiguration[resolvedBuff.row])
+        multiItemIcon, multiItemName =
+            determineIconForNonActiveSpell(ConsumableTrackerAddon.addonState.resolvedConfiguration[resolvedBuff.row])
     end
     local computed = ns.Pure.ComputeBuffState(resolvedBuff, auraData, {
         protectionPots = ConsumableTrackerAddon.protectionPots,
@@ -1568,18 +1622,24 @@ end
 
 ---@param btn BarButton
 local function refreshButtonCooldown(btn)
-    if not btn.cooldown then return end
+    if not btn.cooldown then
+        return
+    end
 
     local item = btn:GetAttribute("item")
     if item then
         local itemAsNumber = tonumber(item)
-        if not itemAsNumber then return end
+        if not itemAsNumber then
+            return
+        end
         applyCooldown(btn.cooldown, C_Container.GetItemCooldown(itemAsNumber))
         return
     end
 
     local spell = btn:GetAttribute("spell")
-    if not spell then return end
+    if not spell then
+        return
+    end
     applyCooldown(btn.cooldown, GetSpellCooldown(spell))
 end
 
@@ -1659,8 +1719,8 @@ end
 
 ---@param ignoreItemError boolean
 local function init(ignoreItemError)
-    local loadResult, configuration, errorDescription = ConsumableTrackerAddon:ValidateConfiguration(ignoreItemError,
-        ConsumableTrackerConfiguration.trackedBuffs)
+    local loadResult, configuration, errorDescription =
+        ConsumableTrackerAddon:ValidateConfiguration(ignoreItemError, ConsumableTrackerConfiguration.trackedBuffs)
 
     if InCombatLockdown() then
         ConsumableTrackerAddon.addonState.initAfterCombatEnds = true
@@ -1697,10 +1757,10 @@ local function initConfig()
 
         if loadedConfigVersion < 2 then
             for _, k in ipairs(ConsumableTrackerConfiguration.trackedBuffs) do
-                if k.enchant == 'mainhand' then
-                    k.slot = 'mainhand'
-                elseif k.enchant == 'offhand' then
-                    k.slot = 'offhand'
+                if k.enchant == "mainhand" then
+                    k.slot = "mainhand"
+                elseif k.enchant == "offhand" then
+                    k.slot = "offhand"
                 end
                 ---@diagnostic disable-next-line: inject-field
                 k.enchant = nil
@@ -1719,10 +1779,10 @@ local function initConfig()
                 ConsumableTrackerConfiguration.showIdOnTooltip = true
             end
             if not ConsumableTrackerConfiguration.initialProtectionValue then
-                ConsumableTrackerConfiguration.initialProtectionValue = 'avg'
+                ConsumableTrackerConfiguration.initialProtectionValue = "avg"
             end
             if not ConsumableTrackerConfiguration.protectionPotionMode then
-                ConsumableTrackerConfiguration.protectionPotionMode = 'both'
+                ConsumableTrackerConfiguration.protectionPotionMode = "both"
             end
             if not ConsumableTrackerConfiguration.protectionPortionWarning then
                 ConsumableTrackerConfiguration.protectionPortionWarning = 40
@@ -1741,11 +1801,11 @@ local function initConfig()
         end
         if loadedConfigVersion < 7 then
             if not ConsumableTrackerConfiguration.mainVisibility then
-                ConsumableTrackerConfiguration.mainVisibility = 'always'
+                ConsumableTrackerConfiguration.mainVisibility = "always"
             end
             if not ConsumableTrackerConfiguration.minimap then
                 ConsumableTrackerConfiguration.minimap = {
-                    hide = false
+                    hide = false,
                 }
             end
         end
@@ -1769,18 +1829,18 @@ local function initConfig()
             mainAnchor = "TOPLEFT",
             rowSize = 17,
             warnInChat = true,
-            protectionPotionMode = 'both',
-            initialProtectionValue = 'avg',
+            protectionPotionMode = "both",
+            initialProtectionValue = "avg",
             protectionPortionWarning = 40,
             itemIconSize = 30,
             trackedBuffs = ConsumableTrackerAddon:BuildDefaultConfig(),
             onlyShowMissingOrWarning = false,
             version = currentConfigVersion,
-            mainVisibility = 'always',
+            mainVisibility = "always",
             lockTracker = false,
             minimap = {
-                hide = false
-            }
+                hide = false,
+            },
         }
 
         ConsumableTrackerConfiguration = sample
@@ -1950,11 +2010,19 @@ function ConsumableTrackerAddon:OnInitialize()
         OnTooltipShow = function(tooltip)
             tooltip:AddLine(string.format("%s %s", addonName, C_AddOns.GetAddOnMetadata(addonName, "Version")))
             tooltip:AddLine("")
-            tooltip:AddLine(string.format("%s | Open consumable configuration",
-                utils.EncapsulateStringInColor("Left-click", { r = 0, g = 1, b = 1 })))
-            tooltip:AddLine(string.format("%s | Open addon settings",
-                utils.EncapsulateStringInColor("Right-click", { r = 0, g = 1, b = 1 })))
-        end
+            tooltip:AddLine(
+                string.format(
+                    "%s | Open consumable configuration",
+                    utils.EncapsulateStringInColor("Left-click", { r = 0, g = 1, b = 1 })
+                )
+            )
+            tooltip:AddLine(
+                string.format(
+                    "%s | Open addon settings",
+                    utils.EncapsulateStringInColor("Right-click", { r = 0, g = 1, b = 1 })
+                )
+            )
+        end,
     })
 
     LDBIcon:Register("MyAddon", minimapButton, ConsumableTrackerConfiguration.minimap)
@@ -1978,7 +2046,7 @@ function ConsumableTrackerAddon:OnInitialize()
         onlyShowMissingOrWarning = ConsumableTrackerConfiguration.onlyShowMissingOrWarning,
         mainAnchor = ConsumableTrackerConfiguration.mainAnchor,
         mainVisibility = ConsumableTrackerConfiguration.mainVisibility,
-        lockTracker = ConsumableTrackerConfiguration.lockTracker
+        lockTracker = ConsumableTrackerConfiguration.lockTracker,
     }
 
     -- default to first sound; can take this away in later version
@@ -2007,12 +2075,11 @@ function ConsumableTrackerAddon:OnInitialize()
                         type = "select",
                         style = "dropdown",
                         name = "Visibility",
-                        desc =
-                        "When to show the addon. If the addon is hidden, alerts will not fire either.\n\nType '/ct show' to bring the addon back without being in a group.\n\nType '/ct settings' to bring up the settings.",
+                        desc = "When to show the addon. If the addon is hidden, alerts will not fire either.\n\nType '/ct show' to bring the addon back without being in a group.\n\nType '/ct settings' to bring up the settings.",
                         values = {
-                            ['always'] = "Always show",
-                            ['raid_party'] = "Show in party or raid",
-                            ['raid'] = "Show in raid",
+                            ["always"] = "Always show",
+                            ["raid_party"] = "Show in party or raid",
+                            ["raid"] = "Show in raid",
                         },
                         get = function()
                             return selectedUnappliedSettings.mainVisibility
@@ -2020,7 +2087,7 @@ function ConsumableTrackerAddon:OnInitialize()
                         set = function(_, value)
                             ---@cast value 'always'|'raid'|'raid_party'
                             selectedUnappliedSettings.mainVisibility = value
-                        end
+                        end,
                     },
                     hideInCombat = {
                         order = 5,
@@ -2032,20 +2099,19 @@ function ConsumableTrackerAddon:OnInitialize()
                         end,
                         set = function(_, value)
                             selectedUnappliedSettings.hideInCombat = value
-                        end
+                        end,
                     },
                     onlyShowMissing = {
                         order = 6,
                         type = "toggle",
                         name = "Hide active buffs",
-                        desc =
-                        "Hides bars for buffs you already have that are above their warning threshold. Note that these bars will not show or hide during combat; the bars will update when you exit combat.",
+                        desc = "Hides bars for buffs you already have that are above their warning threshold. Note that these bars will not show or hide during combat; the bars will update when you exit combat.",
                         get = function()
                             return selectedUnappliedSettings.onlyShowMissingOrWarning
                         end,
                         set = function(_, value)
                             selectedUnappliedSettings.onlyShowMissingOrWarning = value
-                        end
+                        end,
                     },
                     lockTracker = {
                         order = 6.5,
@@ -2057,14 +2123,13 @@ function ConsumableTrackerAddon:OnInitialize()
                         end,
                         set = function(_, value)
                             selectedUnappliedSettings.lockTracker = value
-                        end
+                        end,
                     },
                     keybind = {
                         order = 7,
                         type = "keybinding",
                         name = "Collapse Keybinding",
-                        desc =
-                        "Sets a keybind for collapsing/expanding the buff container. Note that this cannot be done in combat.",
+                        desc = "Sets a keybind for collapsing/expanding the buff container. Note that this cannot be done in combat.",
                         get = function()
                             return getKeybind()
                         end,
@@ -2082,7 +2147,7 @@ function ConsumableTrackerAddon:OnInitialize()
                         end,
                         set = function(_, value)
                             selectedUnappliedSettings.showIdOnTooltip = value
-                        end
+                        end,
                     },
                     sizeAnchorHeader = {
                         order = 11,
@@ -2110,7 +2175,7 @@ function ConsumableTrackerAddon:OnInitialize()
                         set = function(_, value)
                             ---@cast value integer
                             selectedUnappliedSettings.rowSize = value
-                        end
+                        end,
                     },
                     itemIconSize = {
                         order = 20,
@@ -2126,15 +2191,14 @@ function ConsumableTrackerAddon:OnInitialize()
                         set = function(_, value)
                             ---@cast value integer
                             selectedUnappliedSettings.itemIconSize = value
-                        end
+                        end,
                     },
                     alignment = {
                         order = 21,
                         type = "select",
                         style = "dropdown",
                         name = "Icon Anchor",
-                        desc =
-                        "Whether to anchor icons and the foldout-menu to the left or right of the buff duration bars.",
+                        desc = "Whether to anchor icons and the foldout-menu to the left or right of the buff duration bars.",
                         values = {
                             [0] = "Left",
                             [1] = "Right",
@@ -2145,15 +2209,14 @@ function ConsumableTrackerAddon:OnInitialize()
                         set = function(_, value)
                             ---@cast value integer
                             selectedUnappliedSettings.rightAlign = value > 0 and true or false
-                        end
+                        end,
                     },
                     mainAnchor = {
                         order = 22,
                         type = "select",
                         style = "dropdown",
                         name = "Main Anchor",
-                        desc =
-                        "Whether to anchor the main container frame at its top or bottom.\n\nIf anchored at the bottom, the frame will collapse downwards and grow upwards.\n\nIf anchored at the top, the frame will collapse upwards and grow downwards.",
+                        desc = "Whether to anchor the main container frame at its top or bottom.\n\nIf anchored at the bottom, the frame will collapse downwards and grow upwards.\n\nIf anchored at the top, the frame will collapse upwards and grow downwards.",
                         values = {
                             ["TOPLEFT"] = "Top",
                             ["BOTTOMLEFT"] = "Bottom",
@@ -2164,7 +2227,7 @@ function ConsumableTrackerAddon:OnInitialize()
                         set = function(_, value)
                             ---@cast value 'TOPLEFT'|'BOTTOMLEFT'
                             selectedUnappliedSettings.mainAnchor = value
-                        end
+                        end,
                     },
                     protectionPotionsHeader = {
                         order = 23,
@@ -2177,12 +2240,11 @@ function ConsumableTrackerAddon:OnInitialize()
                         type = "select",
                         style = "dropdown",
                         name = "Assumed Protection Potion Value",
-                        desc =
-                        "The absorb value to assume a protection potion grants, which will used to indicate the amount remaining. There is no way to determine the value; we only know the minimum and maximum.",
+                        desc = "The absorb value to assume a protection potion grants, which will used to indicate the amount remaining. There is no way to determine the value; we only know the minimum and maximum.",
                         values = {
                             ["min"] = "Minimum",
                             ["avg"] = "Average",
-                            ["max"] = "Maximum"
+                            ["max"] = "Maximum",
                         },
                         get = function()
                             return selectedUnappliedSettings.initialProtectionValue
@@ -2190,19 +2252,18 @@ function ConsumableTrackerAddon:OnInitialize()
                         set = function(_, value)
                             ---@cast value 'min'|'avg'|'max'
                             selectedUnappliedSettings.initialProtectionValue = value
-                        end
+                        end,
                     },
                     protectionMode = {
                         order = 25,
                         type = "select",
                         style = "dropdown",
                         name = "Protection Potion Display",
-                        desc =
-                        "Whether to display time remaining, estimated absorb remaining or a combination for protection potions. If you select automatic, the proportionally lower value between duration and remaining damage will be displayed.",
+                        desc = "Whether to display time remaining, estimated absorb remaining or a combination for protection potions. If you select automatic, the proportionally lower value between duration and remaining damage will be displayed.",
                         values = {
                             ["auto"] = "Automatic",
                             ["amount"] = "Amount",
-                            ["both"] = "Both"
+                            ["both"] = "Both",
                         },
                         get = function()
                             return selectedUnappliedSettings.protectionPotionMode
@@ -2210,8 +2271,8 @@ function ConsumableTrackerAddon:OnInitialize()
                         set = function(_, value)
                             ---@cast value 'auto'|'amount'|'both'
                             selectedUnappliedSettings.protectionPotionMode = value
-                        end
-                    }
+                        end,
+                    },
                 },
             },
             sounds = {
@@ -2229,14 +2290,13 @@ function ConsumableTrackerAddon:OnInitialize()
                         order = 31,
                         type = "toggle",
                         name = "Print Warning to Chat",
-                        desc =
-                        "Whether to print a warning in the chat when a buff reaches the defined warning threshold.",
+                        desc = "Whether to print a warning in the chat when a buff reaches the defined warning threshold.",
                         get = function()
                             return selectedUnappliedSettings.warnInChat
                         end,
                         set = function(_, value)
                             selectedUnappliedSettings.warnInChat = value
-                        end
+                        end,
                     },
                     spacer2 = {
                         order = 32,
@@ -2248,8 +2308,7 @@ function ConsumableTrackerAddon:OnInitialize()
                         order = 33,
                         type = "range",
                         name = "Protection Potion Warning %",
-                        desc =
-                        "The percentage at which to warn about expiring protection potions when displaying amount instead of duration.",
+                        desc = "The percentage at which to warn about expiring protection potions when displaying amount instead of duration.",
                         min = 0,
                         max = 90,
                         step = 1,
@@ -2258,7 +2317,7 @@ function ConsumableTrackerAddon:OnInitialize()
                         end,
                         set = function(_, value)
                             selectedUnappliedSettings.protectionPortionWarning = value
-                        end
+                        end,
                     },
                     warningDuration = {
                         order = 34,
@@ -2267,8 +2326,7 @@ function ConsumableTrackerAddon:OnInitialize()
                         max = 600,
                         step = 1,
                         name = "Duration Warning Threshold",
-                        desc =
-                        "The threshold at which to color a row yellow and optionally emit a sound or text warning, given in remaining seconds. Set to 0 to disable. This can be overridden per buff by specifying a 'warning' property in the configuration.",
+                        desc = "The threshold at which to color a row yellow and optionally emit a sound or text warning, given in remaining seconds. Set to 0 to disable. This can be overridden per buff by specifying a 'warning' property in the configuration.",
                         get = function()
                             return selectedUnappliedSettings.remainingTimeWarning
                         end,
@@ -2276,7 +2334,7 @@ function ConsumableTrackerAddon:OnInitialize()
                             if ns.utils.ValidateInteger(value) then
                                 selectedUnappliedSettings.remainingTimeWarning = value
                             end
-                        end
+                        end,
                     },
 
                     --[[  warningColor = {
@@ -2308,7 +2366,7 @@ function ConsumableTrackerAddon:OnInitialize()
                         end,
                         set = function(_, value)
                             selectedUnappliedSettings.playWarningAudio = value
-                        end
+                        end,
                     },
                     spacer3 = {
                         order = 141,
@@ -2345,7 +2403,7 @@ function ConsumableTrackerAddon:OnInitialize()
                             if #value > 0 then
                                 PlaySoundFile(value, selectedUnappliedSettings.alarmChannel)
                             end
-                        end
+                        end,
                     },
                     channel = {
                         order = 160,
@@ -2369,37 +2427,41 @@ function ConsumableTrackerAddon:OnInitialize()
                         set = function(_, value)
                             selectedUnappliedSettings.alarmChannel = value
                             if #selectedUnappliedSettings.alarmSound > 0 then
-                                PlaySoundFile(selectedUnappliedSettings.alarmSound,
-                                    selectedUnappliedSettings.alarmChannel)
+                                PlaySoundFile(
+                                    selectedUnappliedSettings.alarmSound,
+                                    selectedUnappliedSettings.alarmChannel
+                                )
                             end
-                        end
+                        end,
                     },
                     soudDescription = {
                         order = 170,
                         type = "description",
-                        name =
-                        "The warning sound is played when a buff or consumable crosses the warning threshold. The sound is played only once per buff.",
+                        name = "The warning sound is played when a buff or consumable crosses the warning threshold. The sound is played only once per buff.",
                         width = "full",
                     },
                 },
-            }
-        }
+            },
+        },
     }
 
     ConsumableTrackerAddon.frames = buildMainContainers()
     setBuffContainerSize()
 
     AC:RegisterOptionsTable("ConsumableTracker", options)
-    ConsumableTrackerAddon.frames.optionsFrame, ConsumableTrackerAddon.frames.optionsFrameId = ACD:AddToBlizOptions("ConsumableTracker")
+    ConsumableTrackerAddon.frames.optionsFrame, ConsumableTrackerAddon.frames.optionsFrameId =
+        ACD:AddToBlizOptions("ConsumableTracker")
     ConsumableTrackerAddon.frames.optionsFrame:HookScript("OnHide", function()
         self:UpdateSettingsOnClose()
     end)
 
     -- Legacy anchoring logic
     if ConsumableTrackerWindowPosition.anchor then
-        if ConsumableTrackerWindowPosition.anchor == "BOTTOM"
+        if
+            ConsumableTrackerWindowPosition.anchor == "BOTTOM"
             or ConsumableTrackerWindowPosition.anchor == "BOTTOMLEFT"
-            or ConsumableTrackerWindowPosition.anchor == "BOTTOMRIGHT" then
+            or ConsumableTrackerWindowPosition.anchor == "BOTTOMRIGHT"
+        then
             ConsumableTrackerConfiguration.mainAnchor = "BOTTOMLEFT"
             selectedUnappliedSettings.mainAnchor = ConsumableTrackerConfiguration.mainAnchor
         end
@@ -2407,8 +2469,13 @@ function ConsumableTrackerAddon:OnInitialize()
         ConsumableTrackerWindowPosition.y = 0
         ConsumableTrackerWindowPosition.anchor = nil
     end
-    ConsumableTrackerAddon.frames.mainConsumablesContainer:SetPoint(ConsumableTrackerConfiguration.mainAnchor, UIParent, "CENTER",
-        ConsumableTrackerWindowPosition.x, ConsumableTrackerWindowPosition.y)
+    ConsumableTrackerAddon.frames.mainConsumablesContainer:SetPoint(
+        ConsumableTrackerConfiguration.mainAnchor,
+        UIParent,
+        "CENTER",
+        ConsumableTrackerWindowPosition.x,
+        ConsumableTrackerWindowPosition.y
+    )
     ConsumableTrackerAddon.frames.mainConsumablesContainer:SetWidth(ConsumableTrackerWindowPosition.width or 190)
     determineVisibility()
 end
@@ -2453,7 +2520,12 @@ function ConsumableTrackerAddon:SlashCommand(msg)
             ConsumableTrackerConfiguration.trackedBuffs = ConsumableTrackerAddon:BuildDefaultConfig()
             init(true)
             local className = UnitClass("player")
-            self:Print(string.format("Configuration reset to %s default.", utils.EncapsulateStringInColor(className, { r = 1, g = 1, b = 0 })))
+            self:Print(
+                string.format(
+                    "Configuration reset to %s default.",
+                    utils.EncapsulateStringInColor(className, { r = 1, g = 1, b = 0 })
+                )
+            )
         else
             self:Print("Cannot reset configuration in combat.")
         end

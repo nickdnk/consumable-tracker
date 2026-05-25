@@ -139,15 +139,12 @@ function ns.CreateUndoEditBox(parent, topAnchor, bottomAnchor, initialText)
     --- height arg is line height
     editBox:SetScript("OnCursorChanged", function(_, _, y, _, height)
         if not scrollContainer.isUndoing then
-            local positiveYOffset,
-            scrollFrameHeight,
-            scrollOffset = -y,
-                scrollFrame:GetHeight(),
-                scrollFrame:GetVerticalScroll()
+            local positiveYOffset, scrollFrameHeight, scrollOffset =
+                -y, scrollFrame:GetHeight(), scrollFrame:GetVerticalScroll()
 
             if (scrollOffset + scrollFrameHeight) < (positiveYOffset + (height * 2)) then
                 scrollFrame:SetVerticalScroll((positiveYOffset - scrollFrameHeight) + (height * 2) + 15)
-            elseif (positiveYOffset <= scrollOffset - height) then
+            elseif positiveYOffset <= scrollOffset - height then
                 scrollFrame:SetVerticalScroll(positiveYOffset)
             elseif positiveYOffset == 0 then
                 scrollFrame:SetVerticalScroll(0)
@@ -175,7 +172,7 @@ function ns.CreateUndoEditBox(parent, topAnchor, bottomAnchor, initialText)
                     local change = {
                         text = scrollContainer.previousText,
                         cursor = scrollContainer.previousCursor,
-                        scrollOffset = scrollContainer.previousOffset
+                        scrollOffset = scrollContainer.previousOffset,
                     }
 
                     table.insert(scrollContainer.undoStack, change)
@@ -207,10 +204,10 @@ function ns.CreateUndoEditBox(parent, topAnchor, bottomAnchor, initialText)
 
     C_Timer.After(0, function()
         scrollFrame:SetVerticalScroll(0) -- scroll to top, or the text field starts at the bottom.
-        didLoad = true                   -- prevents calling textChanged when the frame loads.
+        didLoad = true -- prevents calling textChanged when the frame loads.
     end)
 
-   --[[ if ElvUI then
+    --[[ if ElvUI then
         local E = unpack(ElvUI)
         local S = E:GetModule("Skins")
         S:HandleFrame(scrollContainer)

@@ -140,12 +140,12 @@ end
 local playerGuid = UnitGUID("player")
 local function handleCombatEvent(...)
     local _, subEvent, _, _, _, _, _, targetGuid = ...
-    if (subEvent ~= "SPELL_ABSORBED" or targetGuid ~= playerGuid) then
+    if subEvent ~= "SPELL_ABSORBED" or targetGuid ~= playerGuid then
         return
     end
     ---@type integer,integer
     local spellId, amount
-    if (select(21, ...)) then
+    if select(21, ...) then
         spellId = select(19, ...)
         amount = select(22, ...)
     else
@@ -182,8 +182,8 @@ local function handleCombatEvent(...)
             average = ConsumableTrackerAddon:getAverageForProtection(potion),
             max = potion.max_value,
             min = potion.min_value,
-            absorbed = newAmount
-        }
+            absorbed = newAmount,
+        },
     })
 end
 
