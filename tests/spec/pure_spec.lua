@@ -122,6 +122,7 @@ describe("Pure.DetermineIconForNonActiveSpell", function()
         local row = {
             isSelected = true,
             isMissingOrBelowWarning = true,
+            clickable = true,
             name = "Kings",
             buffs = { spellBuff({ icon = 100, name = "Greater Blessing of Kings", useable = true }) },
         }
@@ -137,6 +138,7 @@ describe("Pure.DetermineIconForNonActiveSpell", function()
         local row = {
             isSelected = true,
             isMissingOrBelowWarning = true,
+            clickable = true,
             name = "Kings",
             buffs = { spellBuff({ icon = 100, name = "Greater Blessing of Kings", useable = false }) },
         }
@@ -150,6 +152,7 @@ describe("Pure.DetermineIconForNonActiveSpell", function()
         local row = {
             isSelected = true,
             isMissingOrBelowWarning = true,
+            clickable = true,
             name = "Food",
             totalItemCount = 5,
             buffs = { itemBuff({ itemID = 1, name = "Bread", icon = 200, count = 5 }) },
@@ -165,6 +168,7 @@ describe("Pure.DetermineIconForNonActiveSpell", function()
         local row = {
             isSelected = true,
             isMissingOrBelowWarning = true,
+            clickable = true,
             name = "Food",
             totalItemCount = 0,
             buffs = { itemBuff({ itemID = 1, name = "Bread", icon = 201, count = 0 }) },
@@ -179,6 +183,7 @@ describe("Pure.DetermineIconForNonActiveSpell", function()
         local row = {
             isSelected = true,
             isMissingOrBelowWarning = true,
+            clickable = true,
             name = "Aspect",
             buffs = {
                 spellBuff({ icon = 300, name = "Aspect of the Hawk", useable = false }),
@@ -197,6 +202,7 @@ describe("Pure.DetermineIconForNonActiveSpell", function()
         local row = {
             isSelected = true,
             isMissingOrBelowWarning = true,
+            clickable = true,
             name = "Aspect",
             buffs = {
                 spellBuff({ icon = 300, name = "X", useable = false }),
@@ -213,6 +219,7 @@ describe("Pure.DetermineIconForNonActiveSpell", function()
         local row = {
             isSelected = true,
             isMissingOrBelowWarning = true,
+            clickable = true,
             name = "Well Fed",
             totalItemCount = 3,
             buffs = {
@@ -231,6 +238,7 @@ describe("Pure.DetermineIconForNonActiveSpell", function()
         local row = {
             isSelected = true,
             isMissingOrBelowWarning = true,
+            clickable = true,
             name = "Well Fed",
             totalItemCount = 0,
             buffs = {
@@ -250,6 +258,7 @@ describe("Pure.DetermineIconForNonActiveSpell", function()
         local row = {
             isSelected = true,
             isMissingOrBelowWarning = true,
+            clickable = true,
             name = "Combo",
             totalItemCount = 2,
             buffs = {
@@ -268,6 +277,7 @@ describe("Pure.DetermineIconForNonActiveSpell", function()
         local row = {
             isSelected = true,
             isMissingOrBelowWarning = true,
+            clickable = true,
             name = "Sharpening",
             enchantSlot = 16,
             totalItemCount = 1,
@@ -283,6 +293,7 @@ describe("Pure.DetermineIconForNonActiveSpell", function()
         local row = {
             isSelected = true,
             isMissingOrBelowWarning = true,
+            clickable = true,
             name = "Poison",
             enchantSlot = 17,
             totalItemCount = 1,

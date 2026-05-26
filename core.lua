@@ -184,6 +184,7 @@ end
 ---@field totalItemCount integer|nil
 ---@field isSelected boolean
 ---@field isMissingOrBelowWarning boolean
+---@field clickable boolean
 
 ---- Types for raw config to persist, i.e. user input.
 ---@class BuffEnchant
@@ -201,9 +202,10 @@ end
 ---@field buffs integer[]|nil
 ---@field items table<integer,integer|MultiItemBuff>|nil
 ---@field enchants BuffEnchant[]|nil
----@field slot 'mainhand'|'offhand'|nil
+---@field slot WeaponSlot|nil
 ---@field hidden boolean|nil
----@field enchant 'mainhand'|'offhand'|nil @deprecated  legacy field (config version < 2), migrated to `slot`
+---@field clickable boolean|nil  -- defaults to true; when false, clicking an item prints an error instead of using it
+---@field enchant WeaponSlot|nil @deprecated  legacy field (config version < 2), migrated to `slot`
 ---- End user input
 
 ---@class BarDuration
@@ -465,12 +467,18 @@ local function createBar(index, resolvedRow, barCount, rightAlign)
     local function createItemBtn(idx, parent, item, enchantSlot)
         local btn = createBtn(idx, parent, item.icon)
 
-        btn:SetAttribute("type", "macro")
-        local macro = "/use item:" .. item.itemID
-        if enchantSlot ~= nil then
-            macro = macro .. "\n/use " .. enchantSlot
+        if resolvedRow.clickable then
+            btn:SetAttribute("type", "macro")
+            local macro = "/use item:" .. item.itemID
+            if enchantSlot ~= nil then
+                macro = macro .. "\n/use " .. enchantSlot
+            end
+            btn:SetAttribute("macrotext", macro)
+        else
+            btn:SetScript("OnClick", function()
+                ConsumableTrackerAddon:Print(string.format("Clickable disabled for row %d.", index))
+            end)
         end
-        btn:SetAttribute("macrotext", macro)
         btn:SetAttribute("item", item.itemID) -- used to fetch cooldown for item, not for using it!
 
         btn:SetScript("OnEnter", function(self)
@@ -501,8 +509,14 @@ local function createBar(index, resolvedRow, barCount, rightAlign)
     ---@return BarButton
     local function createSpellBtn(idx, parent, spell)
         local btn = createBtn(idx, parent, spell.icon)
-        btn:SetAttribute("type", "spell")
-        btn:SetAttribute("spell", spell.knownById and spell.spellID or spell.name)
+        if resolvedRow.clickable then
+            btn:SetAttribute("type", "spell")
+            btn:SetAttribute("spell", spell.knownById and spell.spellID or spell.name)
+        else
+            btn:SetScript("OnClick", function()
+                ConsumableTrackerAddon:Print(string.format("Clickable disabled for row %d.", index))
+            end)
+        end
         btn:EnableHighlight()
         btn:SetScript("OnEnter", function(self)
             GameTooltip:SetOwner(self, "ANCHOR_TOPLEFT")
@@ -2119,7 +2133,7 @@ function ConsumableTrackerAddon:OnInitialize()
                         end,
                     },
                     lockTracker = {
-                        order = 6.5,
+                        order = 7,
                         type = "toggle",
                         name = "Lock Window",
                         desc = "Prevents the window from being moved or resized.",
@@ -2131,7 +2145,7 @@ function ConsumableTrackerAddon:OnInitialize()
                         end,
                     },
                     keybind = {
-                        order = 7,
+                        order = 6.5,
                         type = "keybinding",
                         name = "Collapse Keybinding",
                         desc = "Sets a keybind for collapsing/expanding the buff container. Note that this cannot be done in combat.",

@@ -62,6 +62,9 @@ The global warning threshold (see options) can be overridden for each row. This 
 ## <span style="color:#236FA1;">`hidden`</span>
 Hides the row if `true`. This can be easily toggled in the UI by selecting the row in row selection mode. This parameter is optional.
 
+## <span style="color:#236FA1;">`clickable`</span>
+If set to `false`, the items/spells on the row cannot be clicked to be consumed. This is useful for very expensive consumes as it makes you less likely to click by mistake.
+
 ## <span style="color:#236FA1;">`items`</span>
 
 `items` must be a list of consumable items that grant a buff. For instance, if you wanted to track your defense potions:
@@ -77,11 +80,12 @@ Hides the row if `true`. This can be easily toggled in the UI by selecting the r
 }
 ```
 
-**\--or** if an item does not map to a buff directly, such as with foods, you provide objects instead with a list of `ids` (items) and a `buff` property that indicates which buffs the foods give. This example maps all the +12 Stamina foods to the [Well Fed](https://www.wowhead.com/classic/spell=19710/well-fed) buff (19710) and the Chimera Chops and the Desert Dumplings to their respective buffs. Since none of these stack, they all go on the same row (which we called "Food").
+**\--or** if an item does not map to a buff directly and the addon does not know about it, you provide objects instead with a list of `ids` (items) and a `buff` property that indicates which buff the items give. Since none of these stack, they all go on the same row.
 
+You do not need to map foods manually as of version 2.0; the addon knows about all of them.
 ```lua
 {
-  name = "Food",
+  name = "Example mapping",
   items = {
     { ids = { 16971, 12215, 12218, 12216, 17222, 18045 }, buff = 19710 }, -- Wolf Steak, Giant Omelet etc.
     { ids = { 21023 }, buff = 25661 }, -- Chimera Chops

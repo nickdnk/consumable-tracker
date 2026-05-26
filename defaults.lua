@@ -531,6 +531,7 @@ function ConsumableTrackerAddon:BuildDefaultConfig()
                 ns.mappedItems.JUJU_MIGHT,
                 ns.mappedItems.JUJU_POWER,
                 ns.mappedItems.ELIXIR_OF_GIANTS,
+                ns.mappedItems.ROIDS,
             },
             agility = {
                 ns.mappedItems.ELIXIR_OF_MAJOR_AGILITY,

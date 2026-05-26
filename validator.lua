@@ -84,11 +84,12 @@ function ns.Validator.Validate(deps, ignoreItemError, config)
                 and k ~= "slot"
                 and k ~= "warning"
                 and k ~= "hidden"
+                and k ~= "clickable"
                 and k ~= "items"
             then
                 return 2,
                     string.format(
-                        "Buff at index %d has unknown key '%s'.\nSupported keys are 'name', 'buffs', 'items', 'enchants', 'hidden', 'warning' and 'slot'.",
+                        "Buff at index %d has unknown key '%s'.\nSupported keys are 'name', 'buffs', 'items', 'enchants', 'hidden', 'clickable', 'warning' and 'slot'.",
                         row,
                         k
                     )
@@ -100,6 +101,9 @@ function ns.Validator.Validate(deps, ignoreItemError, config)
         if rowData.warning and (type(rowData.warning) ~= "number" or rowData.warning < 0) then
             return 2,
                 string.format("Buff at index %d has invalid 'warning' property. Must be non-negative number.", row)
+        end
+        if rowData.clickable ~= nil and type(rowData.clickable) ~= "boolean" then
+            return 2, string.format("Buff at index %d has invalid 'clickable' property. Must be boolean.", row)
         end
         if type(rowData.buffs) ~= "table" and type(rowData.enchants) ~= "table" and type(rowData.items) ~= "table" then
             return 2,
@@ -560,6 +564,7 @@ function ns.Validator.Validate(deps, ignoreItemError, config)
             warning = rowData.warning,
             isSelected = not rowData.hidden,
             isMissingOrBelowWarning = true,
+            clickable = rowData.clickable ~= false,
         }
 
         ---@cast iterateKey 'buffs'|'enchants'|'items'
