@@ -262,6 +262,7 @@ end
 ---@field rowDropZone Frame
 ---@field reorderUp Button
 ---@field reorderDown Button
+---@field iconHolder Frame
 
 ---@class BuffStatusBar : StatusBar
 ---@field text FontString
@@ -695,8 +696,10 @@ local function createBar(index, resolvedRow, barCount, rightAlign)
     wrapper.itemContainer = itemContainer
 
     -- Inner holder for the icon buttons: the visible, semi-transparent part. Anchored to the
-    -- container's bar-side top corner so the icons stay adjacent to the row.
+    -- container's bar-side top corner so the icons stay adjacent to the row. Its width is the
+    -- fold-out's base (icon-only) width; refreshEditMode derives the container width from it.
     local iconHolder = CreateFrame("Frame", nil, itemContainer)
+    wrapper.iconHolder = iconHolder
     if rightAlign then
         iconHolder:SetPoint("TOPLEFT", itemContainer, "TOPLEFT")
     else
@@ -771,8 +774,10 @@ local function createBar(index, resolvedRow, barCount, rightAlign)
         local height = math.ceil((btnIndex - 1) / 3) * iconSize
         local width = min((btnIndex - 1), 3) * iconSize
         iconHolder:SetSize(width, height)
-        -- Container also spans the drop zone (outer side, one icon + a 3px gap).
-        itemContainer:SetSize(width + 3 + iconSize, math.max(height, iconSize))
+        -- Height is fixed (the drop zone is one icon tall and fits within the grid height).
+        -- Width matches the icons by default; refreshEditMode extends it to cover the drop
+        -- zone only in edit mode (where the zone is shown).
+        itemContainer:SetSize(width, height)
 
         --- we can't do loops inside the secure template, so we need to create one line here for each container to hide/show per bar
         local showActions = ""
@@ -2204,11 +2209,14 @@ local function cursorIsEnchant(cursorType, itemID, spellID)
 end
 
 --- Apply the current edit-mode state to all UI: per-row drop zones + reorder arrows on
---- visible rows, and the bottom (plain) drop zone. Touches only non-secure frames, so it
---- is safe to call in combat (used by the combat auto-exit).
+--- visible rows, the bottom (plain) drop zone, and the fold-out width (extended to cover the
+--- drop zone only in edit mode). The fold-out resize touches a secure frame, so it is skipped
+--- in combat; everything else is non-secure (safe for the combat auto-exit).
 local function refreshEditMode()
     local frames = ConsumableTrackerAddon.frames
     local edit = editModeActive
+    local iconSize = ConsumableTrackerConfiguration.itemIconSize
+    local inCombat = InCombatLockdown()
 
     if frames.editButtonTexture then
         frames.editButtonTexture:SetDesaturated(not edit)
@@ -2224,6 +2232,13 @@ local function refreshEditMode()
         wrapper.rowDropZone:SetShown(edit and rowVisible)
         wrapper.reorderUp:SetShown(edit and rowVisible)
         wrapper.reorderDown:SetShown(edit and rowVisible)
+
+        -- Extend the fold-out's width to span the drop zone only in edit mode; otherwise it
+        -- matches the icons (the zone is hidden then anyway). Height never changes.
+        local iconWidth = wrapper.iconHolder:GetWidth()
+        if iconWidth > 0 and not inCombat then
+            wrapper.itemContainer:SetWidth(iconWidth + (edit and (3 + iconSize) or 0))
+        end
     end
 end
 

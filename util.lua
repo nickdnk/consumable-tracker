@@ -231,8 +231,14 @@ local function describeValue(parentKey, v)
             return spellName(v.spell)
         end
     elseif type(v) == "number" then
-        if parentKey == "items" or parentKey == "enchants" then
+        if parentKey == "items" then
             return itemName(v)
+        elseif parentKey == "buffs" then
+            -- bare spell ID
+            return spellName(v)
+        elseif parentKey == "enchants" then
+            -- enchant item (oil/stone) or imbue spell ID
+            return itemName(v) or spellName(v)
         end
     end
     return nil
