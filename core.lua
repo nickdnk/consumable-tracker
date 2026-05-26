@@ -1425,10 +1425,8 @@ local function buildMainContainers()
         ConsumableTrackerAddon:AddRowFromCursor()
     end)
 
-    -- Enchant/imbue variant of the bottom zone: a weapon enchant needs to know its slot,
-    -- so we split into mainhand/offhand halves placed side by side. Tinted with the enchant
-    -- blue used for MH/OH prefixes. Shown in place of `dropZone` while the cursor holds a
-    -- known enchant item or imbue spell (see OnCursorChanged).
+    -- Enchant variant of the bottom zone: split into mainhand / offhand halves, tinted the
+    -- enchant blue. Shown in place of the plain zone while the cursor holds an enchant/imbue.
     local enchantDropZone = CreateFrame("Frame", nil, mainConsumablesContainer)
     enchantDropZone:SetPoint("TOPLEFT", mainConsumablesContainer, "BOTTOMLEFT", 0, -2)
     enchantDropZone:SetPoint("TOPRIGHT", mainConsumablesContainer, "BOTTOMRIGHT", 0, -2)
@@ -2224,8 +2222,8 @@ local function refreshEditMode()
         frames.editButtonTexture:SetDesaturated(not edit)
     end
 
-    -- Bottom plain zone is visible throughout edit mode; OnCursorChanged swaps in the split
-    -- enchant zone while an enchant is held.
+    -- Plain bottom zone visible throughout edit mode; OnCursorChanged swaps in the enchant
+    -- zone while an enchant/imbue is held.
     frames.dropZone:SetShown(edit)
     frames.enchantDropZone:Hide()
 
@@ -2335,23 +2333,13 @@ function ConsumableTrackerAddon:ToggleRowHidden(rowIndex)
 end
 
 -- Swap the bottom plain zone for the split MH/OH enchant zone when the cursor holds a known
--- enchant/imbue.
+-- enchant/imbue (edit mode only).
 function ConsumableTrackerAddon:OnCursorChanged()
     if not ConsumableTrackerAddon.addonState.didLoad or not editModeActive or InCombatLockdown() then
         return
     end
     local cursorType, arg1, _, arg3 = GetCursorInfo()
     local enchant = (cursorType == "item" or cursorType == "spell") and cursorIsEnchant(cursorType, arg1, arg3)
-    if cursorType == "item" or cursorType == "spell" then
-        ConsumableTrackerAddon:Print(
-            ("DEBUG cursor=%s a1=%s a3=%s enchant=%s"):format(
-                tostring(cursorType),
-                tostring(arg1),
-                tostring(arg3),
-                tostring(enchant)
-            )
-        )
-    end
     ConsumableTrackerAddon.frames.dropZone:SetShown(not enchant)
     ConsumableTrackerAddon.frames.enchantDropZone:SetShown(enchant)
 end
@@ -3113,10 +3101,9 @@ function ConsumableTrackerAddon:OnEnable()
     self:RegisterEvent("PLAYER_REGEN_ENABLED")
     self:RegisterEvent("COMBAT_LOG_EVENT_UNFILTERED")
     self:RegisterEvent("GROUP_ROSTER_UPDATE")
-    -- CURSOR_UPDATE only exists on Classic Era; TBC+ uses CURSOR_CHANGED.
-    if GetExpansionLevel() >= 1 then
-        self:RegisterEvent("CURSOR_CHANGED", "OnCursorChanged")
-    else
+    -- CURSOR_CHANGED fires on item pickup across Classic/TBC; CURSOR_UPDATE does not (and the
+    -- gating to it broke the enchant zone). Prefer CURSOR_CHANGED, fall back if it's unknown.
+    if not pcall(self.RegisterEvent, self, "CURSOR_CHANGED", "OnCursorChanged") then
         self:RegisterEvent("CURSOR_UPDATE", "OnCursorChanged")
     end
     self:RegisterChatCommand("consumabletracker", "SlashCommand")
