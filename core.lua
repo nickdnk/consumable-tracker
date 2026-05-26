@@ -619,12 +619,6 @@ local function createBar(index, resolvedRow, barCount, rightAlign)
             if value then
                 self:Show()
                 self:RegisterAutoHide(0.3)
-                -- Keep the fold-out open while hovering the per-row drop zone (it sits just
-                -- outside the container, so it must be part of the auto-hide region).
-                local dz = self:GetFrameRef("rowDropZone")
-                if dz then
-                    self:AddToAutoHide(dz)
-                end
             else
                 self:Hide()
                 self:UnregisterAutoHide()
@@ -698,11 +692,14 @@ local function createBar(index, resolvedRow, barCount, rightAlign)
 
         -- show own item container and hide any others on hover
         hoverFrame:SetAttribute("_onenter", showActions)
-        -- hide own item container on leave if the mouse is not currently on top of it (if you hover anything but left/right on the icon)
+        -- hide own item container on leave, unless the mouse is over the container itself or
+        -- the per-row drop zone that sits just outside it (so moving onto the zone keeps it open)
         hoverFrame:SetAttribute(
             "_onleave",
             string.format(
-                "local ic = self:GetFrameRef('row_%d');if ic:IsUnderMouse(true) then return end;ic:SetAttribute('foldout', false)",
+                "local ic = self:GetFrameRef('row_%d');if ic:IsUnderMouse(true) then return end;"
+                    .. "local dz = self:GetFrameRef('ownDropZone');if dz and dz:IsUnderMouse() then return end;"
+                    .. "ic:SetAttribute('foldout', false)",
                 index
             )
         )
@@ -722,9 +719,9 @@ local function createBar(index, resolvedRow, barCount, rightAlign)
     end
     rowDropZone:SetFrameStrata("HIGH")
     styleDropZone(rowDropZone, "+")
-    -- Register the drop zone with the fold-out so its secure auto-hide treats hovering the
-    -- zone as still being "over" the container (see the _onattributechanged AddToAutoHide).
-    itemContainer:SetFrameRef("rowDropZone", rowDropZone)
+    -- Register the drop zone with the hover frame's _onleave check, so hovering the zone
+    -- counts as still being over the fold-out (keeps it open).
+    hoverFrame:SetFrameRef("ownDropZone", rowDropZone)
     rowDropZone:SetScript("OnReceiveDrag", function()
         ConsumableTrackerAddon:AddCursorToRow(index)
     end)
