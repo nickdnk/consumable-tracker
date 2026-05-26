@@ -1369,7 +1369,8 @@ local function buildMainContainers()
     settingsBtn:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square")
     settingsBtn:SetScript("OnEnter", function()
         GameTooltip:SetOwner(settingsBtn, "ANCHOR_RIGHT")
-        GameTooltip:SetText("Modify consumable configuration.")
+        GameTooltip:SetText("Configuration", 1, 0.82, 0)
+        GameTooltip:AddLine("Open the settings panel and the raw config editor.", 0.8, 0.8, 0.8, true)
         GameTooltip:Show()
     end)
     settingsBtn:SetScript("OnLeave", GameTooltip_Hide)
@@ -1387,7 +1388,8 @@ local function buildMainContainers()
     minimizeButton:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square")
     minimizeButton:SetScript("OnEnter", function()
         GameTooltip:SetOwner(minimizeButton, "ANCHOR_RIGHT")
-        GameTooltip:SetText("Collapse/expand all rows.")
+        GameTooltip:SetText("Collapse / Expand", 1, 0.82, 0)
+        GameTooltip:AddLine("Hide or show all tracked rows at once.", 0.8, 0.8, 0.8, true)
         GameTooltip:Show()
     end)
     minimizeButton:SetScript("OnLeave", GameTooltip_Hide)
@@ -1404,9 +1406,14 @@ local function buildMainContainers()
     editButton:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square")
     editButton:SetScript("OnEnter", function()
         GameTooltip:SetOwner(editButton, "ANCHOR_RIGHT")
-        GameTooltip:SetText(
-            "Edit mode.\nToggle row visibility, drag in items/spells,\nremove (shift+right-click), reorder rows."
-        )
+        GameTooltip:SetText("Edit Mode", 0.1, 1, 0.1)
+        GameTooltip:AddLine("Customize what you track:", 1, 1, 1, true)
+        GameTooltip:AddLine(" ")
+        GameTooltip:AddLine("• Drag an item or spell in to add it.", 0.8, 0.8, 0.8, true)
+        GameTooltip:AddLine("• Drop onto a row's + to add it to that row.", 0.8, 0.8, 0.8, true)
+        GameTooltip:AddLine("• Shift + right-click an icon to remove it.", 0.8, 0.8, 0.8, true)
+        GameTooltip:AddLine("• Toggle each row's visibility and clickable state.", 0.8, 0.8, 0.8, true)
+        GameTooltip:AddLine("• Reorder rows with the up/down arrows.", 0.8, 0.8, 0.8, true)
         GameTooltip:Show()
     end)
     editButton:SetScript("OnLeave", GameTooltip_Hide)
@@ -2501,6 +2508,9 @@ end
 ---@param rowIndex integer
 ---@param id integer
 function ConsumableTrackerAddon:RemoveTrackedEntry(rowIndex, id)
+    if not editModeActive then
+        return
+    end
     if InCombatLockdown() then
         self:Print("Cannot modify tracked rows in combat.")
         return
@@ -2518,6 +2528,9 @@ end
 -- Shift+right-click on a row's icon: stop tracking that whole row.
 ---@param rowIndex integer
 function ConsumableTrackerAddon:RemoveTrackedRow(rowIndex)
+    if not editModeActive then
+        return
+    end
     if InCombatLockdown() then
         self:Print("Cannot modify tracked rows in combat.")
         return
