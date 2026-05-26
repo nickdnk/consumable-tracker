@@ -730,30 +730,49 @@ function ConsumableTrackerAddon:BuildDefaultConfig()
             },
         }
 
-        -- Classic food still good in TBC; user adds TBC food via UI.
-        local food = {
-            name = "Food",
-            items = {
-                -- Well Fed +12 (classic)
-                {
-                    ids = {
-                        ns.mappedItems.CLAMLETTE_SURPRISE,
-                        ns.mappedItems.HEAVY_KODO_STEW,
-                        ns.mappedItems.MONSTER_OMELETTE,
-                        ns.mappedItems.SPICED_CHILI_CRAB,
-                        ns.mappedItems.SPIDER_SAUSAGE,
-                        ns.mappedItems.TENDER_WOLF_STEAK,
-                    },
-                    buff = 19710,
-                },
-                -- Chimera (level 55)
-                { ids = { ns.mappedItems.DIRGES_CHIMERA_CHOPS }, buff = 25661 },
-                -- Smoked Desert Dumplings
-                { ids = { ns.mappedItems.SMOKED_DESERT_DUMPLING }, buff = 24799 },
-                -- Nightfin Soup
-                { ids = { ns.mappedItems.NIGHTFIN_SOUP }, buff = 18194 },
-            },
+        -- TBC well-fed food, grouped by the buff each item grants.
+        ---@type table<integer,integer[]>
+        local foodSets = {
+            [33256] = { ns.mappedItems.ROASTED_CLEFTHOOF, ns.mappedItems.ORONOKS_TUBER_OF_STRENGTH }, -- +20 Str / +20 Spi
+            [33259] = { ns.mappedItems.RAVAGER_DOG }, -- +40 AP / +20 Spi
+            [33261] = {
+                ns.mappedItems.WARP_BURGER,
+                ns.mappedItems.GRILLED_MUDFISH,
+                ns.mappedItems.ORONOKS_TUBER_OF_AGILITY,
+            }, -- +20 Agi / +20 Spi
+            [33263] = {
+                ns.mappedItems.BLACKENED_BASILISK,
+                ns.mappedItems.POACHED_BLUEFISH,
+                ns.mappedItems.CRUNCHY_SERPENT,
+                ns.mappedItems.ORONOKS_TUBER_OF_SPELL_POWER,
+            }, -- +23 Spell Dmg / +20 Spi
+            [33265] = { ns.mappedItems.BLACKENED_SPOREFISH }, -- +8 mp5 / +20 Stam
+            [33268] = { ns.mappedItems.GOLDEN_FISH_STICKS, ns.mappedItems.ORONOKS_TUBER_OF_HEALING }, -- +44 Healing / +20 Spi
+            [33257] = { ns.mappedItems.SPICY_CRAWDAD, ns.mappedItems.FISHERMANS_FEAST }, -- +30 Stam / +20 Spi
+            [33254] = {
+                ns.mappedItems.BUZZARD_BITES,
+                ns.mappedItems.FELTAIL_DELIGHT,
+                ns.mappedItems.CLAM_BAR,
+                ns.mappedItems.SPICY_SMOKED_SAUSAGE,
+            }, -- +8 mp5 / +20 Stam (alt set)
+            [35272] = {
+                ns.mappedItems.TALBUK_STEAK,
+                ns.mappedItems.MOKNATHAL_SHORTRIBS,
+                ns.mappedItems.THE_GOLDEN_LINK,
+                ns.mappedItems.HONEYED_HOLIDAY_HAM,
+            }, -- +20 Stam / +20 Spi
+            [43764] = { ns.mappedItems.SPICY_HOT_TALBUK }, -- +20 Hit / +20 Spi
         }
+
+        ---@param ... integer buff spell IDs
+        ---@return table
+        local function food(...)
+            local entries = {}
+            for _, buff in ipairs({ ... }) do
+                entries[#entries + 1] = { ids = foodSets[buff], buff = buff }
+            end
+            return { name = "Food", items = entries }
+        end
 
         local rows = {}
 
@@ -765,6 +784,7 @@ function ConsumableTrackerAddon:BuildDefaultConfig()
                 guardian("fortitude", "defense", "mana"),
                 sharpStone("mainhand"),
                 sharpStone("offhand"),
+                food(33256, 33259, 33257, 35272, 43764),
             }
         elseif classIndex == 2 then
             -- Paladin (Holy/Ret/Prot)
@@ -796,6 +816,7 @@ function ConsumableTrackerAddon:BuildDefaultConfig()
                     enchants = concat(manaOilEnchants, sharpStoneEnchants),
                     slot = "mainhand",
                 },
+                food(33268, 33256, 33259, 33257, 33265, 43764, 35272),
             }
         elseif classIndex == 3 then
             -- Hunter (DPS)
@@ -820,6 +841,7 @@ function ConsumableTrackerAddon:BuildDefaultConfig()
                 battle("agility"),
                 guardian("mana", "fortitude"),
                 sharpStone("mainhand"),
+                food(33261, 43764, 35272),
             }
         elseif classIndex == 4 then
             -- Rogue (DPS)
@@ -837,6 +859,7 @@ function ConsumableTrackerAddon:BuildDefaultConfig()
                     enchants = concat(roguePoisonEnchants, sharpStoneEnchants),
                     slot = "offhand",
                 },
+                food(33261, 43764, 35272),
             }
         elseif classIndex == 5 then
             -- Priest (Holy/Disc/Shadow)
@@ -877,6 +900,7 @@ function ConsumableTrackerAddon:BuildDefaultConfig()
                     enchants = concat(manaOilEnchants, wizardOilEnchants),
                     slot = "mainhand",
                 },
+                food(33268, 33265, 33263, 33254, 35272),
             }
         elseif classIndex == 7 then
             -- Shaman (Resto/Ele/Enh)
@@ -896,6 +920,7 @@ function ConsumableTrackerAddon:BuildDefaultConfig()
                     slot = "mainhand",
                 },
                 { name = "Imbue", enchants = shamanImbueEnchants, slot = "offhand" },
+                food(33268, 33265, 33263, 33256, 35272),
             }
         elseif classIndex == 8 then
             -- Mage
@@ -919,6 +944,7 @@ function ConsumableTrackerAddon:BuildDefaultConfig()
                 battle("fire", "frost", "spell"),
                 guardian("mana", "wisdom"),
                 wizardOil("mainhand"),
+                food(33263, 33265, 35272),
             }
         elseif classIndex == 9 then
             -- Warlock
@@ -946,6 +972,7 @@ function ConsumableTrackerAddon:BuildDefaultConfig()
                 battle("shadow", "fire", "spell"),
                 guardian("mana", "wisdom"),
                 wizardOil("mainhand"),
+                food(33263, 33265, 35272),
             }
         elseif classIndex == 11 then
             -- Druid (Resto/Boomkin/Feral DPS/Feral Tank)
@@ -970,10 +997,9 @@ function ConsumableTrackerAddon:BuildDefaultConfig()
                 battle("healing", "spell", "agility"),
                 guardian("mana", "wisdom", "fortitude", "defense"),
                 manaOil("mainhand"),
+                food(33268, 33265, 33263, 33261, 35272),
             }
         end
-
-        rows[#rows + 1] = food
 
         return concatTables(rows, protectionPotions)
     end
