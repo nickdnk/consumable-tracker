@@ -1,16 +1,23 @@
 local _, ns = ...
 function ConsumableTrackerAddon:BuildDefaultConfig()
+    --- Appends every list arg into t1 in place.
     --- @param t1 table
     --- @param ... table
     --- @return table
     local function concatTables(t1, ...)
-        local tables = { ... }
-        for _, t2 in ipairs(tables) do
+        for _, t2 in ipairs({ ... }) do
             for i = 1, #t2 do
                 t1[#t1 + 1] = t2[i]
             end
         end
         return t1
+    end
+
+    --- Returns a new list containing every element from each input list.
+    --- @param ... table
+    --- @return table
+    local function concat(...)
+        return concatTables({}, ...)
     end
 
     local _, _, classIndex = UnitClass("player")
@@ -162,7 +169,7 @@ function ConsumableTrackerAddon:BuildDefaultConfig()
         local function sharpStone(slot, extraEnchants)
             local e = sharpStoneEnchants
             if extraEnchants then
-                e = concatTables({}, sharpStoneEnchants, extraEnchants)
+                e = concat(sharpStoneEnchants, extraEnchants)
             end
             return { name = "Sharpening/Weight Stone", enchants = e, slot = slot }
         end
@@ -189,7 +196,7 @@ function ConsumableTrackerAddon:BuildDefaultConfig()
         local function manaOil(slot, name, extraEnchants)
             local e = manaOilEnchants
             if extraEnchants then
-                e = concatTables({}, manaOilEnchants, extraEnchants)
+                e = concat(manaOilEnchants, extraEnchants)
             end
             return { name = name or "Mana Oil", enchants = e, slot = slot }
         end
@@ -784,8 +791,11 @@ function ConsumableTrackerAddon:BuildDefaultConfig()
                 flask("healer", "physical", "tank"),
                 battle("healing", "strength", "spell"),
                 guardian("mana", "wisdom", "defense", "fortitude"),
-                manaOil("mainhand"),
-                sharpStone("mainhand"),
+                {
+                    name = "Mana Oil/Sharpening Stone",
+                    enchants = concat(manaOilEnchants, sharpStoneEnchants),
+                    slot = "mainhand",
+                },
             }
         elseif classIndex == 3 then
             -- Hunter (DPS)
@@ -819,12 +829,12 @@ function ConsumableTrackerAddon:BuildDefaultConfig()
                 guardian("fortitude", "mana"),
                 {
                     name = "Poison/Stone",
-                    enchants = concatTables({}, roguePoisonEnchants, sharpStoneEnchants),
+                    enchants = concat(roguePoisonEnchants, sharpStoneEnchants),
                     slot = "mainhand",
                 },
                 {
                     name = "Poison/Stone",
-                    enchants = concatTables({}, roguePoisonEnchants, sharpStoneEnchants),
+                    enchants = concat(roguePoisonEnchants, sharpStoneEnchants),
                     slot = "offhand",
                 },
             }
@@ -862,8 +872,11 @@ function ConsumableTrackerAddon:BuildDefaultConfig()
                 flask("healer", "caster"),
                 battle("healing", "shadow", "spell"),
                 guardian("mana", "wisdom"),
-                manaOil("mainhand"),
-                wizardOil("mainhand"),
+                {
+                    name = "Wizard/Mana Oil",
+                    enchants = concat(manaOilEnchants, wizardOilEnchants),
+                    slot = "mainhand",
+                },
             }
         elseif classIndex == 7 then
             -- Shaman (Resto/Ele/Enh)
@@ -879,7 +892,7 @@ function ConsumableTrackerAddon:BuildDefaultConfig()
                 guardian("mana", "wisdom"),
                 {
                     name = "Mana Oil/Imbue",
-                    enchants = concatTables({}, manaOilEnchants, shamanImbueEnchants),
+                    enchants = concat(manaOilEnchants, shamanImbueEnchants),
                     slot = "mainhand",
                 },
                 { name = "Imbue", enchants = shamanImbueEnchants, slot = "offhand" },
