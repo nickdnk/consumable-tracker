@@ -63,6 +63,10 @@ function ConsumableTrackerAddon:resetState()
             b.selectionToggle:ClearAllPoints()
             b.selectionToggle:SetParent(nil)
 
+            b.clickableToggle:Hide()
+            b.clickableToggle:ClearAllPoints()
+            b.clickableToggle:SetParent(nil)
+
             b.absorbBar:Hide()
             b.absorbBar:ClearAllPoints()
             b.absorbBar:SetParent(nil)
@@ -253,7 +257,8 @@ end
 ---@field hoverFrame Frame
 ---@field rightAlign boolean
 ---@field showProtectionBar boolean
----@field selectionToggle CheckButton
+---@field selectionToggle Button
+---@field clickableToggle Button
 ---@field rowDropZone Frame
 ---@field reorderUp Button
 ---@field reorderDown Button
@@ -467,29 +472,69 @@ local function createBar(index, resolvedRow, barCount, rightAlign)
     wrapper.absorbBar.durationText:SetJustifyH("RIGHT")
     wrapper.absorbBar.durationText:SetTextColor(1, 1, 1, 1)
 
-    ---@type CheckButton
-    local toggle = CreateFrame("CheckButton", nil, wrapper, "UICheckButtonTemplate")
-    toggle:SetSize(ConsumableTrackerConfiguration.rowSize - 1, ConsumableTrackerConfiguration.rowSize - 1)
-    -- Sits outermost, past the reorder arrows (which hug the bar edge).
-    local toggleOffset = 3 + ConsumableTrackerConfiguration.rowSize / 2 + 3
-    if rightAlign then
-        toggle:SetPoint("RIGHT", wrapper, "LEFT", -toggleOffset, 0)
-    else
-        toggle:SetPoint("LEFT", wrapper, "RIGHT", toggleOffset, 0)
-    end
-    toggle:SetChecked(resolvedRow.isSelected)
-    toggle:SetScript("OnClick", function()
-        resolvedRow.isSelected = not resolvedRow.isSelected
-        -- Persist visibility immediately (like add/remove/reorder), so nothing is lost on
-        -- combat auto-exit. Rendering stays "all rows shown" until edit mode ends.
-        local rowConfig = ConsumableTrackerConfiguration.trackedBuffs[index]
-        if rowConfig then
-            rowConfig.hidden = (not resolvedRow.isSelected) and true or nil
+    -- Edit-mode per-row toggle buttons. Each is an icon whose saturation reflects state:
+    -- bright = on, greyed = off.
+    ---@param iconOffset number  distance from the bar's far edge
+    ---@param texture string
+    ---@param tooltipText string
+    ---@param isOn boolean       initial state (controls saturation)
+    ---@param onClick fun(tex: Texture)
+    ---@return Button
+    local function createStateToggle(iconOffset, texture, tooltipText, isOn, onClick)
+        local btn = CreateFrame("Button", nil, wrapper)
+        btn:SetSize(ConsumableTrackerConfiguration.rowSize - 1, ConsumableTrackerConfiguration.rowSize - 1)
+        if rightAlign then
+            btn:SetPoint("RIGHT", wrapper, "LEFT", -iconOffset, 0)
+        else
+            btn:SetPoint("LEFT", wrapper, "RIGHT", iconOffset, 0)
         end
-    end)
-    toggle:Hide()
+        local tex = btn:CreateTexture(nil, "ARTWORK")
+        tex:SetAllPoints()
+        tex:SetTexture(texture)
+        tex:SetDesaturated(not isOn)
+        btn:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square")
+        btn:SetScript("OnClick", function()
+            onClick(tex)
+        end)
+        btn:SetScript("OnEnter", function()
+            GameTooltip:SetOwner(btn, "ANCHOR_RIGHT")
+            GameTooltip:SetText(tooltipText)
+            GameTooltip:Show()
+        end)
+        btn:SetScript("OnLeave", GameTooltip_Hide)
+        btn:Hide()
+        return btn
+    end
 
-    wrapper.selectionToggle = toggle
+    -- Visibility (looking glass): sits outermost, past the reorder arrows that hug the bar.
+    local toggleOffset = 3 + ConsumableTrackerConfiguration.rowSize / 2 + 3
+    wrapper.selectionToggle = createStateToggle(
+        toggleOffset,
+        "Interface\\Common\\UI-Searchbox-Icon",
+        "Show or hide this row.",
+        resolvedRow.isSelected,
+        function(tex)
+            resolvedRow.isSelected = not resolvedRow.isSelected
+            tex:SetDesaturated(not resolvedRow.isSelected)
+            -- Persist immediately (like add/remove/reorder); nothing lost on combat auto-exit.
+            local rowConfig = ConsumableTrackerConfiguration.trackedBuffs[index]
+            if rowConfig then
+                rowConfig.hidden = (not resolvedRow.isSelected) and true or nil
+            end
+        end
+    )
+
+    -- Clickable (cursor): just outside the visibility toggle. Toggling reloads the row, since
+    -- the secure click attributes change; the rebuilt button reflects the new saturation.
+    wrapper.clickableToggle = createStateToggle(
+        toggleOffset + ConsumableTrackerConfiguration.rowSize + 2,
+        "Interface\\CURSOR\\Point",
+        "Clickable: use the item/spell by clicking its icon.",
+        resolvedRow.clickable,
+        function()
+            ConsumableTrackerAddon:ToggleRowClickable(index)
+        end
+    )
 
     ---@param idx integer
     ---@param parent Frame
@@ -624,12 +669,6 @@ local function createBar(index, resolvedRow, barCount, rightAlign)
             if value then
                 self:Show()
                 self:RegisterAutoHide(0.3)
-                -- Add the per-row drop zone to the auto-hide region so hovering it (it sits
-                -- just outside the container) doesn't trip the 0.3s auto-hide.
-                local dz = self:GetFrameRef("rowDropZone")
-                if dz then
-                    self:AddToAutoHide(dz)
-                end
             else
                 self:Hide()
                 self:UnregisterAutoHide()
@@ -730,9 +769,16 @@ local function createBar(index, resolvedRow, barCount, rightAlign)
     end
     rowDropZone:SetFrameStrata("HIGH")
     styleDropZone(rowDropZone, "+")
-    -- Keep the fold-out open while the drop zone is hovered: it must be in BOTH the secure
-    -- auto-hide region (AddToAutoHide, via this ref) and the hover frame's _onleave check.
-    itemContainer:SetFrameRef("rowDropZone", rowDropZone)
+    -- Keep the fold-out open while the drop zone is hovered. The zone sits just outside the
+    -- container, so extend the container's mouse region to cover it: this makes the secure
+    -- 0.3s auto-hide (which tests the container's hit rect) treat the zone as "still over".
+    -- The drop zone is one icon tall at the top; the inset spans the full container height on
+    -- that side, which is fine. Also referenced by the hover frame's _onleave check.
+    if rightAlign then
+        itemContainer:SetHitRectInsets(0, -(iconSize + 3), 0, 0)
+    else
+        itemContainer:SetHitRectInsets(-(iconSize + 3), 0, 0, 0)
+    end
     hoverFrame:SetFrameRef("ownDropZone", rowDropZone)
     rowDropZone:SetScript("OnReceiveDrag", function()
         ConsumableTrackerAddon:AddCursorToRow(index)
@@ -813,8 +859,10 @@ local function setBuffContainerSize()
 
                 if editModeActive and not wrapper.selectionToggle:IsShown() then
                     wrapper.selectionToggle:Show()
+                    wrapper.clickableToggle:Show()
                 elseif not editModeActive and wrapper.selectionToggle:IsShown() then
                     wrapper.selectionToggle:Hide()
+                    wrapper.clickableToggle:Hide()
                 end
 
                 wrapper:ClearAllPoints()
@@ -2199,6 +2247,28 @@ function ConsumableTrackerAddon:ToggleEditMode()
     end
     setBuffContainerSize()
     refreshEditMode()
+end
+
+-- Toggle a row's `clickable` flag (edit-mode per-row checkbox). Only the non-default value
+-- (false) is stored; clickable=true is the default, so it's removed. Rebuilds the row because
+-- the secure click attributes change.
+---@param rowIndex integer
+function ConsumableTrackerAddon:ToggleRowClickable(rowIndex)
+    if InCombatLockdown() then
+        self:Print("Cannot modify tracked rows in combat.")
+        return
+    end
+    local rowConfig = ConsumableTrackerConfiguration.trackedBuffs[rowIndex]
+    if not rowConfig then
+        return
+    end
+    -- Absence means clickable (default true); flip to the other state.
+    if rowConfig.clickable ~= false then
+        rowConfig.clickable = false
+    else
+        rowConfig.clickable = nil
+    end
+    init(true)
 end
 
 -- While in edit mode, swap the bottom plain zone for the split MH/OH enchant zone when the
