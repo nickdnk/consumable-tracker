@@ -366,6 +366,8 @@ local ICON_ROW_HIDDEN = "Interface\\Icons\\Spell_Shadow_AntiShadow" -- warded/cl
 local ICON_CLICKABLE_ON = "Interface\\Icons\\Ability_Hunter_AspectOfTheMonkey" -- active hand
 local ICON_CLICKABLE_OFF = "Interface\\Icons\\Spell_Shadow_ChillTouch" -- inert hand
 
+local TOGGLE_GREY = { r = 0.6, g = 0.6, b = 0.6 }
+
 --- Apply the shared drop-zone look (tinted backdrop + border + centered label) and a
 --- hover highlight. Frame must be created with the "BackdropTemplate". Defaults to a green
 --- "add" tint; pass a Color (e.g. the enchant blue) to override. If `hoverText` is given,
@@ -480,15 +482,16 @@ local function createBar(index, resolvedRow, barCount, rightAlign)
     wrapper.absorbBar.durationText:SetTextColor(1, 1, 1, 1)
 
     -- Edit-mode per-row toggle buttons. State is shown by swapping between two distinct
-    -- textures (on vs off), not by dimming a single icon.
-    ---@param iconOffset number   distance from the bar's far edge
+    -- textures (on vs off), and the tooltip is a colored state label that updates live.
+    ---@param iconOffset number    distance from the bar's far edge
     ---@param onTexture string
     ---@param offTexture string
-    ---@param tooltipText string
-    ---@param isOn boolean        initial state
-    ---@param onClick fun(setIcon: fun(on: boolean))
+    ---@param onLabel string        colored tooltip label when on
+    ---@param offLabel string       colored tooltip label when off
+    ---@param isOn boolean          initial state
+    ---@param onClick fun(applyState: fun(on: boolean))
     ---@return Button
-    local function createStateToggle(iconOffset, onTexture, offTexture, tooltipText, isOn, onClick)
+    local function createStateToggle(iconOffset, onTexture, offTexture, onLabel, offLabel, isOn, onClick)
         local btn = CreateFrame("Button", nil, wrapper)
         btn:SetSize(ConsumableTrackerConfiguration.rowSize - 1, ConsumableTrackerConfiguration.rowSize - 1)
         if rightAlign then
@@ -498,17 +501,24 @@ local function createBar(index, resolvedRow, barCount, rightAlign)
         end
         local tex = btn:CreateTexture(nil, "ARTWORK")
         tex:SetAllPoints()
-        local function setIcon(on)
+        local currentOn = isOn
+        -- Swap the icon and, if the tooltip is currently showing for this button, refresh it.
+        local function applyState(on)
+            currentOn = on
             tex:SetTexture(on and onTexture or offTexture)
+            if GameTooltip:GetOwner() == btn then
+                GameTooltip:SetText(on and onLabel or offLabel)
+                GameTooltip:Show()
+            end
         end
-        setIcon(isOn)
+        applyState(isOn)
         btn:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square")
         btn:SetScript("OnClick", function()
-            onClick(setIcon)
+            onClick(applyState)
         end)
         btn:SetScript("OnEnter", function()
             GameTooltip:SetOwner(btn, "ANCHOR_RIGHT")
-            GameTooltip:SetText(tooltipText)
+            GameTooltip:SetText(currentOn and onLabel or offLabel)
             GameTooltip:Show()
         end)
         btn:SetScript("OnLeave", GameTooltip_Hide)
@@ -522,11 +532,12 @@ local function createBar(index, resolvedRow, barCount, rightAlign)
         toggleOffset,
         ICON_ROW_SHOWN,
         ICON_ROW_HIDDEN,
-        "Show or hide this row.",
+        utils.EncapsulateStringInColor("Visible", utils.ActiveBarColor),
+        utils.EncapsulateStringInColor("Hidden", TOGGLE_GREY),
         resolvedRow.isSelected,
-        function(setIcon)
+        function(applyState)
             resolvedRow.isSelected = not resolvedRow.isSelected
-            setIcon(resolvedRow.isSelected)
+            applyState(resolvedRow.isSelected)
             -- Persist immediately (like add/remove/reorder); nothing lost on combat auto-exit.
             local rowConfig = ConsumableTrackerConfiguration.trackedBuffs[index]
             if rowConfig then
@@ -536,12 +547,13 @@ local function createBar(index, resolvedRow, barCount, rightAlign)
     )
 
     -- Clickable (usable / not usable). Toggling reloads the row (secure click attributes
-    -- change); the rebuilt button shows the new icon.
+    -- change); the rebuilt button shows the new icon + tooltip.
     wrapper.clickableToggle = createStateToggle(
         toggleOffset + ConsumableTrackerConfiguration.rowSize + 2,
         ICON_CLICKABLE_ON,
         ICON_CLICKABLE_OFF,
-        "Clickable: use the item/spell by clicking its icon.",
+        utils.EncapsulateStringInColor("Clickable", utils.ActiveBarColor),
+        utils.EncapsulateStringInColor("Not clickable", utils.NoItemColor),
         resolvedRow.clickable,
         function()
             ConsumableTrackerAddon:ToggleRowClickable(index)
@@ -2227,11 +2239,19 @@ local function refreshEditMode()
     frames.dropZone:SetShown(edit)
     frames.enchantDropZone:Hide()
 
+    local rowCount = #ConsumableTrackerAddon.addonState.resolvedConfiguration
     for _, wrapper in pairs(ConsumableTrackerAddon.addonState.bars) do
         local rowVisible = wrapper:GetAlpha() > 0
         wrapper.rowDropZone:SetShown(edit and rowVisible)
         wrapper.reorderUp:SetShown(edit and rowVisible)
         wrapper.reorderDown:SetShown(edit and rowVisible)
+
+        -- Grey out + disable the arrow that can't move this row (top row up, bottom row down).
+        local canUp, canDown = wrapper.index > 1, wrapper.index < rowCount
+        wrapper.reorderUp:SetEnabled(canUp)
+        wrapper.reorderUp:GetNormalTexture():SetDesaturated(not canUp)
+        wrapper.reorderDown:SetEnabled(canDown)
+        wrapper.reorderDown:GetNormalTexture():SetDesaturated(not canDown)
 
         -- Extend the fold-out's width to span the drop zone only in edit mode; otherwise it
         -- matches the icons (the zone is hidden then anyway). Height never changes.

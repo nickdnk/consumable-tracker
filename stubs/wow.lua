@@ -57,6 +57,8 @@
 ---@field GetText fun(self:Button):string
 ---@field SetHighlightTexture fun(self:Button, tex:string|Texture)
 ---@field ClearHighlightTexture fun(self:Button)
+---@field SetNormalTexture fun(self:Button, tex:string|Texture)
+---@field GetNormalTexture fun(self:Button):Texture
 ---@field SetEnabled fun(self:Button, enabled:boolean)
 ---@field RegisterForClicks fun(self:Button, ...)
 
@@ -118,6 +120,7 @@
 
 ---@class GameTooltipFrame : Frame
 ---@field SetOwner fun(self:GameTooltipFrame, owner:Frame, anchor:string, xOff:number?, yOff:number?)
+---@field GetOwner fun(self:GameTooltipFrame):Frame?
 ---@field SetText fun(self:GameTooltipFrame, text:string, r:number?, g:number?, b:number?, a:number?)
 ---@field SetItemByID fun(self:GameTooltipFrame, id:integer)
 ---@field SetSpellByID fun(self:GameTooltipFrame, id:integer)
