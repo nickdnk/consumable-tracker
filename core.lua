@@ -619,6 +619,12 @@ local function createBar(index, resolvedRow, barCount, rightAlign)
             if value then
                 self:Show()
                 self:RegisterAutoHide(0.3)
+                -- Keep the fold-out open while hovering the per-row drop zone (it sits just
+                -- outside the container, so it must be part of the auto-hide region).
+                local dz = self:GetFrameRef("rowDropZone")
+                if dz then
+                    self:AddToAutoHide(dz)
+                end
             else
                 self:Hide()
                 self:UnregisterAutoHide()
@@ -716,13 +722,9 @@ local function createBar(index, resolvedRow, barCount, rightAlign)
     end
     rowDropZone:SetFrameStrata("HIGH")
     styleDropZone(rowDropZone, "+")
-    -- Extend the fold-out's mouse region to cover the drop zone, so moving the cursor onto
-    -- it doesn't count as leaving the container (which would collapse the fold-out).
-    if rightAlign then
-        itemContainer:SetHitRectInsets(0, -(iconSize + 3), 0, 0)
-    else
-        itemContainer:SetHitRectInsets(-(iconSize + 3), 0, 0, 0)
-    end
+    -- Register the drop zone with the fold-out so its secure auto-hide treats hovering the
+    -- zone as still being "over" the container (see the _onattributechanged AddToAutoHide).
+    itemContainer:SetFrameRef("rowDropZone", rowDropZone)
     rowDropZone:SetScript("OnReceiveDrag", function()
         ConsumableTrackerAddon:AddCursorToRow(index)
     end)
