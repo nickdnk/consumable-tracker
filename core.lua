@@ -117,6 +117,7 @@ end
 ---@class UIElements
 ---@field mainConsumablesContainer Frame
 ---@field buffContainer Frame
+---@field dropZone Frame
 ---@field optionsFrame Frame?
 ---@field optionsFrameId integer?
 ---@field minimizeButtonTexture Texture
@@ -1201,9 +1202,40 @@ local function buildMainContainers()
     buffContainer:SetBackdropColor(0, 0, 0, 0.8)
     resizeButton:SetFrameLevel(buffContainer:GetFrameLevel() + 3)
 
+    -- Drop target shown only while the cursor holds an item/spell (see CURSOR_CHANGED).
+    -- Anchored below the container so it never disturbs the normal sized layout.
+    local dropZone = CreateFrame("Frame", nil, mainConsumablesContainer, "BackdropTemplate")
+    dropZone:SetPoint("TOPLEFT", mainConsumablesContainer, "BOTTOMLEFT", 0, -2)
+    dropZone:SetPoint("TOPRIGHT", mainConsumablesContainer, "BOTTOMRIGHT", 0, -2)
+    dropZone:SetHeight(28)
+    dropZone:SetBackdrop({
+        bgFile = "Interface/Tooltips/UI-Tooltip-Background",
+        edgeFile = "Interface/Tooltips/UI-Tooltip-Border",
+        edgeSize = 12,
+        insets = { left = 3, right = 3, top = 3, bottom = 3 },
+    })
+    dropZone:SetBackdropColor(0, 0.4, 0, 0.6)
+    dropZone:SetBackdropBorderColor(0, 1, 0, 0.8)
+    dropZone:EnableMouse(true)
+    dropZone:Hide()
+
+    local dropLabel = dropZone:CreateFontString(nil, "OVERLAY")
+    dropLabel:SetFont(utils.NotoSans, 9)
+    dropLabel:SetPoint("CENTER")
+    dropLabel:SetTextColor(1, 1, 1)
+    dropLabel:SetText("Drop item or spell to track")
+
+    dropZone:SetScript("OnReceiveDrag", function()
+        ConsumableTrackerAddon:AddRowFromCursor()
+    end)
+    dropZone:SetScript("OnMouseUp", function()
+        ConsumableTrackerAddon:AddRowFromCursor()
+    end)
+
     return {
         mainConsumablesContainer = mainConsumablesContainer,
         buffContainer = buffContainer,
+        dropZone = dropZone,
         headerRow = headerRow,
         minimizeButtonTexture = minimizeTexture,
         resizeButton = resizeButton,
@@ -1944,6 +1976,93 @@ function ConsumableTrackerAddon:BAG_UPDATE_COOLDOWN()
     checkItemCooldowns()
 end
 
+-- Show the drop zone only while the cursor holds an item or spell, hide otherwise.
+-- Bound to both CURSOR_CHANGED (retail-style) and CURSOR_UPDATE (Classic/TBC); both
+-- just re-query GetCursorInfo, so binding both is harmless and idempotent.
+function ConsumableTrackerAddon:OnCursorChanged()
+    if not ConsumableTrackerAddon.addonState.didLoad then
+        return
+    end
+    local dropZone = ConsumableTrackerAddon.frames.dropZone
+    if not ConsumableTrackerAddon.frames.mainConsumablesContainer:IsShown() then
+        dropZone:Hide()
+        return
+    end
+    local cursorType = GetCursorInfo()
+    if cursorType == "item" or cursorType == "spell" then
+        dropZone:Show()
+    else
+        dropZone:Hide()
+    end
+end
+
+-- Adds (or merges) a tracked entry from whatever item/spell is currently on the cursor.
+function ConsumableTrackerAddon:AddRowFromCursor()
+    local cursorType, arg1, arg2, arg3 = GetCursorInfo()
+    if cursorType ~= "item" and cursorType ~= "spell" then
+        return
+    end
+    if InCombatLockdown() then
+        self:Print("Cannot modify tracked rows in combat.")
+        return
+    end
+
+    ---@type ItemBuffResolver
+    local function resolveItemBuff(itemId)
+        return ns.mappedItemBuffs[itemId] or select(2, C_Item.GetItemSpell(itemId))
+    end
+
+    -- Mutate a copy; only commit it back to the saved config if it validates.
+    local config = ns.Pure.DeepCopy(ConsumableTrackerConfiguration.trackedBuffs)
+
+    ---@type DropPlacement, integer, string
+    local placement, rowIndex, label
+
+    if cursorType == "item" then
+        local itemID = arg1
+        if type(itemID) ~= "number" then
+            return
+        end
+        ---@cast itemID integer
+        -- arg2 is the itemLink; resolving by link works even when the item isn't cached.
+        label = C_Item.GetItemInfo(arg2 or itemID) or ("Item " .. itemID)
+        placement, rowIndex = ns.Pure.PlaceDroppedItem(config, itemID, resolveItemBuff(itemID), label, resolveItemBuff)
+    else
+        -- GetCursorInfo: "spell", spellIndex, bookType, spellID
+        local spellID = arg3
+        if type(spellID) ~= "number" then
+            return
+        end
+        ---@cast spellID integer
+        local info = C_Spell.GetSpellInfo(spellID)
+        label = (info and info.name) or ("Spell " .. spellID)
+        placement, rowIndex = ns.Pure.PlaceDroppedSpell(config, spellID, label, resolveItemBuff)
+    end
+
+    ClearCursor()
+    ConsumableTrackerAddon.frames.dropZone:Hide()
+
+    if placement == "duplicate" then
+        self:Print(string.format("'%s' is already tracked (row %d).", label, rowIndex))
+        return
+    end
+
+    -- Validate the mutated copy; only commit it on success (the saved config is untouched on failure).
+    local result, _, errorDescription = ns.Validator.Validate(true, config)
+    if result == 2 then
+        self:Print("Could not add '" .. label .. "': " .. (errorDescription or "invalid configuration."))
+        return
+    end
+
+    ConsumableTrackerConfiguration.trackedBuffs = config
+    init(true)
+    if placement == "merged" then
+        self:Print(string.format("Added '%s' to row %d.", label, rowIndex))
+    else
+        self:Print(string.format("Now tracking '%s'.", label))
+    end
+end
+
 ---@param _ string event name (unused)
 ---@param target UnitToken
 ---@param data UnitAuraUpdateInfo
@@ -2483,6 +2602,8 @@ function ConsumableTrackerAddon:OnEnable()
     self:RegisterEvent("PLAYER_REGEN_ENABLED")
     self:RegisterEvent("COMBAT_LOG_EVENT_UNFILTERED")
     self:RegisterEvent("GROUP_ROSTER_UPDATE")
+    self:RegisterEvent("CURSOR_CHANGED", "OnCursorChanged")
+    self:RegisterEvent("CURSOR_UPDATE", "OnCursorChanged")
     self:RegisterChatCommand("consumabletracker", "SlashCommand")
     self:RegisterChatCommand("ct", "SlashCommand")
 end

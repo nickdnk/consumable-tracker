@@ -42,3 +42,9 @@ Build once before other cmds. Then `./dev.sh all` before commit.
 
 ## Version
 Bump `## Version:` in `ConsumableTracker.toc`. Drives zip name in `package`.
+
+## References
+WoW API docs (warcraft.wiki.gg). Verify events/fns exist in Classic/TBC (version badges on each page).
+- API index: https://warcraft.wiki.gg/wiki/World_of_Warcraft_API
+- FrameXML functions: https://warcraft.wiki.gg/wiki/FrameXML_functions
+- LUA environment: https://warcraft.wiki.gg/wiki/Lua_functions

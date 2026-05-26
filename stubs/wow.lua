@@ -48,6 +48,7 @@
 ---@field SetFrameRef fun(self:Frame, label:string, refFrame:Frame)
 ---@field SetBackdrop fun(self:Frame, backdrop:table?)
 ---@field SetBackdropColor fun(self:Frame, r:number, g:number, b:number, a:number?)
+---@field SetBackdropBorderColor fun(self:Frame, r:number, g:number, b:number, a:number?)
 
 ---@class Button : Frame
 ---@field SetText fun(self:Button, text:string)
@@ -128,7 +129,7 @@
 ---@field RegisterChatCommand fun(self:any, cmd:string, handler:string|function)
 ---@field Print fun(self:any, ...)
 ---@class AceEvent-3.0
----@field RegisterEvent fun(self:any, event:string)
+---@field RegisterEvent fun(self:any, event:string, callback:string|function?)
 ---@field UnregisterEvent fun(self:any, event:string)
 ---@class AceConsole-3.0
 
@@ -141,6 +142,7 @@
 ---@field itemCounts table<integer,integer>       -- itemId → bag count
 ---@field expansionLevel integer                  -- 0..n
 ---@field spellKnown boolean                      -- IsSpellKnown default
+---@field cursor {type:string, arg1:any, arg2:any, arg3:any}?  -- GetCursorInfo return
 WowMockFixtures = {
     items = {},
     spells = {},
@@ -214,6 +216,17 @@ function GetItemInfo(id)
     end
     return name, nil, 1, 60, 60, "Consumable", "Food", 20, "", 12345
 end
+
+---@return string?, integer?, string?, integer?
+function GetCursorInfo()
+    local c = WowMockFixtures.cursor
+    if not c then
+        return nil
+    end
+    return c.type, c.arg1, c.arg2, c.arg3
+end
+
+function ClearCursor() end
 
 ---@param id integer
 ---@return string?, integer?

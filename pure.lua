@@ -222,3 +222,119 @@ function ns.Pure.ComputeBuffState(resolvedRow, resolvedBuff, auraData, currentAb
         absorbedAfter = absorbedAfter,
     }
 end
+
+--- Recursively copy a table (numeric/string keys, no metatables/cycles — config data).
+---@generic T
+---@param value T
+---@return T
+function ns.Pure.DeepCopy(value)
+    if type(value) ~= "table" then
+        return value
+    end
+    local out = {}
+    for k, v in pairs(value) do
+        out[k] = ns.Pure.DeepCopy(v)
+    end
+    return out
+end
+
+---@alias DropPlacement
+---| "duplicate"  # already tracked; config left unchanged
+---| "merged"     # item appended to an existing row sharing its buff
+---| "added"      # appended as a new row
+
+--- Resolves the buff-spell an item grants: manual mapping wins, else the on-use ability.
+---@alias ItemBuffResolver fun(itemID:integer):integer?
+
+--- Collect the item IDs and produced buff-spell IDs a single config row covers.
+---@param row BuffConfig
+---@param resolveItemBuff ItemBuffResolver
+---@return table<integer,boolean> itemIds
+---@return table<integer,boolean> buffSpells
+local function rowCoverage(row, resolveItemBuff)
+    ---@type table<integer,boolean>, table<integer,boolean>
+    local itemIds, buffSpells = {}, {}
+    if row.items then
+        for _, entry in ipairs(row.items) do
+            if type(entry) == "table" then
+                ---@cast entry MultiItemBuff
+                if entry.buff then
+                    buffSpells[entry.buff] = true
+                end
+                for _, id in ipairs(entry.ids or {}) do
+                    itemIds[id] = true
+                end
+            else
+                ---@cast entry integer
+                itemIds[entry] = true
+                local buff = resolveItemBuff(entry)
+                if buff then
+                    buffSpells[buff] = true
+                end
+            end
+        end
+    end
+    if row.buffs then
+        for _, spellId in ipairs(row.buffs) do
+            buffSpells[spellId] = true
+        end
+    end
+    return itemIds, buffSpells
+end
+
+--- Decide where a dropped item belongs and apply it to `config` in place.
+---  - exact item already tracked anywhere → "duplicate"
+---  - its buff already produced by an `items` row → append the bare ID (the validator
+---    groups bare items sharing a buff into a multi-item entry) → "merged"
+---  - its buff already tracked some other way (e.g. a spell-only row) → "duplicate"
+---  - otherwise append a new single-item row → "added"
+---@param config BuffConfig[]
+---@param itemID integer
+---@param buffSpell integer?            -- resolved buff for the dropped item
+---@param newName string                -- row name to use when adding a new row
+---@param resolveItemBuff ItemBuffResolver
+---@return DropPlacement placement
+---@return integer rowIndex
+function ns.Pure.PlaceDroppedItem(config, itemID, buffSpell, newName, resolveItemBuff)
+    for i, row in ipairs(config) do
+        local itemIds = rowCoverage(row, resolveItemBuff)
+        if itemIds[itemID] then
+            return "duplicate", i
+        end
+    end
+    if buffSpell then
+        for i, row in ipairs(config) do
+            local _, buffSpells = rowCoverage(row, resolveItemBuff)
+            if buffSpells[buffSpell] then
+                if row.items then
+                    row.items[#row.items + 1] = itemID
+                    return "merged", i
+                end
+                -- Buff already tracked (e.g. spell-only row); don't create a conflicting row.
+                return "duplicate", i
+            end
+        end
+    end
+    config[#config + 1] = { name = newName, items = { itemID } }
+    return "added", #config
+end
+
+--- Decide where a dropped spell belongs and apply it to `config` in place.
+---  - spell already tracked (a bare-spell `buffs` entry, or the buff produced by a tracked item) → "duplicate"
+---  - otherwise append a new spell-only row → "added"
+---@param config BuffConfig[]
+---@param spellID integer
+---@param newName string
+---@param resolveItemBuff ItemBuffResolver
+---@return DropPlacement placement
+---@return integer rowIndex
+function ns.Pure.PlaceDroppedSpell(config, spellID, newName, resolveItemBuff)
+    for i, row in ipairs(config) do
+        local _, buffSpells = rowCoverage(row, resolveItemBuff)
+        if buffSpells[spellID] then
+            return "duplicate", i
+        end
+    end
+    config[#config + 1] = { name = newName, buffs = { spellID } }
+    return "added", #config
+end

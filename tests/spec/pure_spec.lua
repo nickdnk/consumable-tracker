@@ -304,3 +304,126 @@ describe("Pure.DetermineIconForNonActiveSpell", function()
         assert.matches("Poison", name)
     end)
 end)
+
+describe("Pure.PlaceDroppedItem", function()
+    -- Buff resolver: item 100->buff 900, item 101->buff 900 (shares), item 200->buff 901.
+    local function resolver(itemID)
+        local map = { [100] = 900, [101] = 900, [200] = 901 }
+        return map[itemID]
+    end
+
+    it("adds a new single-item row when nothing matches", function()
+        local config = {}
+        local placement, idx = Pure.PlaceDroppedItem(config, 100, 900, "Potion", resolver)
+        assert.equals("added", placement)
+        assert.equals(1, idx)
+        assert.same({ 100 }, config[1].items)
+        assert.equals("Potion", config[1].name)
+    end)
+
+    it("merges into an items row sharing the same buff", function()
+        local config = { { name = "Heal", items = { 100 } } }
+        local placement, idx = Pure.PlaceDroppedItem(config, 101, 900, "Other", resolver)
+        assert.equals("merged", placement)
+        assert.equals(1, idx)
+        assert.same({ 100, 101 }, config[1].items)
+        assert.equals(1, #config) -- no new row
+    end)
+
+    it("merges into a multi-item (buff/ids) row sharing the same buff", function()
+        local config = { { name = "Heal", items = { { buff = 900, ids = { 100 } } } } }
+        local placement, idx = Pure.PlaceDroppedItem(config, 101, 900, "Other", resolver)
+        assert.equals("merged", placement)
+        assert.equals(1, idx)
+        -- appended as a bare ID; validator regroups by shared buff
+        assert.same({ { buff = 900, ids = { 100 } }, 101 }, config[1].items)
+    end)
+
+    it("reports duplicate when the exact item is already tracked", function()
+        local config = { { name = "Heal", items = { 100 } } }
+        local placement, idx = Pure.PlaceDroppedItem(config, 100, 900, "Other", resolver)
+        assert.equals("duplicate", placement)
+        assert.equals(1, idx)
+        assert.same({ 100 }, config[1].items) -- unchanged
+    end)
+
+    it("reports duplicate when the buff is tracked by a spell-only row", function()
+        local config = { { name = "Aura", buffs = { 900 } } }
+        local placement, idx = Pure.PlaceDroppedItem(config, 100, 900, "Other", resolver)
+        assert.equals("duplicate", placement)
+        assert.equals(1, idx)
+        assert.is_nil(config[1].items)
+    end)
+
+    it("adds a new row when buff differs from all existing rows", function()
+        local config = { { name = "Heal", items = { 100 } } }
+        local placement, idx = Pure.PlaceDroppedItem(config, 200, 901, "Agi", resolver)
+        assert.equals("added", placement)
+        assert.equals(2, idx)
+        assert.same({ 200 }, config[2].items)
+    end)
+
+    it("adds a new row when the item has no resolvable buff", function()
+        local config = {}
+        local placement = Pure.PlaceDroppedItem(config, 999, nil, "Mystery", resolver)
+        assert.equals("added", placement)
+        assert.same({ 999 }, config[1].items)
+    end)
+end)
+
+describe("Pure.PlaceDroppedSpell", function()
+    local function resolver(itemID)
+        local map = { [100] = 900 }
+        return map[itemID]
+    end
+
+    it("adds a new spell-only row when nothing matches", function()
+        local config = {}
+        local placement, idx = Pure.PlaceDroppedSpell(config, 555, "Blessing", resolver)
+        assert.equals("added", placement)
+        assert.equals(1, idx)
+        assert.same({ 555 }, config[1].buffs)
+        assert.equals("Blessing", config[1].name)
+    end)
+
+    it("reports duplicate when the spell is already a buffs entry", function()
+        local config = { { name = "Aura", buffs = { 555 } } }
+        local placement, idx = Pure.PlaceDroppedSpell(config, 555, "Other", resolver)
+        assert.equals("duplicate", placement)
+        assert.equals(1, idx)
+        assert.equals(1, #config)
+    end)
+
+    it("reports duplicate when the spell is the buff produced by a tracked item", function()
+        local config = { { name = "Heal", items = { 100 } } }
+        local placement, idx = Pure.PlaceDroppedSpell(config, 900, "Other", resolver)
+        assert.equals("duplicate", placement)
+        assert.equals(1, idx)
+    end)
+end)
+
+describe("Pure.DeepCopy", function()
+    it("returns scalars unchanged", function()
+        assert.equals(5, Pure.DeepCopy(5))
+        assert.equals("x", Pure.DeepCopy("x"))
+        assert.is_nil(Pure.DeepCopy(nil))
+    end)
+
+    it("copies nested tables by value", function()
+        local src = { name = "Heal", items = { 100, 101 }, meta = { a = { b = 1 } } }
+        local copy = Pure.DeepCopy(src)
+        assert.same(src, copy)
+        assert.is_true(src ~= copy)
+        assert.is_true(src.items ~= copy.items)
+        assert.is_true(src.meta.a ~= copy.meta.a)
+    end)
+
+    it("mutating the copy does not affect the source", function()
+        local src = { { name = "Heal", items = { 100 } } }
+        local copy = Pure.DeepCopy(src)
+        copy[1].items[#copy[1].items + 1] = 101
+        copy[2] = { name = "New", items = { 200 } }
+        assert.same({ 100 }, src[1].items)
+        assert.is_nil(src[2])
+    end)
+end)
