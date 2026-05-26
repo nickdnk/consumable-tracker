@@ -24,8 +24,7 @@ end
 ---@param inputObject BuffConfig[]
 ---@param ignoreItemError boolean
 local function checkConfiguration(inputObject, ignoreItemError)
-    local result, rows, configErrorDescription =
-        ConsumableTrackerAddon:ValidateConfiguration(ignoreItemError, inputObject)
+    local result, rows, configErrorDescription = ns.Validator.Validate(ignoreItemError, inputObject)
     ---@cast mainConfigPanel MainConfigPanel -- non-nil this
     local fontString = mainConfigPanel.resultText
     if result ~= 0 then

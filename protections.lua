@@ -4,7 +4,7 @@ local _, ns = ...
 ---@field school 'Fire'|'Shadow'|'Arcane'|'Frost'|'Nature'|'Holy'|'All'
 
 ---@type table<integer,ProtectionPotion>
-ConsumableTrackerAddon.protectionPots = {
+ns.protectionPots = {
     [ns.mappedItemBuffs[ns.mappedItems.GREATER_WARD_OF_SHIELDING]] = {
         school = "All",
         min_value = 4000,
@@ -157,7 +157,7 @@ local function handleCombatEvent(...)
     end
     ---@cast spellId integer
     ---@cast amount integer
-    local potion = ConsumableTrackerAddon.protectionPots[spellId]
+    local potion = ns.protectionPots[spellId]
     if not potion then
         -- Absorb was not from a potion we track. Could be any other shield.
         return

@@ -1281,27 +1281,6 @@ function ConsumableTrackerAddon:ToggleSelectionRow()
     setBuffContainerSize()
 end
 
--- If the user makes a configuration error, we'll find it and tell them where it's wrong.
--- return 0 if success, 1 if item error and 2 if any other (non-recoverable) error.
----@param ignoreItemError boolean
----@param config BuffConfig[]
----@return LoadResult,ResolvedRow[]?,string?
-function ConsumableTrackerAddon:ValidateConfiguration(ignoreItemError, config)
-    return ns.Validator.Validate({
-        validateInteger = utils.ValidateInteger,
-        validateItem = utils.ValidateItem,
-        validateSpell = utils.ValidateSpell,
-        getItemSpell = C_Item.GetItemSpell,
-        mappedEnchantItems = ns.mappedEnchantItems,
-        mappedEnchantSpells = ns.mappedEnchantSpells,
-        mappedItemBuffs = ns.mappedItemBuffs,
-        mappedItemUseSlots = ns.mappedItemUseSlots,
-        protectionPots = ConsumableTrackerAddon.protectionPots,
-        enchantSlotMainhand = utils.ENCHANT_SLOT_MAINHAND,
-        enchantSlotOffhand = utils.ENCHANT_SLOT_OFFHAND,
-    }, ignoreItemError, config)
-end
-
 local determineIconForNonActiveSpell = ns.Pure.DetermineIconForNonActiveSpell
 
 ---@param row integer
@@ -1510,14 +1489,13 @@ local function setBuffTimer(resolvedBuff, auraData)
             determineIconForNonActiveSpell(ConsumableTrackerAddon.addonState.resolvedConfiguration[resolvedBuff.row])
     end
     local computed = ns.Pure.ComputeBuffState(resolvedBuff, auraData, {
-        protectionPots = ConsumableTrackerAddon.protectionPots,
         currentAbsorbed = ConsumableTrackerAddonProtections[spellId],
         currentTime = GetTime(),
         multiItemIcon = multiItemIcon,
         multiItemName = multiItemName,
     })
 
-    if ConsumableTrackerAddon.protectionPots[spellId] then
+    if ns.protectionPots[spellId] then
         ConsumableTrackerAddonProtections[spellId] = computed.absorbedAfter
     end
 
@@ -1740,7 +1718,7 @@ local MAX_INIT_RETRIES = 5
 local function init(ignoreItemError, retriesLeft)
     retriesLeft = retriesLeft or MAX_INIT_RETRIES
     local loadResult, configuration, errorDescription =
-        ConsumableTrackerAddon:ValidateConfiguration(ignoreItemError, ConsumableTrackerConfiguration.trackedBuffs)
+        ns.Validator.Validate(ignoreItemError, ConsumableTrackerConfiguration.trackedBuffs)
 
     if InCombatLockdown() then
         ConsumableTrackerAddon.addonState.initAfterCombatEnds = true

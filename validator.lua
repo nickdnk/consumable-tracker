@@ -5,26 +5,13 @@ local _, ns = ...
 ---| 1  # item-lookup pending (transient — caller may retry)
 ---| 2  # fatal validation error
 
----@class ValidatorDeps
----@field validateInteger fun(v:any):boolean
----@field validateItem fun(id:integer):ResolvedItem?
----@field validateSpell fun(id:integer):ResolvedSpell?
----@field getItemSpell fun(id:integer):string?,integer?
----@field mappedEnchantItems table<integer,ResolvedEnchant>
----@field mappedEnchantSpells table<integer,ResolvedEnchant>
----@field mappedItemBuffs table<integer,integer>
----@field mappedItemUseSlots table<integer,integer>
----@field protectionPots table<integer,{school:string}>
----@field enchantSlotMainhand integer
----@field enchantSlotOffhand integer
-
 ns.Validator = {}
 
----@param deps ValidatorDeps
 ---@param ignoreItemError boolean
 ---@param config table
 ---@return LoadResult, ResolvedRow[]?, string?
-function ns.Validator.Validate(deps, ignoreItemError, config)
+function ns.Validator.Validate(ignoreItemError, config)
+    local utils = ns.utils
     local itemError = false
     local foundMhEnchant, foundOhEnchant = 0, 0
     ---@type ResolvedRow[]
@@ -49,7 +36,7 @@ function ns.Validator.Validate(deps, ignoreItemError, config)
         end
         local dictCount, dictionaryError = 0, false
         for k in pairs(config) do
-            if not deps.validateInteger(k) then
+            if not utils.ValidateInteger(k) then
                 dictionaryError = true
                 break
             end
@@ -148,7 +135,7 @@ function ns.Validator.Validate(deps, ignoreItemError, config)
                         )
                 end
                 foundMhEnchant = row
-                resolvedRow.enchantSlot = deps.enchantSlotMainhand
+                resolvedRow.enchantSlot = utils.ENCHANT_SLOT_MAINHAND
             elseif rowData.slot == "offhand" then
                 if foundOhEnchant > 0 then
                     return 2,
@@ -160,7 +147,7 @@ function ns.Validator.Validate(deps, ignoreItemError, config)
                         )
                 end
                 foundOhEnchant = row
-                resolvedRow.enchantSlot = deps.enchantSlotOffhand
+                resolvedRow.enchantSlot = utils.ENCHANT_SLOT_OFFHAND
             else
                 return 2,
                     string.format(
@@ -209,9 +196,9 @@ function ns.Validator.Validate(deps, ignoreItemError, config)
                 )
         end
         ---@type ResolvedEnchant?, ResolvedEnchant?
-        local enchantItem, enchantSpell = deps.mappedEnchantItems[data], deps.mappedEnchantSpells[data]
+        local enchantItem, enchantSpell = ns.mappedEnchantItems[data], ns.mappedEnchantSpells[data]
         if enchantItem then
-            local foundItem = deps.validateItem(data)
+            local foundItem = utils.ValidateItem(data)
             if not foundItem then
                 itemError = true
                 if not ignoreItemError then
@@ -241,7 +228,7 @@ function ns.Validator.Validate(deps, ignoreItemError, config)
             resolvedBuff.enchant = enchantItem
             return 0
         elseif enchantSpell then
-            local foundSpell = deps.validateSpell(data)
+            local foundSpell = utils.ValidateSpell(data)
             if not foundSpell then
                 return 2,
                     string.format(
@@ -294,7 +281,7 @@ function ns.Validator.Validate(deps, ignoreItemError, config)
                     i
                 )
         end
-        local spell = deps.validateSpell(data.buff)
+        local spell = utils.ValidateSpell(data.buff)
         if not spell then
             return 2,
                 string.format(
@@ -340,7 +327,7 @@ function ns.Validator.Validate(deps, ignoreItemError, config)
                     )
             end
             seenIds[itemId] = true
-            local item = deps.validateItem(itemId)
+            local item = utils.ValidateItem(itemId)
             if not item then
                 if not ignoreItemError then
                     return 1,
@@ -354,7 +341,7 @@ function ns.Validator.Validate(deps, ignoreItemError, config)
                         )
                 end
             else
-                if deps.mappedEnchantItems[item.itemID] ~= nil then
+                if ns.mappedEnchantItems[item.itemID] ~= nil then
                     return 2,
                         string.format(
                             "Buff at index %d (%s) has enchant item '%d' in item object at index %d. Enchants/poisons should go in an 'enchants' object.",
@@ -375,7 +362,7 @@ function ns.Validator.Validate(deps, ignoreItemError, config)
                         )
                 end
                 itemIdsFoundAtRow[item.itemID] = row
-                item.equipmentSlot = deps.mappedItemUseSlots[item.itemID]
+                item.equipmentSlot = ns.mappedItemUseSlots[item.itemID]
                 resolvedBuff.item[#resolvedBuff.item + 1] = item
             end
         end
@@ -407,7 +394,7 @@ function ns.Validator.Validate(deps, ignoreItemError, config)
                 )
         end
         ---@cast data integer
-        local foundItem = deps.validateItem(data)
+        local foundItem = utils.ValidateItem(data)
         if not foundItem then
             itemError = true
             if not ignoreItemError then
@@ -422,7 +409,7 @@ function ns.Validator.Validate(deps, ignoreItemError, config)
             end
             return 0
         end
-        if deps.mappedEnchantItems[foundItem.itemID] ~= nil then
+        if ns.mappedEnchantItems[foundItem.itemID] ~= nil then
             return 2,
                 string.format(
                     "Buff at index %d (%s) has enchant item '%d' at index %d. Enchants/poisons should go in an 'enchants' object.",
@@ -444,13 +431,13 @@ function ns.Validator.Validate(deps, ignoreItemError, config)
         end
         itemIdsFoundAtRow[foundItem.itemID] = row
         ---@cast foundItem ResolvedItem
-        foundItem.equipmentSlot = deps.mappedItemUseSlots[foundItem.itemID]
+        foundItem.equipmentSlot = ns.mappedItemUseSlots[foundItem.itemID]
 
         local spellId
-        if deps.mappedItemBuffs[foundItem.itemID] then
-            spellId = deps.mappedItemBuffs[foundItem.itemID]
+        if ns.mappedItemBuffs[foundItem.itemID] then
+            spellId = ns.mappedItemBuffs[foundItem.itemID]
         else
-            spellId = select(2, deps.getItemSpell(foundItem.itemID))
+            spellId = select(2, C_Item.GetItemSpell(foundItem.itemID))
         end
         if not spellId then
             return 2,
@@ -462,10 +449,10 @@ function ns.Validator.Validate(deps, ignoreItemError, config)
                     i
                 )
         end
-        local spell = deps.validateSpell(spellId)
+        local spell = utils.ValidateSpell(spellId)
 
         if spell then
-            local potion = deps.protectionPots[spell.spellID]
+            local potion = ns.protectionPots[spell.spellID]
             if potion then
                 if spellSchoolAbsorbFoundAtRow[potion.school] and spellSchoolAbsorbFoundAtRow[potion.school] ~= row then
                     return 2,
@@ -518,7 +505,7 @@ function ns.Validator.Validate(deps, ignoreItemError, config)
     ---@param resolvedBuff ResolvedBuff
     ---@return LoadResult, string?
     local function processSpellOnly(row, rowData, i, data, resolvedBuff)
-        local spell = deps.validateSpell(data)
+        local spell = utils.ValidateSpell(data)
         if not spell then
             return 2,
                 string.format(

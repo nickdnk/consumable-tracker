@@ -666,36 +666,6 @@ ns.mappedItems = {
     ["GREATER_WARD_OF_SHIELDING"] = 23576,
     ["LESSER_WARD_OF_SHIELDING"] = 23575,
 
-    -- Imbues
-    ["ROCKBITER_WEAPON_1"] = 8017,
-    ["ROCKBITER_WEAPON_2"] = 8018,
-    ["ROCKBITER_WEAPON_3"] = 8019,
-    ["ROCKBITER_WEAPON_4"] = 10399,
-    ["ROCKBITER_WEAPON_5"] = 16314,
-    ["ROCKBITER_WEAPON_6"] = 16315,
-    ["ROCKBITER_WEAPON_7"] = 16316,
-
-    ["WINDFURY_WEAPON_1"] = 8232,
-    ["WINDFURY_WEAPON_2"] = 8235,
-    ["WINDFURY_WEAPON_3"] = 10486,
-    ["WINDFURY_WEAPON_4"] = 16362,
-    ["WINDFURY_WEAPON_5"] = 25505,
-
-    ["FLAMETONGUE_WEAPON_1"] = 8024,
-    ["FLAMETONGUE_WEAPON_2"] = 8027,
-    ["FLAMETONGUE_WEAPON_3"] = 8030,
-    ["FLAMETONGUE_WEAPON_4"] = 16339,
-    ["FLAMETONGUE_WEAPON_5"] = 16341,
-    ["FLAMETONGUE_WEAPON_6"] = 16342,
-    ["FLAMETONGUE_WEAPON_7"] = 25489,
-
-    ["FROSTBRAND_WEAPON_1"] = 8033,
-    ["FROSTBRAND_WEAPON_2"] = 8038,
-    ["FROSTBRAND_WEAPON_3"] = 10456,
-    ["FROSTBRAND_WEAPON_4"] = 16355,
-    ["FROSTBRAND_WEAPON_5"] = 16356,
-    ["FROSTBRAND_WEAPON_6"] = 25500,
-
     -- Fishing
     ["BRIGHT_BAUBLES"] = 6532,
     ["NIGHTCRAWLERS"] = 6530,
@@ -845,34 +815,69 @@ ns.mappedItems = {
     ["BAD_EGG_NOG"] = 17199,
 }
 
+-- Weapon imbue *spell* IDs (shaman). Kept separate from ns.mappedItems because
+-- mappedEnchantItems is keyed by item ID and mappedEnchantSpells by spell ID;
+-- the validator distinguishes them on the same input value, so the keysets must
+-- not overlap.
+ns.mappedImbues = {
+    ["ROCKBITER_WEAPON_1"] = 8017,
+    ["ROCKBITER_WEAPON_2"] = 8018,
+    ["ROCKBITER_WEAPON_3"] = 8019,
+    ["ROCKBITER_WEAPON_4"] = 10399,
+    ["ROCKBITER_WEAPON_5"] = 16314,
+    ["ROCKBITER_WEAPON_6"] = 16315,
+    ["ROCKBITER_WEAPON_7"] = 16316,
+
+    ["WINDFURY_WEAPON_1"] = 8232,
+    ["WINDFURY_WEAPON_2"] = 8235,
+    ["WINDFURY_WEAPON_3"] = 10486,
+    ["WINDFURY_WEAPON_4"] = 16362,
+    ["WINDFURY_WEAPON_5"] = 25505,
+
+    ["FLAMETONGUE_WEAPON_1"] = 8024,
+    ["FLAMETONGUE_WEAPON_2"] = 8027,
+    ["FLAMETONGUE_WEAPON_3"] = 8030,
+    ["FLAMETONGUE_WEAPON_4"] = 16339,
+    ["FLAMETONGUE_WEAPON_5"] = 16341,
+    ["FLAMETONGUE_WEAPON_6"] = 16342,
+    ["FLAMETONGUE_WEAPON_7"] = 25489,
+
+    ["FROSTBRAND_WEAPON_1"] = 8033,
+    ["FROSTBRAND_WEAPON_2"] = 8038,
+    ["FROSTBRAND_WEAPON_3"] = 10456,
+    ["FROSTBRAND_WEAPON_4"] = 16355,
+    ["FROSTBRAND_WEAPON_5"] = 16356,
+    ["FROSTBRAND_WEAPON_6"] = 25500,
+}
+
 ---@type table<integer,ResolvedEnchant>
 ns.mappedEnchantSpells = {
 
-    [ns.mappedItems.WINDFURY_WEAPON_1] = { duration = 5, id = 283, level = 30 },
-    [ns.mappedItems.WINDFURY_WEAPON_2] = { duration = 5, id = 284, level = 40 },
-    [ns.mappedItems.WINDFURY_WEAPON_3] = { duration = 5, id = 525, level = 50 },
-    [ns.mappedItems.WINDFURY_WEAPON_4] = { duration = 5, id = 1669, level = 60 },
+    [ns.mappedImbues.WINDFURY_WEAPON_1] = { duration = 5, id = 283, level = 30 },
+    [ns.mappedImbues.WINDFURY_WEAPON_2] = { duration = 5, id = 284, level = 40 },
+    [ns.mappedImbues.WINDFURY_WEAPON_3] = { duration = 5, id = 525, level = 50 },
+    [ns.mappedImbues.WINDFURY_WEAPON_4] = { duration = 5, id = 1669, level = 60 },
 
-    [ns.mappedItems.FLAMETONGUE_WEAPON_1] = { duration = 5, id = 5, level = 10 },
-    [ns.mappedItems.FLAMETONGUE_WEAPON_2] = { duration = 5, id = 4, level = 18 },
-    [ns.mappedItems.FLAMETONGUE_WEAPON_3] = { duration = 5, id = 3, level = 26 },
-    [ns.mappedItems.FLAMETONGUE_WEAPON_4] = { duration = 5, id = 523, level = 36 },
-    [ns.mappedItems.FLAMETONGUE_WEAPON_5] = { duration = 5, id = 1665, level = 46 },
-    [ns.mappedItems.FLAMETONGUE_WEAPON_6] = { duration = 5, id = 1666, level = 56 },
+    [ns.mappedImbues.FLAMETONGUE_WEAPON_1] = { duration = 5, id = 5, level = 10 },
+    [ns.mappedImbues.FLAMETONGUE_WEAPON_2] = { duration = 5, id = 4, level = 18 },
+    [ns.mappedImbues.FLAMETONGUE_WEAPON_3] = { duration = 5, id = 3, level = 26 },
+    [ns.mappedImbues.FLAMETONGUE_WEAPON_4] = { duration = 5, id = 523, level = 36 },
+    [ns.mappedImbues.FLAMETONGUE_WEAPON_5] = { duration = 5, id = 1665, level = 46 },
+    [ns.mappedImbues.FLAMETONGUE_WEAPON_6] = { duration = 5, id = 1666, level = 56 },
 
-    [ns.mappedItems.ROCKBITER_WEAPON_1] = { duration = 5, id = 29, level = nil },
-    [ns.mappedItems.ROCKBITER_WEAPON_2] = { duration = 5, id = 6, level = 8 },
-    [ns.mappedItems.ROCKBITER_WEAPON_3] = { duration = 5, id = 1, level = 16 },
-    [ns.mappedItems.ROCKBITER_WEAPON_4] = { duration = 5, id = 503, level = 24 },
-    [ns.mappedItems.ROCKBITER_WEAPON_5] = { duration = 5, id = 1663, level = 34 },
-    [ns.mappedItems.ROCKBITER_WEAPON_6] = { duration = 5, id = 683, level = 44 },
-    [ns.mappedItems.ROCKBITER_WEAPON_7] = { duration = 5, id = 1664, level = 54 },
+    [ns.mappedImbues.ROCKBITER_WEAPON_1] = { duration = 5, id = 29, level = nil },
+    [ns.mappedImbues.ROCKBITER_WEAPON_2] = { duration = 5, id = 6, level = 8 },
+    [ns.mappedImbues.ROCKBITER_WEAPON_3] = { duration = 5, id = 1, level = 16 },
+    [ns.mappedImbues.ROCKBITER_WEAPON_4] = { duration = 5, id = 503, level = 24 },
+    [ns.mappedImbues.ROCKBITER_WEAPON_5] = { duration = 5, id = 1663, level = 34 },
+    [ns.mappedImbues.ROCKBITER_WEAPON_6] = { duration = 5, id = 683, level = 44 },
+    [ns.mappedImbues.ROCKBITER_WEAPON_7] = { duration = 5, id = 1664, level = 54 },
 
-    [ns.mappedItems.FROSTBRAND_WEAPON_1] = { duration = 5, id = 2, level = 20 },
-    [ns.mappedItems.FROSTBRAND_WEAPON_2] = { duration = 5, id = 12, level = 28 },
-    [ns.mappedItems.FROSTBRAND_WEAPON_3] = { duration = 5, id = 524, level = 38 },
-    [ns.mappedItems.FROSTBRAND_WEAPON_4] = { duration = 5, id = 1667, level = 48 },
-    [ns.mappedItems.FROSTBRAND_WEAPON_5] = { duration = 5, id = 1668, level = 58 },
+    [ns.mappedImbues.FROSTBRAND_WEAPON_1] = { duration = 5, id = 2, level = 20 },
+    [ns.mappedImbues.FROSTBRAND_WEAPON_2] = { duration = 5, id = 12, level = 28 },
+    [ns.mappedImbues.FROSTBRAND_WEAPON_3] = { duration = 5, id = 524, level = 38 },
+    [ns.mappedImbues.FROSTBRAND_WEAPON_4] = { duration = 5, id = 1667, level = 48 },
+    [ns.mappedImbues.FROSTBRAND_WEAPON_5] = { duration = 5, id = 1668, level = 58 },
 }
 ---@type table<integer,ResolvedEnchant>
 ns.mappedEnchantItems = {
@@ -1043,9 +1048,9 @@ if expansionLevel >= 1 then
     end
 
     for k, v in pairs({
-        [ns.mappedItems.WINDFURY_WEAPON_5] = { duration = 30, id = 2636, level = 68 },
-        [ns.mappedItems.FLAMETONGUE_WEAPON_7] = { duration = 30, id = 2634, level = 64 },
-        [ns.mappedItems.FROSTBRAND_WEAPON_6] = { duration = 30, id = 2635, level = 66 },
+        [ns.mappedImbues.WINDFURY_WEAPON_5] = { duration = 30, id = 2636, level = 68 },
+        [ns.mappedImbues.FLAMETONGUE_WEAPON_7] = { duration = 30, id = 2634, level = 64 },
+        [ns.mappedImbues.FROSTBRAND_WEAPON_6] = { duration = 30, id = 2635, level = 66 },
     }) do
         ns.mappedEnchantSpells[k] = v
     end

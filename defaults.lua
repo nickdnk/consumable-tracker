@@ -209,8 +209,8 @@ function ConsumableTrackerAddon:BuildDefaultConfig()
 
         -- Shaman imbues.
         local shamanImbues = {
-            ns.mappedItems.ROCKBITER_WEAPON_7,
-            ns.mappedItems.WINDFURY_WEAPON_4,
+            ns.mappedImbues.ROCKBITER_WEAPON_7,
+            ns.mappedImbues.WINDFURY_WEAPON_4,
         }
 
         -- Shared rows (apply to all classes).
@@ -658,10 +658,10 @@ function ConsumableTrackerAddon:BuildDefaultConfig()
 
         -- Shaman imbues (mainhand).
         local shamanImbueEnchants = {
-            ns.mappedItems.WINDFURY_WEAPON_5,
-            ns.mappedItems.FLAMETONGUE_WEAPON_7,
-            ns.mappedItems.FROSTBRAND_WEAPON_6,
-            ns.mappedItems.ROCKBITER_WEAPON_7,
+            ns.mappedImbues.WINDFURY_WEAPON_5,
+            ns.mappedImbues.FLAMETONGUE_WEAPON_7,
+            ns.mappedImbues.FROSTBRAND_WEAPON_6,
+            ns.mappedImbues.ROCKBITER_WEAPON_7,
         }
 
         -- Rogue poisons (apply both hands).

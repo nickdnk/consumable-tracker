@@ -5,11 +5,16 @@ local function loadModule(path)
     local loader = assert(loadfile(path))
     return loader("ConsumableTracker", ns)
 end
+loadModule("stubs/wow.lua")
+loadModule("util.lua")
 loadModule("pure.lua")
+---@diagnostic disable-next-line: missing-fields
+_G.ConsumableTrackerAddon = {}
+loadModule("protections.lua")
 local Pure = ns.Pure
 
----@type ProtectionPotion
-local FIRE_POTION = { school = "Fire", min_value = 2800, max_value = 4001 }
+-- Real protections.lua: [28511] = Major Fire Protection (TBC), school=Fire, min=2800, max=4000.
+local FIRE_SPELL_ID = 28511
 
 ---@param opts { name:string?, icon:integer?, duration:number?, expirationTime:number?, spellId:integer? }
 ---@return AuraData
@@ -57,12 +62,11 @@ local function multiItemBuff(spellId)
     }
 end
 
----@param opts { protectionPots:table<integer,ProtectionPotion>?, currentAbsorbed:integer?, currentTime:number?, multiItemIcon:integer?, multiItemName:string? }?
+---@param opts { currentAbsorbed:integer?, currentTime:number?, multiItemIcon:integer?, multiItemName:string? }?
 ---@return BuffStateDeps
 local function makeDeps(opts)
     opts = opts or {}
     return {
-        protectionPots = opts.protectionPots or {},
         currentAbsorbed = opts.currentAbsorbed,
         currentTime = opts.currentTime or 70,
         multiItemIcon = opts.multiItemIcon,
@@ -114,11 +118,8 @@ describe("Pure.ComputeBuffState", function()
     end)
 
     describe("protection (potion)", function()
-        ---@type table<integer,ProtectionPotion>
-        local pots = { [42] = FIRE_POTION }
-
         it("returns zero protection when no potion mapped", function()
-            local r = Pure.ComputeBuffState(spellOnlyBuff(1), makeAura({}), makeDeps({ protectionPots = pots }))
+            local r = Pure.ComputeBuffState(spellOnlyBuff(1), makeAura({}), makeDeps())
             assert.equals(0, r.state.protection.min)
             assert.equals(0, r.state.protection.max)
             assert.equals(0, r.state.protection.average)
@@ -128,24 +129,24 @@ describe("Pure.ComputeBuffState", function()
 
         it("resets absorbed when no prior state", function()
             local r = Pure.ComputeBuffState(
-                spellOnlyBuff(42),
+                spellOnlyBuff(FIRE_SPELL_ID),
                 makeAura({ duration = 30, expirationTime = 100 }),
-                makeDeps({ protectionPots = pots, currentAbsorbed = nil, currentTime = 70 })
+                makeDeps({ currentAbsorbed = nil, currentTime = 70 })
             )
             assert.is_true(r.shouldResetAbsorbed)
             assert.equals(0, r.absorbedAfter)
             assert.equals(0, r.state.protection.absorbed)
             assert.equals(2800, r.state.protection.min)
-            assert.equals(4001, r.state.protection.max)
+            assert.equals(4000, r.state.protection.max)
             assert.equals(3400, r.state.protection.average)
         end)
 
         it("resets absorbed when fresh aura applied (full duration remaining)", function()
             -- expiration - now >= duration → freshly applied
             local r = Pure.ComputeBuffState(
-                spellOnlyBuff(42),
+                spellOnlyBuff(FIRE_SPELL_ID),
                 makeAura({ duration = 30, expirationTime = 100 }),
-                makeDeps({ protectionPots = pots, currentAbsorbed = 500, currentTime = 70 })
+                makeDeps({ currentAbsorbed = 500, currentTime = 70 })
             )
             assert.is_true(r.shouldResetAbsorbed)
             assert.equals(0, r.absorbedAfter)
@@ -155,9 +156,9 @@ describe("Pure.ComputeBuffState", function()
         it("preserves absorbed when buff already running", function()
             -- expiration - now < duration → already ticking
             local r = Pure.ComputeBuffState(
-                spellOnlyBuff(42),
+                spellOnlyBuff(FIRE_SPELL_ID),
                 makeAura({ duration = 30, expirationTime = 90 }),
-                makeDeps({ protectionPots = pots, currentAbsorbed = 500, currentTime = 70 })
+                makeDeps({ currentAbsorbed = 500, currentTime = 70 })
             )
             assert.is_false(r.shouldResetAbsorbed)
             assert.equals(500, r.absorbedAfter)
@@ -167,9 +168,9 @@ describe("Pure.ComputeBuffState", function()
         it("uses 5ms grace window", function()
             -- expiration + 0.005 - now exactly == duration → reset
             local r = Pure.ComputeBuffState(
-                spellOnlyBuff(42),
+                spellOnlyBuff(FIRE_SPELL_ID),
                 makeAura({ duration = 30, expirationTime = 99.996 }),
-                makeDeps({ protectionPots = pots, currentAbsorbed = 500, currentTime = 70 })
+                makeDeps({ currentAbsorbed = 500, currentTime = 70 })
             )
             assert.is_true(r.shouldResetAbsorbed)
         end)

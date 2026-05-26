@@ -135,7 +135,6 @@ function ns.Pure.DetermineIconForNonActiveSpell(resolvedRow)
 end
 
 ---@class BuffStateDeps
----@field protectionPots table<integer,ProtectionPotion>
 ---@field currentAbsorbed integer? -- existing absorbed value for this spell, nil if untracked
 ---@field currentTime number
 ---@field multiItemIcon integer?  -- icon to use when resolvedBuff.isMultiItem (caller pre-computes)
@@ -148,7 +147,7 @@ end
 
 ---True if a wrapper's current rightAlign/showProtectionBar already match the
 ---requested values, so the constraint update can be skipped.
----@param wrapper { rightAlign:boolean?, showProtectionBar:boolean? }
+---@param wrapper BuffBarWrapper
 ---@param rightAlign boolean
 ---@param showProtectionBar boolean
 ---@return boolean
@@ -194,7 +193,7 @@ function ns.Pure.ComputeBuffState(resolvedBuff, auraData, deps)
         }
     end
 
-    local potion = deps.protectionPots[resolvedBuff.spell.spellID]
+    local potion = ns.protectionPots[resolvedBuff.spell.spellID]
     local shouldResetAbsorbed = false
     ---@type integer
     local absorbedAfter = 0
