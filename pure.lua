@@ -245,15 +245,28 @@ end
 
 --- Resolves the buff-spell an item grants: manual mapping wins, else the on-use ability.
 ---@alias ItemBuffResolver fun(itemID:integer):integer?
+--- Resolves the protection damage-school an item absorbs (e.g. "fire"), or nil if it isn't a
+--- protection consumable.
+---@alias ItemSchoolResolver fun(itemID:integer):string?
 
---- Collect the item IDs and produced buff-spell IDs a single config row covers.
+--- Collect the item IDs, produced buff-spell IDs, and protection schools a config row covers.
 ---@param row BuffConfig
 ---@param resolveItemBuff ItemBuffResolver
+---@param resolveItemSchool ItemSchoolResolver
 ---@return table<integer,boolean> itemIds
 ---@return table<integer,boolean> buffSpells
-local function rowCoverage(row, resolveItemBuff)
-    ---@type table<integer,boolean>, table<integer,boolean>
-    local itemIds, buffSpells = {}, {}
+---@return table<string,boolean> schools
+local function rowCoverage(row, resolveItemBuff, resolveItemSchool)
+    ---@type table<integer,boolean>, table<integer,boolean>, table<string,boolean>
+    local itemIds, buffSpells, schools = {}, {}, {}
+    ---@param id integer
+    local function noteItem(id)
+        itemIds[id] = true
+        local school = resolveItemSchool(id)
+        if school then
+            schools[school] = true
+        end
+    end
     if row.items then
         for _, entry in ipairs(row.items) do
             if type(entry) == "table" then
@@ -262,11 +275,11 @@ local function rowCoverage(row, resolveItemBuff)
                     buffSpells[entry.buff] = true
                 end
                 for _, id in ipairs(entry.ids or {}) do
-                    itemIds[id] = true
+                    noteItem(id)
                 end
             else
                 ---@cast entry integer
-                itemIds[entry] = true
+                noteItem(entry)
                 local buff = resolveItemBuff(entry)
                 if buff then
                     buffSpells[buff] = true
@@ -279,7 +292,7 @@ local function rowCoverage(row, resolveItemBuff)
             buffSpells[spellId] = true
         end
     end
-    return itemIds, buffSpells
+    return itemIds, buffSpells, schools
 end
 
 --- Decide where a dropped item belongs and apply it to `config` in place.
@@ -287,24 +300,28 @@ end
 ---  - its buff already produced by an `items` row → append the bare ID (the validator
 ---    groups bare items sharing a buff into a multi-item entry) → "merged"
 ---  - its buff already tracked some other way (e.g. a spell-only row) → "duplicate"
+---  - it's a protection consumable whose damage school is already on a row → append there,
+---    since the validator requires one school per row → "merged"
 ---  - otherwise append a new single-item row → "added"
 ---@param config BuffConfig[]
 ---@param itemID integer
----@param buffSpell integer?            -- resolved buff for the dropped item
 ---@param newName string                -- row name to use when adding a new row
 ---@param resolveItemBuff ItemBuffResolver
+---@param resolveItemSchool ItemSchoolResolver
 ---@return DropPlacement placement
 ---@return integer rowIndex
-function ns.Pure.PlaceDroppedItem(config, itemID, buffSpell, newName, resolveItemBuff)
+function ns.Pure.PlaceDroppedItem(config, itemID, newName, resolveItemBuff, resolveItemSchool)
+    local buffSpell = resolveItemBuff(itemID)
+    local school = resolveItemSchool(itemID)
     for i, row in ipairs(config) do
-        local itemIds = rowCoverage(row, resolveItemBuff)
+        local itemIds = rowCoverage(row, resolveItemBuff, resolveItemSchool)
         if itemIds[itemID] then
             return "duplicate", i
         end
     end
     if buffSpell then
         for i, row in ipairs(config) do
-            local _, buffSpells = rowCoverage(row, resolveItemBuff)
+            local _, buffSpells = rowCoverage(row, resolveItemBuff, resolveItemSchool)
             if buffSpells[buffSpell] then
                 if row.items then
                     row.items[#row.items + 1] = itemID
@@ -312,6 +329,15 @@ function ns.Pure.PlaceDroppedItem(config, itemID, buffSpell, newName, resolveIte
                 end
                 -- Buff already tracked (e.g. spell-only row); don't create a conflicting row.
                 return "duplicate", i
+            end
+        end
+    end
+    if school then
+        for i, row in ipairs(config) do
+            local _, _, schools = rowCoverage(row, resolveItemBuff, resolveItemSchool)
+            if schools[school] and row.items then
+                row.items[#row.items + 1] = itemID
+                return "merged", i
             end
         end
     end
@@ -433,11 +459,12 @@ end
 ---@param spellID integer
 ---@param newName string
 ---@param resolveItemBuff ItemBuffResolver
+---@param resolveItemSchool ItemSchoolResolver
 ---@return DropPlacement placement
 ---@return integer rowIndex
-function ns.Pure.PlaceDroppedSpell(config, spellID, newName, resolveItemBuff)
+function ns.Pure.PlaceDroppedSpell(config, spellID, newName, resolveItemBuff, resolveItemSchool)
     for i, row in ipairs(config) do
-        local _, buffSpells = rowCoverage(row, resolveItemBuff)
+        local _, buffSpells = rowCoverage(row, resolveItemBuff, resolveItemSchool)
         if buffSpells[spellID] then
             return "duplicate", i
         end

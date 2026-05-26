@@ -360,13 +360,11 @@ end
 -- the combat handler that auto-exits it.
 local editModeActive = false
 
--- Edit-mode per-row toggle icons: opaque, bordered textures shipped in Textures/. State color
--- (green / grey / red) is baked into each texture, so no tinting is applied.
-local ICON_PATH = "Interface\\AddOns\\ConsumableTracker\\Textures\\"
-local ICON_ROW_SHOWN = ICON_PATH .. "glass" -- looking glass (visible)
-local ICON_ROW_HIDDEN = ICON_PATH .. "glass_off" -- slashed looking glass (hidden)
-local ICON_CLICKABLE_ON = ICON_PATH .. "cursor"
-local ICON_CLICKABLE_OFF = ICON_PATH .. "cursor_off"
+-- Edit-mode per-row toggle icons: stock game textures (reliable) with a red slash overlaid
+-- when the toggle is off.
+local ICON_VISIBILITY = "Interface\\Common\\UI-Searchbox-Icon" -- looking glass
+local ICON_CLICKABLE = "Interface\\CURSOR\\Point" -- cursor / click
+local ICON_SLASH = "Interface\\Buttons\\UI-GroupLoot-Pass-Up" -- red slash (off state)
 
 local TOGGLE_GREY = { r = 0.6, g = 0.6, b = 0.6 }
 
@@ -484,17 +482,16 @@ local function createBar(index, resolvedRow, barCount, rightAlign)
     wrapper.absorbBar.durationText:SetTextColor(1, 1, 1, 1)
 
     -- Edit-mode per-row toggle buttons. State is shown by swapping between two distinct
-    -- textures (on vs off), and the tooltip is a colored state label that updates live.
+    -- textures, with a red slash overlaid when off. Tooltip shows a colored state label.
     ---@param iconOffset number    distance from the bar's far edge
-    ---@param onTexture string
-    ---@param offTexture string
+    ---@param baseTexture string    the icon shown in both states
     ---@param preamble string       static description line(s) shown above the status
     ---@param onLabel string        colored status label when on
     ---@param offLabel string       colored status label when off
     ---@param isOn boolean          state (rebuilt on every toggle, so always current)
     ---@param onClick fun()
     ---@return Button
-    local function createStateToggle(iconOffset, onTexture, offTexture, preamble, onLabel, offLabel, isOn, onClick)
+    local function createStateToggle(iconOffset, baseTexture, preamble, onLabel, offLabel, isOn, onClick)
         local btn = CreateFrame("Button", nil, wrapper)
         btn:SetSize(ConsumableTrackerConfiguration.rowSize - 1, ConsumableTrackerConfiguration.rowSize - 1)
         if rightAlign then
@@ -504,7 +501,12 @@ local function createBar(index, resolvedRow, barCount, rightAlign)
         end
         local tex = btn:CreateTexture(nil, "ARTWORK")
         tex:SetAllPoints()
-        tex:SetTexture(isOn and onTexture or offTexture) -- color is baked into each texture
+        tex:SetTexture(baseTexture)
+        if not isOn then
+            local slash = btn:CreateTexture(nil, "OVERLAY")
+            slash:SetAllPoints()
+            slash:SetTexture(ICON_SLASH)
+        end
         btn:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square")
         btn:SetScript("OnClick", onClick)
         btn:SetScript("OnEnter", function()
@@ -518,12 +520,11 @@ local function createBar(index, resolvedRow, barCount, rightAlign)
         return btn
     end
 
-    -- Visibility (looking glass / slashed): sits outermost, past the reorder arrows.
+    -- Visibility (looking glass, slashed when hidden): sits outermost, past the reorder arrows.
     local toggleOffset = 3 + ConsumableTrackerConfiguration.rowSize / 2 + 3
     wrapper.selectionToggle = createStateToggle(
         toggleOffset,
-        ICON_ROW_SHOWN,
-        ICON_ROW_HIDDEN,
+        ICON_VISIBILITY,
         "Hides or shows this row in the tracker.",
         utils.EncapsulateStringInColor("Visible", utils.ActiveBarColor),
         utils.EncapsulateStringInColor("Hidden", TOGGLE_GREY),
@@ -533,12 +534,10 @@ local function createBar(index, resolvedRow, barCount, rightAlign)
         end
     )
 
-    -- Clickable (usable / not usable). Toggling reloads the row (secure click attributes
-    -- change); the rebuilt button shows the new icon + tooltip.
+    -- Clickable (cursor, slashed when not clickable). Toggling reloads the row.
     wrapper.clickableToggle = createStateToggle(
         toggleOffset + ConsumableTrackerConfiguration.rowSize + 2,
-        ICON_CLICKABLE_ON,
-        ICON_CLICKABLE_OFF,
+        ICON_CLICKABLE,
         "Makes the icons on this row clickable to use, or not.\nUseful to avoid misclicking expensive consumables.",
         utils.EncapsulateStringInColor("Clickable", utils.ActiveBarColor),
         utils.EncapsulateStringInColor("Not clickable", utils.NoItemColor),
@@ -2225,8 +2224,8 @@ local function refreshEditMode()
         frames.editButtonTexture:SetDesaturated(not edit)
     end
 
-    -- Bottom plain zone is visible throughout edit mode; the enchant split only swaps in
-    -- mid-drag (OnCursorChanged), so just make sure it is hidden when not dragging.
+    -- Bottom plain zone is visible throughout edit mode; OnCursorChanged swaps in the split
+    -- enchant zone while an enchant is held.
     frames.dropZone:SetShown(edit)
     frames.enchantDropZone:Hide()
 
@@ -2335,17 +2334,24 @@ function ConsumableTrackerAddon:ToggleRowHidden(rowIndex)
     init(true)
 end
 
--- While in edit mode, swap the bottom plain zone for the split MH/OH enchant zone when the
--- cursor is holding a known enchant/imbue. Bound to both CURSOR_CHANGED (retail) and
--- CURSOR_UPDATE (Classic/TBC); both just re-query GetCursorInfo, so binding both is safe.
+-- Swap the bottom plain zone for the split MH/OH enchant zone when the cursor holds a known
+-- enchant/imbue.
 function ConsumableTrackerAddon:OnCursorChanged()
     if not ConsumableTrackerAddon.addonState.didLoad or not editModeActive or InCombatLockdown() then
         return
     end
     local cursorType, arg1, _, arg3 = GetCursorInfo()
-    local dragging = (cursorType == "item" or cursorType == "spell")
-    local enchant = dragging and cursorIsEnchant(cursorType, arg1, arg3)
-
+    local enchant = (cursorType == "item" or cursorType == "spell") and cursorIsEnchant(cursorType, arg1, arg3)
+    if cursorType == "item" or cursorType == "spell" then
+        ConsumableTrackerAddon:Print(
+            ("DEBUG cursor=%s a1=%s a3=%s enchant=%s"):format(
+                tostring(cursorType),
+                tostring(arg1),
+                tostring(arg3),
+                tostring(enchant)
+            )
+        )
+    end
     ConsumableTrackerAddon.frames.dropZone:SetShown(not enchant)
     ConsumableTrackerAddon.frames.enchantDropZone:SetShown(enchant)
 end
@@ -2353,6 +2359,13 @@ end
 ---@type ItemBuffResolver
 local function resolveItemBuff(itemId)
     return ns.mappedItemBuffs[itemId] or select(2, C_Item.GetItemSpell(itemId))
+end
+
+---@type ItemSchoolResolver
+local function resolveItemSchool(itemId)
+    local buff = resolveItemBuff(itemId)
+    local potion = buff and ns.protectionPots[buff]
+    return potion and potion.school
 end
 
 --- Read the cursor's tracked id + display label for item/spell drags.
@@ -2422,9 +2435,9 @@ function ConsumableTrackerAddon:AddRowFromCursor()
     local config = ns.Pure.DeepCopy(ConsumableTrackerConfiguration.trackedBuffs)
     local placement, rowIndex
     if cursorType == "item" then
-        placement, rowIndex = ns.Pure.PlaceDroppedItem(config, id, resolveItemBuff(id), label, resolveItemBuff)
+        placement, rowIndex = ns.Pure.PlaceDroppedItem(config, id, label, resolveItemBuff, resolveItemSchool)
     else
-        placement, rowIndex = ns.Pure.PlaceDroppedSpell(config, id, label, resolveItemBuff)
+        placement, rowIndex = ns.Pure.PlaceDroppedSpell(config, id, label, resolveItemBuff, resolveItemSchool)
     end
 
     ClearCursor()
@@ -3100,8 +3113,7 @@ function ConsumableTrackerAddon:OnEnable()
     self:RegisterEvent("PLAYER_REGEN_ENABLED")
     self:RegisterEvent("COMBAT_LOG_EVENT_UNFILTERED")
     self:RegisterEvent("GROUP_ROSTER_UPDATE")
-    -- CURSOR_UPDATE only exists on Classic Era; TBC+ uses CURSOR_CHANGED (registering the
-    -- wrong one throws "unknown event"). Both route to the same handler.
+    -- CURSOR_UPDATE only exists on Classic Era; TBC+ uses CURSOR_CHANGED.
     if GetExpansionLevel() >= 1 then
         self:RegisterEvent("CURSOR_CHANGED", "OnCursorChanged")
     else

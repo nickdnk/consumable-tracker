@@ -11,6 +11,9 @@ end
 
 loadModule("stubs/wow.lua")
 loadModule("util.lua")
+-- protections.lua attaches helper methods to the global addon object; stub it for loading.
+_G.ConsumableTrackerAddon = _G.ConsumableTrackerAddon or {}
+loadModule("protections.lua") -- real ns.protectionPots (keyed by absorb-buff spell ID)
 loadModule("pure.lua")
 local Pure = ns.Pure
 
@@ -311,10 +314,19 @@ describe("Pure.PlaceDroppedItem", function()
         local map = { [100] = 900, [101] = 900, [200] = 901 }
         return map[itemID]
     end
+    -- Real protection-school resolver: item -> absorb buff (mappedItemBuffs) -> protectionPots school.
+    local function school(itemID)
+        local buff = ns.mappedItemBuffs[itemID]
+        local pot = buff and ns.protectionPots[buff]
+        return pot and pot.school
+    end
+    -- Two real protection items sharing the "All" school (Greater / Lesser Ward of Shielding).
+    local WARD_A = ns.mappedItems.GREATER_WARD_OF_SHIELDING
+    local WARD_B = ns.mappedItems.LESSER_WARD_OF_SHIELDING
 
     it("adds a new single-item row when nothing matches", function()
         local config = {}
-        local placement, idx = Pure.PlaceDroppedItem(config, 100, 900, "Potion", resolver)
+        local placement, idx = Pure.PlaceDroppedItem(config, 100, "Potion", resolver, school)
         assert.equals("added", placement)
         assert.equals(1, idx)
         assert.same({ 100 }, config[1].items)
@@ -323,7 +335,7 @@ describe("Pure.PlaceDroppedItem", function()
 
     it("merges into an items row sharing the same buff", function()
         local config = { { name = "Heal", items = { 100 } } }
-        local placement, idx = Pure.PlaceDroppedItem(config, 101, 900, "Other", resolver)
+        local placement, idx = Pure.PlaceDroppedItem(config, 101, "Other", resolver, school)
         assert.equals("merged", placement)
         assert.equals(1, idx)
         assert.same({ 100, 101 }, config[1].items)
@@ -332,7 +344,7 @@ describe("Pure.PlaceDroppedItem", function()
 
     it("merges into a multi-item (buff/ids) row sharing the same buff", function()
         local config = { { name = "Heal", items = { { buff = 900, ids = { 100 } } } } }
-        local placement, idx = Pure.PlaceDroppedItem(config, 101, 900, "Other", resolver)
+        local placement, idx = Pure.PlaceDroppedItem(config, 101, "Other", resolver, school)
         assert.equals("merged", placement)
         assert.equals(1, idx)
         -- appended as a bare ID; validator regroups by shared buff
@@ -341,7 +353,7 @@ describe("Pure.PlaceDroppedItem", function()
 
     it("reports duplicate when the exact item is already tracked", function()
         local config = { { name = "Heal", items = { 100 } } }
-        local placement, idx = Pure.PlaceDroppedItem(config, 100, 900, "Other", resolver)
+        local placement, idx = Pure.PlaceDroppedItem(config, 100, "Other", resolver, school)
         assert.equals("duplicate", placement)
         assert.equals(1, idx)
         assert.same({ 100 }, config[1].items) -- unchanged
@@ -349,7 +361,7 @@ describe("Pure.PlaceDroppedItem", function()
 
     it("reports duplicate when the buff is tracked by a spell-only row", function()
         local config = { { name = "Aura", buffs = { 900 } } }
-        local placement, idx = Pure.PlaceDroppedItem(config, 100, 900, "Other", resolver)
+        local placement, idx = Pure.PlaceDroppedItem(config, 100, "Other", resolver, school)
         assert.equals("duplicate", placement)
         assert.equals(1, idx)
         assert.is_nil(config[1].items)
@@ -357,7 +369,7 @@ describe("Pure.PlaceDroppedItem", function()
 
     it("adds a new row when buff differs from all existing rows", function()
         local config = { { name = "Heal", items = { 100 } } }
-        local placement, idx = Pure.PlaceDroppedItem(config, 200, 901, "Agi", resolver)
+        local placement, idx = Pure.PlaceDroppedItem(config, 200, "Agi", resolver, school)
         assert.equals("added", placement)
         assert.equals(2, idx)
         assert.same({ 200 }, config[2].items)
@@ -365,9 +377,25 @@ describe("Pure.PlaceDroppedItem", function()
 
     it("adds a new row when the item has no resolvable buff", function()
         local config = {}
-        local placement = Pure.PlaceDroppedItem(config, 999, nil, "Mystery", resolver)
+        local placement = Pure.PlaceDroppedItem(config, 999, "Mystery", resolver, school)
         assert.equals("added", placement)
         assert.same({ 999 }, config[1].items)
+    end)
+
+    it("merges a protection item into the row already holding its damage school", function()
+        local config = { { name = "Protection", items = { WARD_A } } }
+        local placement, idx = Pure.PlaceDroppedItem(config, WARD_B, "Other", resolver, school)
+        assert.equals("merged", placement)
+        assert.equals(1, idx)
+        assert.same({ WARD_A, WARD_B }, config[1].items)
+    end)
+
+    it("adds a new row when the protection school isn't tracked yet", function()
+        local config = { { name = "Heal", items = { 100 } } }
+        local placement, idx = Pure.PlaceDroppedItem(config, WARD_B, "Wards", resolver, school)
+        assert.equals("added", placement)
+        assert.equals(2, idx)
+        assert.same({ WARD_B }, config[2].items)
     end)
 end)
 
@@ -376,10 +404,13 @@ describe("Pure.PlaceDroppedSpell", function()
         local map = { [100] = 900 }
         return map[itemID]
     end
+    local function school()
+        return nil
+    end
 
     it("adds a new spell-only row when nothing matches", function()
         local config = {}
-        local placement, idx = Pure.PlaceDroppedSpell(config, 555, "Blessing", resolver)
+        local placement, idx = Pure.PlaceDroppedSpell(config, 555, "Blessing", resolver, school)
         assert.equals("added", placement)
         assert.equals(1, idx)
         assert.same({ 555 }, config[1].buffs)
@@ -388,7 +419,7 @@ describe("Pure.PlaceDroppedSpell", function()
 
     it("reports duplicate when the spell is already a buffs entry", function()
         local config = { { name = "Aura", buffs = { 555 } } }
-        local placement, idx = Pure.PlaceDroppedSpell(config, 555, "Other", resolver)
+        local placement, idx = Pure.PlaceDroppedSpell(config, 555, "Other", resolver, school)
         assert.equals("duplicate", placement)
         assert.equals(1, idx)
         assert.equals(1, #config)
@@ -396,7 +427,7 @@ describe("Pure.PlaceDroppedSpell", function()
 
     it("reports duplicate when the spell is the buff produced by a tracked item", function()
         local config = { { name = "Heal", items = { 100 } } }
-        local placement, idx = Pure.PlaceDroppedSpell(config, 900, "Other", resolver)
+        local placement, idx = Pure.PlaceDroppedSpell(config, 900, "Other", resolver, school)
         assert.equals("duplicate", placement)
         assert.equals(1, idx)
     end)
