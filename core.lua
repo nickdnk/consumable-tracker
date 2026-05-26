@@ -385,8 +385,13 @@ local function styleDropZone(frame, labelText, color, hoverText)
     label:SetJustifyH("CENTER")
     label:SetText(labelText)
 
-    -- Light up on hover (and optionally swap the label to a call-to-action).
+    -- Light up on hover, but only while the cursor is actually carrying a droppable
+    -- item/spell (otherwise plain mouse-over shouldn't react). Optionally swap the label.
     frame:HookScript("OnEnter", function(self)
+        local cursorType = GetCursorInfo()
+        if cursorType ~= "item" and cursorType ~= "spell" then
+            return
+        end
         self:SetBackdropColor(color.r * 0.75, color.g * 0.75, color.b * 0.75, 0.9)
         self:SetBackdropBorderColor(color.r, color.g, color.b, 1)
         if hoverText then
@@ -710,7 +715,14 @@ local function createBar(index, resolvedRow, barCount, rightAlign)
         rowDropZone:SetPoint("TOPRIGHT", itemContainer, "TOPLEFT", -3, 0)
     end
     rowDropZone:SetFrameStrata("HIGH")
-    styleDropZone(rowDropZone, "+", nil, "Add")
+    styleDropZone(rowDropZone, "+")
+    -- Extend the fold-out's mouse region to cover the drop zone, so moving the cursor onto
+    -- it doesn't count as leaving the container (which would collapse the fold-out).
+    if rightAlign then
+        itemContainer:SetHitRectInsets(0, -(iconSize + 3), 0, 0)
+    else
+        itemContainer:SetHitRectInsets(-(iconSize + 3), 0, 0, 0)
+    end
     rowDropZone:SetScript("OnReceiveDrag", function()
         ConsumableTrackerAddon:AddCursorToRow(index)
     end)

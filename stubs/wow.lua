@@ -51,6 +51,7 @@
 ---@field SetBackdropColor fun(self:Frame, r:number, g:number, b:number, a:number?)
 ---@field SetBackdropBorderColor fun(self:Frame, r:number, g:number, b:number, a:number?)
 ---@field SetShown fun(self:Frame, shown:boolean)
+---@field SetHitRectInsets fun(self:Frame, left:number, right:number, top:number, bottom:number)
 
 ---@class Button : Frame
 ---@field SetText fun(self:Button, text:string)
