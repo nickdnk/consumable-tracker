@@ -173,10 +173,56 @@ function ns.utils.AddEnchantPrefix(enchantSlot, name)
     return string.format("%s %s", prefix, name)
 end
 
+---@param id integer
+---@return string?
+local function itemName(id)
+    if type(id) ~= "number" then
+        return nil
+    end
+    return (C_Item.GetItemInfo(id))
+end
+
+---@param id integer
+---@return string?
+local function spellName(id)
+    if type(id) ~= "number" then
+        return nil
+    end
+    local info = C_Spell.GetSpellInfo(id)
+    return info and info.name or nil
+end
+
+---@param parentKey any
+---@param v any
+---@return string?
+local function describeValue(parentKey, v)
+    if type(v) == "table" then
+        if v.item and v.spell then
+            local i, s = itemName(v.item), spellName(v.spell)
+            if i and s then
+                return i .. " (" .. s .. ")"
+            end
+            return i or s
+        elseif v.item then
+            return itemName(v.item)
+        elseif v.enchant then
+            return itemName(v.enchant)
+        elseif v.spell then
+            return spellName(v.spell)
+        end
+    elseif type(v) == "number" then
+        if parentKey == "items" or parentKey == "enchants" then
+            return itemName(v)
+        end
+    end
+    return nil
+end
+
 ---@param tbl table
 ---@param indent integer?
+---@param parentKey any?
 ---@return string
-function ns.utils.PrettyPrintTable(tbl, indent)
+function ns.utils.PrettyPrintTable(tbl, indent, parentKey)
     indent = indent or 0
     local pad = indent <= 2 and string.rep("  ", indent) or ""
     local str = (indent > 2 and "{ " or "{\n")
@@ -193,10 +239,11 @@ function ns.utils.PrettyPrintTable(tbl, indent)
 
     ---@param v any
     ---@param i integer
+    ---@param pk any
     ---@return string
-    local function formatValue(v, i)
+    local function formatValue(v, i, pk)
         if type(v) == "table" then
-            return ns.utils.PrettyPrintTable(v, i)
+            return ns.utils.PrettyPrintTable(v, i, pk)
         elseif type(v) == "string" then
             return string.format("%q", v)
         else
@@ -211,13 +258,20 @@ function ns.utils.PrettyPrintTable(tbl, indent)
     ---@param ind integer - indenation
     local function printKeyValue(i, k, v, maxKeys, ind)
         str = str .. pad .. (ind <= 2 and "  " or "")
+        local childKey
         if k == i then
-            str = str .. formatValue(v, ind + 1)
+            childKey = parentKey
+            str = str .. formatValue(v, ind + 1, childKey)
         else
-            str = str .. formatKey(k) .. " = " .. formatValue(v, ind + 1)
+            childKey = k
+            str = str .. formatKey(k) .. " = " .. formatValue(v, ind + 1, childKey)
         end
         if i < maxKeys then
             str = str .. ","
+        end
+        local comment = describeValue(childKey, v)
+        if comment then
+            str = str .. " -- " .. comment
         end
         str = str .. (ind > 2 and " " or "\n")
     end
