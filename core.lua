@@ -360,11 +360,13 @@ end
 -- the combat handler that auto-exits it.
 local editModeActive = false
 
--- Edit-mode per-row toggle icons (distinct texture per state).
-local ICON_ROW_SHOWN = "Interface\\Icons\\Spell_Shadow_DetectInvisibility" -- open eye
-local ICON_ROW_HIDDEN = "Interface\\Icons\\Spell_Shadow_AntiShadow" -- warded/closed
-local ICON_CLICKABLE_ON = "Interface\\Icons\\Ability_Hunter_AspectOfTheMonkey" -- active hand
-local ICON_CLICKABLE_OFF = "Interface\\Icons\\Spell_Shadow_ChillTouch" -- inert hand
+-- Edit-mode per-row toggle icons: opaque, bordered textures shipped in Textures/. State color
+-- (green / grey / red) is baked into each texture, so no tinting is applied.
+local ICON_PATH = "Interface\\AddOns\\ConsumableTracker\\Textures\\"
+local ICON_ROW_SHOWN = ICON_PATH .. "glass" -- looking glass (visible)
+local ICON_ROW_HIDDEN = ICON_PATH .. "glass_off" -- slashed looking glass (hidden)
+local ICON_CLICKABLE_ON = ICON_PATH .. "cursor"
+local ICON_CLICKABLE_OFF = ICON_PATH .. "cursor_off"
 
 local TOGGLE_GREY = { r = 0.6, g = 0.6, b = 0.6 }
 
@@ -489,8 +491,8 @@ local function createBar(index, resolvedRow, barCount, rightAlign)
     ---@param preamble string       static description line(s) shown above the status
     ---@param onLabel string        colored status label when on
     ---@param offLabel string       colored status label when off
-    ---@param isOn boolean          initial state
-    ---@param onClick fun(applyState: fun(on: boolean))
+    ---@param isOn boolean          state (rebuilt on every toggle, so always current)
+    ---@param onClick fun()
     ---@return Button
     local function createStateToggle(iconOffset, onTexture, offTexture, preamble, onLabel, offLabel, isOn, onClick)
         local btn = CreateFrame("Button", nil, wrapper)
@@ -502,33 +504,21 @@ local function createBar(index, resolvedRow, barCount, rightAlign)
         end
         local tex = btn:CreateTexture(nil, "ARTWORK")
         tex:SetAllPoints()
-        local currentOn = isOn
-        local function showTooltip()
+        tex:SetTexture(isOn and onTexture or offTexture) -- color is baked into each texture
+        btn:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square")
+        btn:SetScript("OnClick", onClick)
+        btn:SetScript("OnEnter", function()
             GameTooltip:SetOwner(btn, "ANCHOR_RIGHT")
             GameTooltip:SetText(preamble, 1, 1, 1, 1, true)
-            GameTooltip:AddLine(currentOn and onLabel or offLabel)
+            GameTooltip:AddLine(isOn and onLabel or offLabel)
             GameTooltip:Show()
-        end
-        -- Swap the icon and, if the tooltip is currently showing for this button, refresh it.
-        local function applyState(on)
-            currentOn = on
-            tex:SetTexture(on and onTexture or offTexture)
-            if GameTooltip:GetOwner() == btn then
-                showTooltip()
-            end
-        end
-        applyState(isOn)
-        btn:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square")
-        btn:SetScript("OnClick", function()
-            onClick(applyState)
         end)
-        btn:SetScript("OnEnter", showTooltip)
         btn:SetScript("OnLeave", GameTooltip_Hide)
         btn:Hide()
         return btn
     end
 
-    -- Visibility (eye open / eye closed): sits outermost, past the reorder arrows.
+    -- Visibility (looking glass / slashed): sits outermost, past the reorder arrows.
     local toggleOffset = 3 + ConsumableTrackerConfiguration.rowSize / 2 + 3
     wrapper.selectionToggle = createStateToggle(
         toggleOffset,
@@ -538,14 +528,8 @@ local function createBar(index, resolvedRow, barCount, rightAlign)
         utils.EncapsulateStringInColor("Visible", utils.ActiveBarColor),
         utils.EncapsulateStringInColor("Hidden", TOGGLE_GREY),
         resolvedRow.isSelected,
-        function(applyState)
-            resolvedRow.isSelected = not resolvedRow.isSelected
-            applyState(resolvedRow.isSelected)
-            -- Persist immediately (like add/remove/reorder); nothing lost on combat auto-exit.
-            local rowConfig = ConsumableTrackerConfiguration.trackedBuffs[index]
-            if rowConfig then
-                rowConfig.hidden = (not resolvedRow.isSelected) and true or nil
-            end
+        function()
+            ConsumableTrackerAddon:ToggleRowHidden(index)
         end
     )
 
@@ -2331,6 +2315,23 @@ function ConsumableTrackerAddon:ToggleRowClickable(rowIndex)
     else
         rowConfig.clickable = nil
     end
+    init(true)
+end
+
+-- Toggle a row's `hidden` flag (edit-mode visibility checkbox). Only the non-default value
+-- (true) is stored; visible is the default, so it's removed. Reloads like the other edits so
+-- the rebuilt toggle reflects the new state.
+---@param rowIndex integer
+function ConsumableTrackerAddon:ToggleRowHidden(rowIndex)
+    if InCombatLockdown() then
+        self:Print("Cannot modify tracked rows in combat.")
+        return
+    end
+    local rowConfig = ConsumableTrackerConfiguration.trackedBuffs[rowIndex]
+    if not rowConfig then
+        return
+    end
+    rowConfig.hidden = (rowConfig.hidden == nil) and true or nil
     init(true)
 end
 

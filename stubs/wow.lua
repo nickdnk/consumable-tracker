@@ -87,6 +87,7 @@
 ---@field SetTexture fun(self:Texture, path:string|integer)
 ---@field SetColorTexture fun(self:Texture, r:number, g:number, b:number, a:number?)
 ---@field SetDesaturated fun(self:Texture, on:boolean)
+---@field SetVertexColor fun(self:Texture, r:number, g:number, b:number, a:number?)
 
 ---@class FontString : Region
 ---@field SetText fun(self:FontString, text:string)

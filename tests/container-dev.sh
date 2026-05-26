@@ -24,6 +24,7 @@ package() {
     [[ -d "/work/sounds" ]] && cp -R "/work/sounds" "${staging}/"
     [[ -d "/work/Libs" ]] && cp -R "/work/Libs" "${staging}/"
     [[ -d "/work/Fonts" ]] && cp -R "/work/Fonts" "${staging}/"
+    [[ -d "/work/Textures" ]] && cp -R "/work/Textures" "${staging}/"
 
     # Copy addon .lua / .xml files referenced by the .toc (skips comments, blank
     # lines, and Libs/ entries; Libs already copied above as a whole).
