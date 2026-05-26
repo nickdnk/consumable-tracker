@@ -359,6 +359,12 @@ end
 -- the combat handler that auto-exits it.
 local editModeActive = false
 
+-- Edit-mode per-row toggle icons (distinct texture per state).
+local ICON_ROW_SHOWN = "Interface\\Icons\\Spell_Shadow_DetectInvisibility" -- open eye
+local ICON_ROW_HIDDEN = "Interface\\Icons\\Spell_Shadow_AntiShadow" -- warded/closed
+local ICON_CLICKABLE_ON = "Interface\\Icons\\Ability_Hunter_AspectOfTheMonkey" -- active hand
+local ICON_CLICKABLE_OFF = "Interface\\Icons\\Spell_Shadow_ChillTouch" -- inert hand
+
 --- Apply the shared drop-zone look (tinted backdrop + border + centered label) and a
 --- hover highlight. Frame must be created with the "BackdropTemplate". Defaults to a green
 --- "add" tint; pass a Color (e.g. the enchant blue) to override. If `hoverText` is given,
@@ -472,15 +478,16 @@ local function createBar(index, resolvedRow, barCount, rightAlign)
     wrapper.absorbBar.durationText:SetJustifyH("RIGHT")
     wrapper.absorbBar.durationText:SetTextColor(1, 1, 1, 1)
 
-    -- Edit-mode per-row toggle buttons. Each is an icon whose saturation reflects state:
-    -- bright = on, greyed = off.
-    ---@param iconOffset number  distance from the bar's far edge
-    ---@param texture string
+    -- Edit-mode per-row toggle buttons. State is shown by swapping between two distinct
+    -- textures (on vs off), not by dimming a single icon.
+    ---@param iconOffset number   distance from the bar's far edge
+    ---@param onTexture string
+    ---@param offTexture string
     ---@param tooltipText string
-    ---@param isOn boolean       initial state (controls saturation)
-    ---@param onClick fun(tex: Texture)
+    ---@param isOn boolean        initial state
+    ---@param onClick fun(setIcon: fun(on: boolean))
     ---@return Button
-    local function createStateToggle(iconOffset, texture, tooltipText, isOn, onClick)
+    local function createStateToggle(iconOffset, onTexture, offTexture, tooltipText, isOn, onClick)
         local btn = CreateFrame("Button", nil, wrapper)
         btn:SetSize(ConsumableTrackerConfiguration.rowSize - 1, ConsumableTrackerConfiguration.rowSize - 1)
         if rightAlign then
@@ -490,11 +497,13 @@ local function createBar(index, resolvedRow, barCount, rightAlign)
         end
         local tex = btn:CreateTexture(nil, "ARTWORK")
         tex:SetAllPoints()
-        tex:SetTexture(texture)
-        tex:SetDesaturated(not isOn)
+        local function setIcon(on)
+            tex:SetTexture(on and onTexture or offTexture)
+        end
+        setIcon(isOn)
         btn:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square")
         btn:SetScript("OnClick", function()
-            onClick(tex)
+            onClick(setIcon)
         end)
         btn:SetScript("OnEnter", function()
             GameTooltip:SetOwner(btn, "ANCHOR_RIGHT")
@@ -506,16 +515,17 @@ local function createBar(index, resolvedRow, barCount, rightAlign)
         return btn
     end
 
-    -- Visibility (looking glass): sits outermost, past the reorder arrows that hug the bar.
+    -- Visibility (eye open / eye closed): sits outermost, past the reorder arrows.
     local toggleOffset = 3 + ConsumableTrackerConfiguration.rowSize / 2 + 3
     wrapper.selectionToggle = createStateToggle(
         toggleOffset,
-        "Interface\\Common\\UI-Searchbox-Icon",
+        ICON_ROW_SHOWN,
+        ICON_ROW_HIDDEN,
         "Show or hide this row.",
         resolvedRow.isSelected,
-        function(tex)
+        function(setIcon)
             resolvedRow.isSelected = not resolvedRow.isSelected
-            tex:SetDesaturated(not resolvedRow.isSelected)
+            setIcon(resolvedRow.isSelected)
             -- Persist immediately (like add/remove/reorder); nothing lost on combat auto-exit.
             local rowConfig = ConsumableTrackerConfiguration.trackedBuffs[index]
             if rowConfig then
@@ -524,11 +534,12 @@ local function createBar(index, resolvedRow, barCount, rightAlign)
         end
     )
 
-    -- Clickable (cursor): just outside the visibility toggle. Toggling reloads the row, since
-    -- the secure click attributes change; the rebuilt button reflects the new saturation.
+    -- Clickable (usable / not usable). Toggling reloads the row (secure click attributes
+    -- change); the rebuilt button shows the new icon.
     wrapper.clickableToggle = createStateToggle(
         toggleOffset + ConsumableTrackerConfiguration.rowSize + 2,
-        "Interface\\CURSOR\\Point",
+        ICON_CLICKABLE_ON,
+        ICON_CLICKABLE_OFF,
         "Clickable: use the item/spell by clicking its icon.",
         resolvedRow.clickable,
         function()
@@ -649,6 +660,11 @@ local function createBar(index, resolvedRow, barCount, rightAlign)
         return btn
     end
 
+    local iconSize = ConsumableTrackerConfiguration.itemIconSize
+
+    -- Fold-out: a transparent secure frame that drives show/hide + auto-hide. It is sized to
+    -- span BOTH the icon holder and the per-row drop zone, so its own rect (and thus the
+    -- secure 0.3s auto-hide) covers the drop zone — hovering the zone no longer collapses it.
     ---@type ItemContainer
     local itemContainer =
         CreateFrame("Frame", nil, wrapper, "SecureHandlerAttributeTemplate,SecureHandlerEnterLeaveTemplate")
@@ -678,7 +694,15 @@ local function createBar(index, resolvedRow, barCount, rightAlign)
     )
     wrapper.itemContainer = itemContainer
 
-    local containerBg = itemContainer:CreateTexture(nil, "BACKGROUND")
+    -- Inner holder for the icon buttons: the visible, semi-transparent part. Anchored to the
+    -- container's bar-side top corner so the icons stay adjacent to the row.
+    local iconHolder = CreateFrame("Frame", nil, itemContainer)
+    if rightAlign then
+        iconHolder:SetPoint("TOPLEFT", itemContainer, "TOPLEFT")
+    else
+        iconHolder:SetPoint("TOPRIGHT", itemContainer, "TOPRIGHT")
+    end
+    local containerBg = iconHolder:CreateTexture(nil, "BACKGROUND")
     containerBg:SetAllPoints()
     containerBg:SetColorTexture(0, 0, 0, 0.5)
 
@@ -688,23 +712,39 @@ local function createBar(index, resolvedRow, barCount, rightAlign)
             if buff.isMultiItem then
                 for _, item in ipairs(buff.item) do
                     itemContainer.buttons[item.itemID] =
-                        createItemBtn(btnIndex, itemContainer, item, resolvedRow.enchantSlot or item.equipmentSlot)
+                        createItemBtn(btnIndex, iconHolder, item, resolvedRow.enchantSlot or item.equipmentSlot)
                     btnIndex = btnIndex + 1
                 end
             else
-                itemContainer.buttons[buff.item.itemID] = createItemBtn(
-                    btnIndex,
-                    itemContainer,
-                    buff.item,
-                    resolvedRow.enchantSlot or buff.item.equipmentSlot
-                )
+                itemContainer.buttons[buff.item.itemID] =
+                    createItemBtn(btnIndex, iconHolder, buff.item, resolvedRow.enchantSlot or buff.item.equipmentSlot)
                 btnIndex = btnIndex + 1
             end
         elseif buff.spell.isUseable then
-            itemContainer.buttons[buff.spell.spellID] = createSpellBtn(btnIndex, itemContainer, buff.spell)
+            itemContainer.buttons[buff.spell.spellID] = createSpellBtn(btnIndex, iconHolder, buff.spell)
             btnIndex = btnIndex + 1
         end
     end
+
+    -- Per-row drop target: drop an item/spell here to add it to THIS row. Lives inside the
+    -- fold-out on its outer-top corner (one icon in size), so it shares the container's
+    -- auto-hide region. Shown in edit mode via refreshEditMode.
+    local rowDropZone = CreateFrame("Frame", nil, itemContainer, "BackdropTemplate")
+    rowDropZone:SetSize(iconSize, iconSize)
+    if rightAlign then
+        rowDropZone:SetPoint("TOPRIGHT", itemContainer, "TOPRIGHT")
+    else
+        rowDropZone:SetPoint("TOPLEFT", itemContainer, "TOPLEFT")
+    end
+    rowDropZone:SetFrameStrata("HIGH")
+    styleDropZone(rowDropZone, "+")
+    rowDropZone:SetScript("OnReceiveDrag", function()
+        ConsumableTrackerAddon:AddCursorToRow(index)
+    end)
+    rowDropZone:SetScript("OnMouseUp", function()
+        ConsumableTrackerAddon:AddCursorToRow(index)
+    end)
+    wrapper.rowDropZone = rowDropZone
 
     local hoverFrame = CreateFrame("Frame", nil, wrapper, "SecureHandlerEnterLeaveTemplate")
     -- Cover the icon, but add 5 poins of protusion on the left side to bridge the gap to the item container
@@ -728,10 +768,11 @@ local function createBar(index, resolvedRow, barCount, rightAlign)
 
     -- if there are no usable spells/items (index still at 1), remain at 0x0 size and dont enable hover logic
     if btnIndex > 1 then
-        local itemSize = ConsumableTrackerConfiguration.itemIconSize
-        local height = math.ceil((btnIndex - 1) / 3) * itemSize
-        local width = min((btnIndex - 1), 3) * itemSize
-        itemContainer:SetSize(width, height)
+        local height = math.ceil((btnIndex - 1) / 3) * iconSize
+        local width = min((btnIndex - 1), 3) * iconSize
+        iconHolder:SetSize(width, height)
+        -- Container also spans the drop zone (outer side, one icon + a 3px gap).
+        itemContainer:SetSize(width + 3 + iconSize, math.max(height, iconSize))
 
         --- we can't do loops inside the secure template, so we need to create one line here for each container to hide/show per bar
         local showActions = ""
@@ -742,51 +783,16 @@ local function createBar(index, resolvedRow, barCount, rightAlign)
 
         -- show own item container and hide any others on hover
         hoverFrame:SetAttribute("_onenter", showActions)
-        -- hide own item container on leave, unless the mouse is over the container itself or
-        -- the per-row drop zone that sits just outside it (so moving onto the zone keeps it open)
+        -- hide own item container on leave unless the mouse is still over it; the container
+        -- spans the icons AND the drop zone, so hovering the zone keeps it open.
         hoverFrame:SetAttribute(
             "_onleave",
             string.format(
-                "local ic = self:GetFrameRef('row_%d');if ic:IsUnderMouse(true) then return end;"
-                    .. "local dz = self:GetFrameRef('ownDropZone');if dz and dz:IsUnderMouse() then return end;"
-                    .. "ic:SetAttribute('foldout', false)",
+                "local ic = self:GetFrameRef('row_%d');if ic:IsUnderMouse(true) then return end;ic:SetAttribute('foldout', false)",
                 index
             )
         )
     end
-
-    -- Per-row drop target: drop an item/spell here to add it to THIS row. Parented to the
-    -- fold-out item container, aligned to its top edge and offset just past its outer side,
-    -- so in edit mode it sits beside the expanded fold-out without covering the item icons
-    -- used to remove single entries. One icon in size. Gated by edit mode in refreshEditMode.
-    local iconSize = ConsumableTrackerConfiguration.itemIconSize
-    local rowDropZone = CreateFrame("Frame", nil, itemContainer, "BackdropTemplate")
-    rowDropZone:SetSize(iconSize, iconSize)
-    if rightAlign then
-        rowDropZone:SetPoint("TOPLEFT", itemContainer, "TOPRIGHT", 3, 0)
-    else
-        rowDropZone:SetPoint("TOPRIGHT", itemContainer, "TOPLEFT", -3, 0)
-    end
-    rowDropZone:SetFrameStrata("HIGH")
-    styleDropZone(rowDropZone, "+")
-    -- Keep the fold-out open while the drop zone is hovered. The zone sits just outside the
-    -- container, so extend the container's mouse region to cover it: this makes the secure
-    -- 0.3s auto-hide (which tests the container's hit rect) treat the zone as "still over".
-    -- The drop zone is one icon tall at the top; the inset spans the full container height on
-    -- that side, which is fine. Also referenced by the hover frame's _onleave check.
-    if rightAlign then
-        itemContainer:SetHitRectInsets(0, -(iconSize + 3), 0, 0)
-    else
-        itemContainer:SetHitRectInsets(-(iconSize + 3), 0, 0, 0)
-    end
-    hoverFrame:SetFrameRef("ownDropZone", rowDropZone)
-    rowDropZone:SetScript("OnReceiveDrag", function()
-        ConsumableTrackerAddon:AddCursorToRow(index)
-    end)
-    rowDropZone:SetScript("OnMouseUp", function()
-        ConsumableTrackerAddon:AddCursorToRow(index)
-    end)
-    wrapper.rowDropZone = rowDropZone
 
     -- Reorder controls (edit mode only): up/down arrows stacked at the row's far edge,
     -- opposite the fold-out side. Each moves this row one slot.
@@ -2228,6 +2234,16 @@ function ConsumableTrackerAddon:IsEditModeActive()
     return editModeActive
 end
 
+-- Re-open a row's fold-out after a config reload (which rebuilds and closes it), so multiple
+-- add/remove actions on the same row don't require re-hovering. No-op if the row is gone.
+---@param rowIndex integer
+local function reopenRowFoldout(rowIndex)
+    local bar = ConsumableTrackerAddon.addonState.bars[rowIndex]
+    if bar then
+        bar.itemContainer:SetAttribute("foldout", true)
+    end
+end
+
 -- Toggle edit mode (header button). Edit mode also drives the show/hide selection: all rows
 -- are shown with their checkboxes while active. Selection changes persist immediately (see
 -- the checkbox OnClick), as do add/remove/reorder, so there is nothing to flush on exit.
@@ -2430,6 +2446,8 @@ function ConsumableTrackerAddon:AddCursorToRow(rowIndex)
     ClearCursor()
     refreshEditMode()
     commitDrop(config, "merged", rowIndex, label)
+    -- Reopen the row's fold-out (reload closed it) so several items can be added in a row.
+    reopenRowFoldout(rowIndex)
 end
 
 -- Commit a config copy after a removal and rebuild bars. Removals always yield a valid
@@ -2453,8 +2471,13 @@ function ConsumableTrackerAddon:RemoveTrackedEntry(rowIndex, id)
         return
     end
     local config = ns.Pure.DeepCopy(ConsumableTrackerConfiguration.trackedBuffs)
-    ns.Pure.RemoveTrackedId(config, rowIndex, id)
+    local removedRow = ns.Pure.RemoveTrackedId(config, rowIndex, id)
     commitRemoval(config)
+    -- Reopen the same row's fold-out so multiple items can be pruned in a row. Skip if the
+    -- row was emptied and dropped.
+    if not removedRow then
+        reopenRowFoldout(rowIndex)
+    end
 end
 
 -- Shift+right-click on a row's icon: stop tracking that whole row.

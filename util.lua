@@ -291,7 +291,7 @@ function ns.utils.PrettyPrintTable(tbl, indent, parentKey)
         end
         local comment = describeValue(childKey, v)
         if comment then
-            str = str .. " -- " .. comment
+            str = str .. " --" .. comment
         end
         str = str .. (ind > 2 and " " or "\n")
     end
