@@ -1,5 +1,25 @@
 local _, ns = ...
 ---@class ConsumableTrackerUtils
+---@field ENCHANT_SLOT_MAINHAND 16
+---@field ENCHANT_SLOT_OFFHAND 17
+---@field NotoSans string
+---@field SpaceMono string
+---@field EnchantColor Color
+---@field ActiveBarColor Color
+---@field ActiveBarWarningColor Color
+---@field NoItemColor Color
+---@field RgbToHex fun(r:number, g:number, b:number):string
+---@field EncapsulateStringInColor fun(s:string, color:Color):string
+---@field EncapsulateIconString fun(icon:integer, size:integer):string
+---@field FormatDuration fun(seconds:integer):string
+---@field ValidateInteger fun(int:any):boolean
+---@field ValidateItem fun(itemId:integer):ResolvedItem?
+---@field ValidateSpell fun(spellId:integer):ResolvedSpell?
+---@field CreateTooltipForRow fun(row:ResolvedRow):string
+---@field AddEnchantPrefix fun(enchantSlot:16|17, name:string):string
+---@field PrettyPrintTable fun(tbl:table, indent:integer?, parentKey:any?):string
+---@field ParseLuaInput fun(text:string):table?, string?
+---@field PrintWarningText fun(text:string)
 ns.utils = {
     ENCHANT_SLOT_MAINHAND = 16,
     ENCHANT_SLOT_OFFHAND = 17,

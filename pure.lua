@@ -134,12 +134,6 @@ function ns.Pure.DetermineIconForNonActiveSpell(resolvedRow)
     return icon, name, textColor, hasUseableSpell
 end
 
----@class BuffStateDeps
----@field currentAbsorbed integer? -- existing absorbed value for this spell, nil if untracked
----@field currentTime number
----@field multiItemIcon integer?  -- icon to use when resolvedBuff.isMultiItem (caller pre-computes)
----@field multiItemName string?   -- name to use when resolvedBuff.isMultiItem (caller pre-computes)
-
 ---@class ComputedBuffState
 ---@field state StateUpdate
 ---@field shouldResetAbsorbed boolean
@@ -158,11 +152,13 @@ function ns.Pure.ShouldSkipConstraintUpdate(wrapper, rightAlign, showProtectionB
     return rightAlign == wrapper.rightAlign and showProtectionBar == wrapper.showProtectionBar
 end
 
+---@param resolvedRow ResolvedRow
 ---@param resolvedBuff ResolvedBuff
 ---@param auraData AuraData
----@param deps BuffStateDeps
+---@param currentAbsorbed integer? -- existing absorbed value for this spell, nil if untracked
+---@param currentTime number
 ---@return ComputedBuffState
-function ns.Pure.ComputeBuffState(resolvedBuff, auraData, deps)
+function ns.Pure.ComputeBuffState(resolvedRow, resolvedBuff, auraData, currentAbsorbed, currentTime)
     ---@type StateUpdate
     local state = {
         textColor = { r = 1, g = 1, b = 1 },
@@ -176,8 +172,7 @@ function ns.Pure.ComputeBuffState(resolvedBuff, auraData, deps)
         state.name = resolvedBuff.item.name
         state.icon = resolvedBuff.item.icon
     else
-        state.icon = deps.multiItemIcon
-        state.name = deps.multiItemName
+        state.icon, state.name = ns.Pure.DetermineIconForNonActiveSpell(resolvedRow)
     end
 
     if auraData.duration == 0 then
@@ -200,11 +195,11 @@ function ns.Pure.ComputeBuffState(resolvedBuff, auraData, deps)
     if potion then
         -- Reset absorbed counter if this is a fresh application.
         -- 5ms grace covers GetTime() imprecision.
-        if not deps.currentAbsorbed or (auraData.expirationTime + 0.005) - deps.currentTime >= auraData.duration then
+        if not currentAbsorbed or (auraData.expirationTime + 0.005) - currentTime >= auraData.duration then
             shouldResetAbsorbed = true
             absorbedAfter = 0
         else
-            absorbedAfter = deps.currentAbsorbed or 0
+            absorbedAfter = currentAbsorbed or 0
         end
         state.protection = {
             min = potion.min_value,

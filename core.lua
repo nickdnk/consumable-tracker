@@ -1483,17 +1483,14 @@ end
 ---@param auraData AuraData
 local function setBuffTimer(resolvedBuff, auraData)
     local spellId = resolvedBuff.spell.spellID
-    local multiItemIcon, multiItemName
-    if resolvedBuff.isMultiItem then
-        multiItemIcon, multiItemName =
-            determineIconForNonActiveSpell(ConsumableTrackerAddon.addonState.resolvedConfiguration[resolvedBuff.row])
-    end
-    local computed = ns.Pure.ComputeBuffState(resolvedBuff, auraData, {
-        currentAbsorbed = ConsumableTrackerAddonProtections[spellId],
-        currentTime = GetTime(),
-        multiItemIcon = multiItemIcon,
-        multiItemName = multiItemName,
-    })
+    local resolvedRow = ConsumableTrackerAddon.addonState.resolvedConfiguration[resolvedBuff.row]
+    local computed = ns.Pure.ComputeBuffState(
+        resolvedRow,
+        resolvedBuff,
+        auraData,
+        ConsumableTrackerAddonProtections[spellId],
+        GetTime()
+    )
 
     if ns.protectionPots[spellId] then
         ConsumableTrackerAddonProtections[spellId] = computed.absorbedAfter
