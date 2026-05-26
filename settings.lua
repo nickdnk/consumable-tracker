@@ -122,14 +122,19 @@ local function closeSettings(save)
     mainConfigPanel, rowsToLoad, configurationToSave, isWaiting = nil, nil, nil, false
 end
 
+---@return boolean
+function ConsumableTrackerAddon:IsConfigOpen()
+    return mainConfigPanel ~= nil
+end
+
 function ConsumableTrackerAddon:OpenSettings()
     if mainConfigPanel then
         closeSettings(false)
         return
     end
 
-    if ConsumableTrackerAddon.addonState.rowSelectionOpen then
-        ConsumableTrackerAddon:ToggleSelectionRow()
+    if ConsumableTrackerAddon:IsEditModeActive() then
+        ConsumableTrackerAddon:ToggleEditMode()
     end
 
     mainConfigPanel = CreateFrame("Frame", nil, UIParent, "BackdropTemplate")

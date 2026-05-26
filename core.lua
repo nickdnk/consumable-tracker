@@ -34,7 +34,6 @@ local currentConfigVersion = 8 -- for migration purposes, we update this when ch
 ---@field spellIdToResolvedBuff table<integer, ResolvedBuff>
 ---@field enchantIdIdToResolvedBuff table<16|17, table<integer, ResolvedBuff>>
 ---@field resolvedConfiguration ResolvedRow[]
----@field rowSelectionOpen boolean
 ---@field requiresFrameUpdates boolean
 ---@field requiresVisibilityUpdate boolean
 ---@field groupType 'solo'|'party'|'raid'
@@ -109,7 +108,6 @@ function ConsumableTrackerAddon:resetState()
             [utils.ENCHANT_SLOT_OFFHAND] = {},
         },
         resolvedConfiguration = {},
-        rowSelectionOpen = false,
         groupType = getGroupType(),
     }
 end
@@ -123,7 +121,6 @@ end
 ---@field optionsFrame Frame?
 ---@field optionsFrameId integer?
 ---@field minimizeButtonTexture Texture
----@field toggleRowTexture Texture
 ---@field resizeButton Button
 ---@field headerRow Frame
 
@@ -473,14 +470,22 @@ local function createBar(index, resolvedRow, barCount, rightAlign)
     ---@type CheckButton
     local toggle = CreateFrame("CheckButton", nil, wrapper, "UICheckButtonTemplate")
     toggle:SetSize(ConsumableTrackerConfiguration.rowSize - 1, ConsumableTrackerConfiguration.rowSize - 1)
+    -- Sits outermost, past the reorder arrows (which hug the bar edge).
+    local toggleOffset = 3 + ConsumableTrackerConfiguration.rowSize / 2 + 3
     if rightAlign then
-        toggle:SetPoint("RIGHT", wrapper, "LEFT")
+        toggle:SetPoint("RIGHT", wrapper, "LEFT", -toggleOffset, 0)
     else
-        toggle:SetPoint("LEFT", wrapper, "RIGHT")
+        toggle:SetPoint("LEFT", wrapper, "RIGHT", toggleOffset, 0)
     end
     toggle:SetChecked(resolvedRow.isSelected)
     toggle:SetScript("OnClick", function()
         resolvedRow.isSelected = not resolvedRow.isSelected
+        -- Persist visibility immediately (like add/remove/reorder), so nothing is lost on
+        -- combat auto-exit. Rendering stays "all rows shown" until edit mode ends.
+        local rowConfig = ConsumableTrackerConfiguration.trackedBuffs[index]
+        if rowConfig then
+            rowConfig.hidden = (not resolvedRow.isSelected) and true or nil
+        end
     end)
     toggle:Hide()
 
@@ -619,6 +624,12 @@ local function createBar(index, resolvedRow, barCount, rightAlign)
             if value then
                 self:Show()
                 self:RegisterAutoHide(0.3)
+                -- Add the per-row drop zone to the auto-hide region so hovering it (it sits
+                -- just outside the container) doesn't trip the 0.3s auto-hide.
+                local dz = self:GetFrameRef("rowDropZone")
+                if dz then
+                    self:AddToAutoHide(dz)
+                end
             else
                 self:Hide()
                 self:UnregisterAutoHide()
@@ -719,8 +730,9 @@ local function createBar(index, resolvedRow, barCount, rightAlign)
     end
     rowDropZone:SetFrameStrata("HIGH")
     styleDropZone(rowDropZone, "+")
-    -- Register the drop zone with the hover frame's _onleave check, so hovering the zone
-    -- counts as still being over the fold-out (keeps it open).
+    -- Keep the fold-out open while the drop zone is hovered: it must be in BOTH the secure
+    -- auto-hide region (AddToAutoHide, via this ref) and the hover frame's _onleave check.
+    itemContainer:SetFrameRef("rowDropZone", rowDropZone)
     hoverFrame:SetFrameRef("ownDropZone", rowDropZone)
     rowDropZone:SetScript("OnReceiveDrag", function()
         ConsumableTrackerAddon:AddCursorToRow(index)
@@ -781,9 +793,8 @@ local function setBuffContainerSize()
         frames.mainConsumablesContainer:SetWidth(minWidth)
     end
 
-    local rowSelectionOpen = ConsumableTrackerAddon.addonState.rowSelectionOpen
-    frames.minimizeButtonTexture:SetDesaturated(rowSelectionOpen)
-    frames.toggleRowTexture:SetDesaturated(not rowSelectionOpen)
+    -- In edit mode every row is shown (with its selection checkbox) so visibility can be toggled.
+    frames.minimizeButtonTexture:SetDesaturated(editModeActive)
 
     if ConsumableTrackerConfiguration.collapsed then
         frames.minimizeButtonTexture:SetTexture("Interface\\ChatFrame\\UI-ChatIcon-ScrollUp-Up")
@@ -800,9 +811,9 @@ local function setBuffContainerSize()
             for index, v in ipairs(ConsumableTrackerAddon.addonState.resolvedConfiguration) do
                 local wrapper = ConsumableTrackerAddon.addonState.bars[index]
 
-                if rowSelectionOpen and not wrapper.selectionToggle:IsShown() then
+                if editModeActive and not wrapper.selectionToggle:IsShown() then
                     wrapper.selectionToggle:Show()
-                elseif not rowSelectionOpen and wrapper.selectionToggle:IsShown() then
+                elseif not editModeActive and wrapper.selectionToggle:IsShown() then
                     wrapper.selectionToggle:Hide()
                 end
 
@@ -811,7 +822,7 @@ local function setBuffContainerSize()
                 wrapper:SetPoint("RIGHT", frames.buffContainer, "RIGHT")
                 local enableMouse = true
 
-                if rowSelectionOpen or (v.isSelected and (not hideActive or v.isMissingOrBelowWarning)) then
+                if editModeActive or (v.isSelected and (not hideActive or v.isMissingOrBelowWarning)) then
                     wrapper:SetHeight(ConsumableTrackerConfiguration.rowSize)
                     wrapper:SetAlpha(1)
                     height = height + ConsumableTrackerConfiguration.rowSize
@@ -1271,6 +1282,7 @@ local function buildMainContainers()
 
     local buttonFrame = CreateFrame("Frame", nil, headerRow)
     buttonFrame:SetWidth(48)
+    -- settings, minimize, edit
     buttonFrame:SetPoint("TOPRIGHT", -1, 0)
     buttonFrame:SetPoint("BOTTOM", 0, 0)
     local buttonFrameTexture = buttonFrame:CreateTexture(nil, "BACKGROUND")
@@ -1312,34 +1324,18 @@ local function buildMainContainers()
     local minimizeTexture = minimizeButton:CreateTexture()
     minimizeTexture:SetAllPoints(minimizeButton)
 
-    local rowSelectButton = CreateFrame("Button", nil, buttonFrame)
-    rowSelectButton:SetSize(15, 15)
-    rowSelectButton:SetPoint("RIGHT", minimizeButton, "LEFT", -1, 0)
-    rowSelectButton:SetScript("OnClick", function()
-        ConsumableTrackerAddon:ToggleSelectionRow()
-    end)
-    rowSelectButton:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square")
-    rowSelectButton:SetScript("OnEnter", function()
-        GameTooltip:SetOwner(rowSelectButton, "ANCHOR_RIGHT")
-        GameTooltip:SetText("Toggle row visibility.\nClick again to save selected rows.")
-        GameTooltip:Show()
-    end)
-    rowSelectButton:SetScript("OnLeave", GameTooltip_Hide)
-
-    local rowToggleTexture = rowSelectButton:CreateTexture()
-    rowToggleTexture:SetTexture("Interface\\Buttons\\UI-CheckBox-Check")
-    rowToggleTexture:SetAllPoints(rowSelectButton)
-
     local editButton = CreateFrame("Button", nil, buttonFrame)
     editButton:SetSize(15, 15)
-    editButton:SetPoint("RIGHT", rowSelectButton, "LEFT", -1, 0)
+    editButton:SetPoint("RIGHT", minimizeButton, "LEFT", -1, 0)
     editButton:SetScript("OnClick", function()
         ConsumableTrackerAddon:ToggleEditMode()
     end)
     editButton:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square")
     editButton:SetScript("OnEnter", function()
         GameTooltip:SetOwner(editButton, "ANCHOR_RIGHT")
-        GameTooltip:SetText("Edit mode.\nDrag in items/spells, remove (shift+right-click), reorder rows.")
+        GameTooltip:SetText(
+            "Edit mode.\nToggle row visibility, drag in items/spells,\nremove (shift+right-click), reorder rows."
+        )
         GameTooltip:Show()
     end)
     editButton:SetScript("OnLeave", GameTooltip_Hide)
@@ -1412,7 +1408,6 @@ local function buildMainContainers()
         headerRow = headerRow,
         minimizeButtonTexture = minimizeTexture,
         resizeButton = resizeButton,
-        toggleRowTexture = rowToggleTexture,
         editButtonTexture = editTexture,
     }
 end
@@ -1458,33 +1453,15 @@ function ConsumableTrackerAddon:ShowSettingsDropdownMenu()
 end
 
 function ConsumableTrackerAddon:ToggleCollapse()
-    -- We don't allow minimizing the container when row selection is enabled.
+    -- We don't allow minimizing the container while in edit mode (all rows are shown then).
     if InCombatLockdown() then
         ConsumableTrackerAddon:Print("Cannot toggle collapse in combat.")
         return
     end
-    if not ConsumableTrackerAddon.addonState.rowSelectionOpen then
+    if not editModeActive then
         ConsumableTrackerConfiguration.collapsed = not ConsumableTrackerConfiguration.collapsed
         setBuffContainerSize()
     end
-end
-
-function ConsumableTrackerAddon:ToggleSelectionRow()
-    if InCombatLockdown() then
-        ConsumableTrackerAddon:Print("Cannot modify options in combat.")
-        return
-    end
-    ConsumableTrackerAddon.addonState.rowSelectionOpen = not ConsumableTrackerAddon.addonState.rowSelectionOpen
-    if ConsumableTrackerAddon.addonState.rowSelectionOpen then
-        -- Reset this if modifying rows.
-        ConsumableTrackerConfiguration.collapsed = false
-    end
-    for k, v in ipairs(ConsumableTrackerAddon.addonState.resolvedConfiguration) do
-        if ConsumableTrackerConfiguration.trackedBuffs[k] then
-            ConsumableTrackerConfiguration.trackedBuffs[k].hidden = (not v.isSelected) and true or nil
-        end
-    end
-    setBuffContainerSize()
 end
 
 local determineIconForNonActiveSpell = ns.Pure.DetermineIconForNonActiveSpell
@@ -2076,20 +2053,18 @@ function ConsumableTrackerAddon:PLAYER_REGEN_DISABLED()
         return
     end
 
-    -- Editing isn't allowed in combat; auto-exit edit mode. refreshEditMode only touches
-    -- non-secure frames, so this is safe here.
+    -- Editing isn't allowed in combat; auto-exit edit mode. All edits (add/remove/reorder and
+    -- visibility) already persisted immediately, so nothing is lost. Both calls touch only
+    -- non-secure frames, so this is safe in combat.
     if editModeActive then
         editModeActive = false
+        setBuffContainerSize()
         ConsumableTrackerAddon.refreshEditMode()
     end
 
     pollEnchants()
 
     if not InCombatLockdown() then
-        if ConsumableTrackerAddon.addonState.rowSelectionOpen then
-            ConsumableTrackerAddon.addonState.rowSelectionOpen = false
-            setBuffContainerSize()
-        end
         if ConsumableTrackerConfiguration.hideInCombat then
             ConsumableTrackerAddon.frames.mainConsumablesContainer:Hide()
         end
@@ -2200,13 +2175,29 @@ end
 
 ConsumableTrackerAddon.refreshEditMode = refreshEditMode
 
--- Toggle edit mode (header button).
+---@return boolean
+function ConsumableTrackerAddon:IsEditModeActive()
+    return editModeActive
+end
+
+-- Toggle edit mode (header button). Edit mode also drives the show/hide selection: all rows
+-- are shown with their checkboxes while active. Selection changes persist immediately (see
+-- the checkbox OnClick), as do add/remove/reorder, so there is nothing to flush on exit.
 function ConsumableTrackerAddon:ToggleEditMode()
     if InCombatLockdown() then
         self:Print("Cannot toggle edit mode in combat.")
         return
     end
+    if not editModeActive and self:IsConfigOpen() then
+        self:Print("Close the configuration window before entering edit mode.")
+        return
+    end
     editModeActive = not editModeActive
+    if editModeActive then
+        -- Showing every row needs the container expanded.
+        ConsumableTrackerConfiguration.collapsed = false
+    end
+    setBuffContainerSize()
     refreshEditMode()
 end
 
