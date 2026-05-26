@@ -1717,10 +1717,14 @@ function ConsumableTrackerAddon:LoadConfiguration(configuration)
     setBuffContainerSize()
 end
 
+local MAX_INIT_RETRIES = 5
+
 ---@param ignoreItemError boolean
+---@param retriesLeft integer? defaults to MAX_INIT_RETRIES on the first call
 ---@return LoadResult
 ---@return string? errorDescription
-local function init(ignoreItemError)
+local function init(ignoreItemError, retriesLeft)
+    retriesLeft = retriesLeft or MAX_INIT_RETRIES
     local loadResult, configuration, errorDescription =
         ConsumableTrackerAddon:ValidateConfiguration(ignoreItemError, ConsumableTrackerConfiguration.trackedBuffs)
 
@@ -1729,18 +1733,17 @@ local function init(ignoreItemError)
         return loadResult, errorDescription
     end
 
-    -- if we did retry and still got item or spell problems, print them.
     if loadResult ~= 0 then
-        -- Because item lookups need to go to the server, we have to "try" them all once
-        -- and only if they continue to fail do we consider it an error.
-        if ignoreItemError and loadResult == 1 then
+        -- Item lookups need server round-trips. Retry a few times with leniency
+        -- so missing items in the client cache can catch up. After retries are
+        -- exhausted, fall through to the strict error print below.
+        if loadResult == 1 and retriesLeft > 0 then
             if ConsumableTrackerAddon.addonState.retryLoadTimer then
                 ConsumableTrackerAddon.addonState.retryLoadTimer:Cancel()
             end
-            -- Try again if first attempt fails due to item lookup errors.
             ConsumableTrackerAddon.addonState.retryLoadTimer = C_Timer.NewTimer(2, function()
                 ConsumableTrackerAddon.addonState.retryLoadTimer = nil
-                init(false)
+                init(true, retriesLeft - 1)
             end)
             return loadResult, errorDescription
         end
