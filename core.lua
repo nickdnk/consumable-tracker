@@ -118,6 +118,7 @@ end
 ---@field mainConsumablesContainer Frame
 ---@field buffContainer Frame
 ---@field dropZone Frame
+---@field enchantDropZone Frame
 ---@field optionsFrame Frame?
 ---@field optionsFrameId integer?
 ---@field minimizeButtonTexture Texture
@@ -202,7 +203,7 @@ end
 ---@field warning number?
 ---@field buffs integer[]|nil
 ---@field items table<integer,integer|MultiItemBuff>|nil
----@field enchants BuffEnchant[]|nil
+---@field enchants integer[]|nil  -- bare enchant-item IDs or imbue-spell IDs
 ---@field slot WeaponSlot|nil
 ---@field hidden boolean|nil
 ---@field clickable boolean|nil  -- defaults to true; when false, clicking an item prints an error instead of using it
@@ -255,6 +256,7 @@ end
 ---@field rightAlign boolean
 ---@field showProtectionBar boolean
 ---@field selectionToggle CheckButton
+---@field rowDropZone Frame
 
 ---@class BuffStatusBar : StatusBar
 ---@field text FontString
@@ -345,6 +347,30 @@ local function setConstraintsForProtectionBar(wrapper, rightAlign, showProtectio
 
     wrapper.rightAlign = rightAlign
     wrapper.showProtectionBar = showProtectionBar
+end
+
+--- Apply the shared drop-zone look (green backdrop + border + centered label).
+--- Frame must be created with the "BackdropTemplate".
+---@param frame Frame
+---@param labelText string
+local function styleDropZone(frame, labelText)
+    frame:SetBackdrop({
+        bgFile = "Interface/Tooltips/UI-Tooltip-Background",
+        edgeFile = "Interface/Tooltips/UI-Tooltip-Border",
+        edgeSize = 12,
+        insets = { left = 3, right = 3, top = 3, bottom = 3 },
+    })
+    frame:SetBackdropColor(0, 0.4, 0, 0.6)
+    frame:SetBackdropBorderColor(0, 1, 0, 0.8)
+    frame:EnableMouse(true)
+    frame:Hide()
+
+    local label = frame:CreateFontString(nil, "OVERLAY")
+    label:SetFont(utils.NotoSans, 9)
+    label:SetPoint("CENTER")
+    label:SetTextColor(1, 1, 1)
+    label:SetJustifyH("CENTER")
+    label:SetText(labelText)
 end
 
 ---Creates a new bar frame.
@@ -441,7 +467,8 @@ local function createBar(index, resolvedRow, barCount, rightAlign)
         local xOffset = ((idx - 1) % 3) * itemSize
         btn:SetPoint("TOPLEFT", parent, "TOPLEFT", xOffset, -yOffset)
         btn:EnableMouse(true)
-        btn:RegisterForClicks("LeftButtonDown")
+        -- Left-down uses the item/spell (secure type1); right-up is for shift+right removal.
+        btn:RegisterForClicks("LeftButtonDown", "RightButtonUp")
         btn:SetFrameStrata("HIGH")
 
         btn.cooldown = CreateFrame("Cooldown", nil, btn, "CooldownFrameTemplate")
@@ -460,6 +487,21 @@ local function createBar(index, resolvedRow, barCount, rightAlign)
         return btn
     end
 
+    -- Shared insecure click handler: shift+right removes this id from the row; a plain
+    -- left-click on a non-clickable row prints the disabled notice. Hooked (not set) so the
+    -- secure use action on clickable buttons still runs.
+    ---@param btn BarButton
+    ---@param trackedId integer
+    local function attachButtonClicks(btn, trackedId)
+        btn:HookScript("OnClick", function(_, button)
+            if button == "RightButton" and IsShiftKeyDown() then
+                ConsumableTrackerAddon:RemoveTrackedEntry(index, trackedId)
+            elseif button == "LeftButton" and not resolvedRow.clickable then
+                ConsumableTrackerAddon:Print(string.format("Clickable disabled for row %d.", index))
+            end
+        end)
+    end
+
     ---@param idx integer
     ---@param parent Frame
     ---@param item ResolvedItem
@@ -469,17 +511,14 @@ local function createBar(index, resolvedRow, barCount, rightAlign)
         local btn = createBtn(idx, parent, item.icon)
 
         if resolvedRow.clickable then
-            btn:SetAttribute("type", "macro")
+            btn:SetAttribute("type1", "macro")
             local macro = "/use item:" .. item.itemID
             if enchantSlot ~= nil then
                 macro = macro .. "\n/use " .. enchantSlot
             end
             btn:SetAttribute("macrotext", macro)
-        else
-            btn:SetScript("OnClick", function()
-                ConsumableTrackerAddon:Print(string.format("Clickable disabled for row %d.", index))
-            end)
         end
+        attachButtonClicks(btn, item.itemID)
         btn:SetAttribute("item", item.itemID) -- used to fetch cooldown for item, not for using it!
 
         btn:SetScript("OnEnter", function(self)
@@ -511,13 +550,10 @@ local function createBar(index, resolvedRow, barCount, rightAlign)
     local function createSpellBtn(idx, parent, spell)
         local btn = createBtn(idx, parent, spell.icon)
         if resolvedRow.clickable then
-            btn:SetAttribute("type", "spell")
+            btn:SetAttribute("type1", "spell")
             btn:SetAttribute("spell", spell.knownById and spell.spellID or spell.name)
-        else
-            btn:SetScript("OnClick", function()
-                ConsumableTrackerAddon:Print(string.format("Clickable disabled for row %d.", index))
-            end)
         end
+        attachButtonClicks(btn, spell.spellID)
         btn:EnableHighlight()
         btn:SetScript("OnEnter", function(self)
             GameTooltip:SetOwner(self, "ANCHOR_TOPLEFT")
@@ -625,6 +661,28 @@ local function createBar(index, resolvedRow, barCount, rightAlign)
             )
         )
     end
+
+    -- Per-row drop target: drop an item/spell here to add it to THIS row. Parented to the
+    -- item container so it shares the fold-out's show/hide and keeps the secure auto-hide
+    -- alive while hovered. Toggled visible only while dragging (see OnCursorChanged).
+    local rowDropZone = CreateFrame("Frame", nil, itemContainer, "BackdropTemplate")
+    rowDropZone:SetWidth(ConsumableTrackerConfiguration.itemIconSize * 2)
+    rowDropZone:SetPoint("TOP", itemContainer, "TOP")
+    rowDropZone:SetPoint("BOTTOM", itemContainer, "BOTTOM")
+    if rightAlign then
+        rowDropZone:SetPoint("LEFT", itemContainer, "RIGHT", 2, 0)
+    else
+        rowDropZone:SetPoint("RIGHT", itemContainer, "LEFT", -2, 0)
+    end
+    rowDropZone:SetFrameStrata("HIGH")
+    styleDropZone(rowDropZone, "+")
+    rowDropZone:SetScript("OnReceiveDrag", function()
+        ConsumableTrackerAddon:AddCursorToRow(index)
+    end)
+    rowDropZone:SetScript("OnMouseUp", function()
+        ConsumableTrackerAddon:AddCursorToRow(index)
+    end)
+    wrapper.rowDropZone = rowDropZone
 
     -- init bar state
     wrapper.state = {
@@ -1202,28 +1260,13 @@ local function buildMainContainers()
     buffContainer:SetBackdropColor(0, 0, 0, 0.8)
     resizeButton:SetFrameLevel(buffContainer:GetFrameLevel() + 3)
 
-    -- Drop target shown only while the cursor holds an item/spell (see CURSOR_CHANGED).
+    -- Drop target shown only while the cursor holds an item/spell (see OnCursorChanged).
     -- Anchored below the container so it never disturbs the normal sized layout.
     local dropZone = CreateFrame("Frame", nil, mainConsumablesContainer, "BackdropTemplate")
     dropZone:SetPoint("TOPLEFT", mainConsumablesContainer, "BOTTOMLEFT", 0, -2)
     dropZone:SetPoint("TOPRIGHT", mainConsumablesContainer, "BOTTOMRIGHT", 0, -2)
     dropZone:SetHeight(28)
-    dropZone:SetBackdrop({
-        bgFile = "Interface/Tooltips/UI-Tooltip-Background",
-        edgeFile = "Interface/Tooltips/UI-Tooltip-Border",
-        edgeSize = 12,
-        insets = { left = 3, right = 3, top = 3, bottom = 3 },
-    })
-    dropZone:SetBackdropColor(0, 0.4, 0, 0.6)
-    dropZone:SetBackdropBorderColor(0, 1, 0, 0.8)
-    dropZone:EnableMouse(true)
-    dropZone:Hide()
-
-    local dropLabel = dropZone:CreateFontString(nil, "OVERLAY")
-    dropLabel:SetFont(utils.NotoSans, 9)
-    dropLabel:SetPoint("CENTER")
-    dropLabel:SetTextColor(1, 1, 1)
-    dropLabel:SetText("Drop item or spell to track")
+    styleDropZone(dropZone, "Drop item or spell to track")
 
     dropZone:SetScript("OnReceiveDrag", function()
         ConsumableTrackerAddon:AddRowFromCursor()
@@ -1232,10 +1275,41 @@ local function buildMainContainers()
         ConsumableTrackerAddon:AddRowFromCursor()
     end)
 
+    -- Enchant/imbue variant of the bottom zone: a weapon enchant needs to know its slot,
+    -- so we split into mainhand/offhand halves. Shown in place of `dropZone` while the
+    -- cursor holds a known enchant item or imbue spell (see OnCursorChanged).
+    local enchantDropZone = CreateFrame("Frame", nil, mainConsumablesContainer)
+    enchantDropZone:SetPoint("TOPLEFT", mainConsumablesContainer, "BOTTOMLEFT", 0, -2)
+    enchantDropZone:SetPoint("TOPRIGHT", mainConsumablesContainer, "BOTTOMRIGHT", 0, -2)
+    enchantDropZone:SetHeight(56)
+    enchantDropZone:Hide()
+
+    ---@param labelText string
+    ---@param slot WeaponSlot
+    ---@param anchorEdge "TOP"|"BOTTOM"
+    local function createEnchantHalf(labelText, slot, anchorEdge)
+        local half = CreateFrame("Frame", nil, enchantDropZone, "BackdropTemplate")
+        half:SetPoint("LEFT")
+        half:SetPoint("RIGHT")
+        half:SetHeight(26)
+        half:SetPoint(anchorEdge, enchantDropZone, anchorEdge)
+        styleDropZone(half, labelText)
+        half:Show() -- parent governs visibility
+        half:SetScript("OnReceiveDrag", function()
+            ConsumableTrackerAddon:AddEnchantFromCursor(slot)
+        end)
+        half:SetScript("OnMouseUp", function()
+            ConsumableTrackerAddon:AddEnchantFromCursor(slot)
+        end)
+    end
+    createEnchantHalf("Drop to track main-hand enchant", "mainhand", "TOP")
+    createEnchantHalf("Drop to track off-hand enchant", "offhand", "BOTTOM")
+
     return {
         mainConsumablesContainer = mainConsumablesContainer,
         buffContainer = buffContainer,
         dropZone = dropZone,
+        enchantDropZone = enchantDropZone,
         headerRow = headerRow,
         minimizeButtonTexture = minimizeTexture,
         resizeButton = resizeButton,
@@ -1976,29 +2050,114 @@ function ConsumableTrackerAddon:BAG_UPDATE_COOLDOWN()
     checkItemCooldowns()
 end
 
--- Show the drop zone only while the cursor holds an item or spell, hide otherwise.
+--- True if the cursor's item/spell is a known weapon enchant (item) or imbue (spell).
+---@param cursorType string?
+---@param itemID any
+---@param spellID any
+---@return boolean
+local function cursorIsEnchant(cursorType, itemID, spellID)
+    if cursorType == "item" then
+        return type(itemID) == "number" and ns.mappedEnchantItems[itemID] ~= nil
+    elseif cursorType == "spell" then
+        return type(spellID) == "number" and ns.mappedEnchantSpells[spellID] ~= nil
+    end
+    return false
+end
+
+-- Show the drop zones only while the cursor holds an item or spell, hide otherwise.
 -- Bound to both CURSOR_CHANGED (retail-style) and CURSOR_UPDATE (Classic/TBC); both
 -- just re-query GetCursorInfo, so binding both is harmless and idempotent.
 function ConsumableTrackerAddon:OnCursorChanged()
     if not ConsumableTrackerAddon.addonState.didLoad then
         return
     end
-    local dropZone = ConsumableTrackerAddon.frames.dropZone
-    if not ConsumableTrackerAddon.frames.mainConsumablesContainer:IsShown() then
-        dropZone:Hide()
-        return
-    end
-    local cursorType = GetCursorInfo()
-    if cursorType == "item" or cursorType == "spell" then
-        dropZone:Show()
-    else
-        dropZone:Hide()
+    local cursorType, arg1, _, arg3 = GetCursorInfo()
+    local dragging = (cursorType == "item" or cursorType == "spell")
+        and ConsumableTrackerAddon.frames.mainConsumablesContainer:IsShown()
+    local enchant = dragging and cursorIsEnchant(cursorType, arg1, arg3)
+
+    -- Bottom zone: the split mainhand/offhand variant for enchants, else the plain one.
+    ConsumableTrackerAddon.frames.dropZone:SetShown(dragging and not enchant)
+    ConsumableTrackerAddon.frames.enchantDropZone:SetShown(enchant)
+
+    -- Per-row zones live inside each (hover-shown) item container, so they only actually
+    -- appear when their row is hovered; here we just arm/disarm them for the drag. They are
+    -- not split: an expanded row is already defined as mainhand or offhand.
+    for _, wrapper in pairs(ConsumableTrackerAddon.addonState.bars) do
+        if wrapper.rowDropZone then
+            wrapper.rowDropZone:SetShown(dragging)
+        end
     end
 end
 
--- Adds (or merges) a tracked entry from whatever item/spell is currently on the cursor.
-function ConsumableTrackerAddon:AddRowFromCursor()
+--- Hide every drop zone (after a successful drop, or when leaving combat mid-drag).
+local function hideAllDropZones()
+    ConsumableTrackerAddon.frames.dropZone:Hide()
+    ConsumableTrackerAddon.frames.enchantDropZone:Hide()
+    for _, wrapper in pairs(ConsumableTrackerAddon.addonState.bars) do
+        if wrapper.rowDropZone then
+            wrapper.rowDropZone:Hide()
+        end
+    end
+end
+
+---@type ItemBuffResolver
+local function resolveItemBuff(itemId)
+    return ns.mappedItemBuffs[itemId] or select(2, C_Item.GetItemSpell(itemId))
+end
+
+--- Read the cursor's tracked id + display label for item/spell drags.
+---@return integer? id
+---@return string? label
+local function cursorIdAndLabel()
     local cursorType, arg1, arg2, arg3 = GetCursorInfo()
+    if cursorType == "item" then
+        if type(arg1) ~= "number" then
+            return nil, nil
+        end
+        -- arg2 is the itemLink; resolving by link works even when the item isn't cached.
+        return arg1, C_Item.GetItemInfo(arg2 or arg1) or ("Item " .. arg1)
+    elseif cursorType == "spell" then
+        -- GetCursorInfo: "spell", spellIndex, bookType, spellID
+        if type(arg3) ~= "number" then
+            return nil, nil
+        end
+        local info = C_Spell.GetSpellInfo(arg3)
+        return arg3, (info and info.name) or ("Spell " .. arg3)
+    end
+    return nil, nil
+end
+
+--- Validate a mutated config copy from a drop; commit + reload on success, report otherwise.
+--- The saved config is untouched on failure.
+---@param config BuffConfig[]
+---@param placement DropPlacement
+---@param rowIndex integer
+---@param label string
+local function commitDrop(config, placement, rowIndex, label)
+    if placement == "duplicate" then
+        ConsumableTrackerAddon:Print(string.format("'%s' is already tracked (row %d).", label, rowIndex))
+        return
+    end
+    local result, _, errorDescription = ns.Validator.Validate(true, config)
+    if result == 2 then
+        ConsumableTrackerAddon:Print(
+            "Could not add '" .. label .. "': " .. (errorDescription or "invalid configuration.")
+        )
+        return
+    end
+    ConsumableTrackerConfiguration.trackedBuffs = config
+    init(true)
+    if placement == "merged" then
+        ConsumableTrackerAddon:Print(string.format("Added '%s' to row %d.", label, rowIndex))
+    else
+        ConsumableTrackerAddon:Print(string.format("Now tracking '%s'.", label))
+    end
+end
+
+-- Bottom zone: add (or merge) a tracked entry from the cursor's item/spell.
+function ConsumableTrackerAddon:AddRowFromCursor()
+    local cursorType = GetCursorInfo()
     if cursorType ~= "item" and cursorType ~= "spell" then
         return
     end
@@ -2006,61 +2165,111 @@ function ConsumableTrackerAddon:AddRowFromCursor()
         self:Print("Cannot modify tracked rows in combat.")
         return
     end
-
-    ---@type ItemBuffResolver
-    local function resolveItemBuff(itemId)
-        return ns.mappedItemBuffs[itemId] or select(2, C_Item.GetItemSpell(itemId))
+    local id, label = cursorIdAndLabel()
+    if not id or not label then
+        return
     end
 
-    -- Mutate a copy; only commit it back to the saved config if it validates.
     local config = ns.Pure.DeepCopy(ConsumableTrackerConfiguration.trackedBuffs)
-
-    ---@type DropPlacement, integer, string
-    local placement, rowIndex, label
-
+    local placement, rowIndex
     if cursorType == "item" then
-        local itemID = arg1
-        if type(itemID) ~= "number" then
-            return
-        end
-        ---@cast itemID integer
-        -- arg2 is the itemLink; resolving by link works even when the item isn't cached.
-        label = C_Item.GetItemInfo(arg2 or itemID) or ("Item " .. itemID)
-        placement, rowIndex = ns.Pure.PlaceDroppedItem(config, itemID, resolveItemBuff(itemID), label, resolveItemBuff)
+        placement, rowIndex = ns.Pure.PlaceDroppedItem(config, id, resolveItemBuff(id), label, resolveItemBuff)
     else
-        -- GetCursorInfo: "spell", spellIndex, bookType, spellID
-        local spellID = arg3
-        if type(spellID) ~= "number" then
-            return
-        end
-        ---@cast spellID integer
-        local info = C_Spell.GetSpellInfo(spellID)
-        label = (info and info.name) or ("Spell " .. spellID)
-        placement, rowIndex = ns.Pure.PlaceDroppedSpell(config, spellID, label, resolveItemBuff)
+        placement, rowIndex = ns.Pure.PlaceDroppedSpell(config, id, label, resolveItemBuff)
     end
 
     ClearCursor()
-    ConsumableTrackerAddon.frames.dropZone:Hide()
+    hideAllDropZones()
+    commitDrop(config, placement, rowIndex, label)
+end
 
-    if placement == "duplicate" then
-        self:Print(string.format("'%s' is already tracked (row %d).", label, rowIndex))
+-- Split bottom zone: add an enchant/imbue to the row for the chosen weapon slot.
+---@param slot WeaponSlot
+function ConsumableTrackerAddon:AddEnchantFromCursor(slot)
+    local cursorType = GetCursorInfo()
+    if cursorType ~= "item" and cursorType ~= "spell" then
+        return
+    end
+    if InCombatLockdown() then
+        self:Print("Cannot modify tracked rows in combat.")
+        return
+    end
+    local id, label = cursorIdAndLabel()
+    if not id or not label then
         return
     end
 
-    -- Validate the mutated copy; only commit it on success (the saved config is untouched on failure).
-    local result, _, errorDescription = ns.Validator.Validate(true, config)
-    if result == 2 then
-        self:Print("Could not add '" .. label .. "': " .. (errorDescription or "invalid configuration."))
+    local config = ns.Pure.DeepCopy(ConsumableTrackerConfiguration.trackedBuffs)
+    local placement, rowIndex = ns.Pure.PlaceDroppedEnchant(config, id, slot, label)
+
+    ClearCursor()
+    hideAllDropZones()
+    commitDrop(config, placement, rowIndex, label)
+end
+
+-- Per-row zone: add the cursor's item/spell/enchant to a specific (already-slotted) row.
+---@param rowIndex integer
+function ConsumableTrackerAddon:AddCursorToRow(rowIndex)
+    local cursorType, arg1, _, arg3 = GetCursorInfo()
+    if cursorType ~= "item" and cursorType ~= "spell" then
+        return
+    end
+    if InCombatLockdown() then
+        self:Print("Cannot modify tracked rows in combat.")
+        return
+    end
+    local id, label = cursorIdAndLabel()
+    if not id or not label then
         return
     end
 
-    ConsumableTrackerConfiguration.trackedBuffs = config
-    init(true)
-    if placement == "merged" then
-        self:Print(string.format("Added '%s' to row %d.", label, rowIndex))
+    local config = ns.Pure.DeepCopy(ConsumableTrackerConfiguration.trackedBuffs)
+    local row = config[rowIndex]
+    if not row then
+        return
+    end
+
+    -- Enchants/imbues go in `enchants`; everything else in `items`/`buffs`. Mixing kinds on
+    -- one row is rejected by validation below (and rolled back), which is the right feedback.
+    local key
+    if cursorIsEnchant(cursorType, arg1, arg3) then
+        key = "enchants"
+    elseif cursorType == "item" then
+        key = "items"
     else
-        self:Print(string.format("Now tracking '%s'.", label))
+        key = "buffs"
     end
+    row[key] = row[key] or {}
+    row[key][#row[key] + 1] = id
+
+    ClearCursor()
+    hideAllDropZones()
+    commitDrop(config, "merged", rowIndex, label)
+end
+
+-- Commit a config copy after a removal and rebuild bars. Removals always yield a valid
+-- (smaller) config, so we skip validation; an emptied config clears all bars.
+---@param config BuffConfig[]
+local function commitRemoval(config)
+    ConsumableTrackerConfiguration.trackedBuffs = config
+    if #config == 0 then
+        ConsumableTrackerAddon:LoadConfiguration({})
+    else
+        init(true)
+    end
+end
+
+-- Shift+right-click on an item/spell button: stop tracking that single id.
+---@param rowIndex integer
+---@param id integer
+function ConsumableTrackerAddon:RemoveTrackedEntry(rowIndex, id)
+    if InCombatLockdown() then
+        self:Print("Cannot modify tracked rows in combat.")
+        return
+    end
+    local config = ns.Pure.DeepCopy(ConsumableTrackerConfiguration.trackedBuffs)
+    ns.Pure.RemoveTrackedId(config, rowIndex, id)
+    commitRemoval(config)
 end
 
 ---@param _ string event name (unused)

@@ -427,3 +427,88 @@ describe("Pure.DeepCopy", function()
         assert.is_nil(src[2])
     end)
 end)
+
+describe("Pure.RemoveTrackedId", function()
+    it("removes a bare item from an items row", function()
+        local config = { { name = "Food", items = { 100, 101 } } }
+        local removedRow = Pure.RemoveTrackedId(config, 1, 100)
+        assert.is_false(removedRow)
+        assert.same({ 101 }, config[1].items)
+    end)
+
+    it("drops the row when the last item is removed", function()
+        local config = { { name = "Food", items = { 100 } } }
+        local removedRow = Pure.RemoveTrackedId(config, 1, 100)
+        assert.is_true(removedRow)
+        assert.equals(0, #config)
+    end)
+
+    it("removes an id from a multi-item entry and collapses to bare when one remains", function()
+        local config = { { name = "Food", items = { { buff = 900, ids = { 100, 101 } } } } }
+        Pure.RemoveTrackedId(config, 1, 100)
+        assert.same({ 101 }, config[1].items) -- collapsed to bare ID
+    end)
+
+    it("removes a multi-item entry entirely when all its ids go", function()
+        local config = { { name = "Food", items = { { buff = 900, ids = { 100 } }, 200 } } }
+        Pure.RemoveTrackedId(config, 1, 100)
+        assert.same({ 200 }, config[1].items)
+    end)
+
+    it("removes a spell from a buffs row", function()
+        local config = { { name = "Aura", buffs = { 555, 556 } } }
+        local removedRow = Pure.RemoveTrackedId(config, 1, 555)
+        assert.is_false(removedRow)
+        assert.same({ 556 }, config[1].buffs)
+    end)
+
+    it("removes an enchant id from an enchants row", function()
+        local config = { { name = "Oil", enchants = { 700, 701 }, slot = "mainhand" } }
+        Pure.RemoveTrackedId(config, 1, 700)
+        assert.same({ 701 }, config[1].enchants)
+    end)
+
+    it("is a no-op for an out-of-range row", function()
+        local config = { { name = "Food", items = { 100 } } }
+        local removedRow = Pure.RemoveTrackedId(config, 5, 100)
+        assert.is_false(removedRow)
+        assert.same({ 100 }, config[1].items)
+    end)
+end)
+
+describe("Pure.PlaceDroppedEnchant", function()
+    it("adds a new enchant row with the slot when none exists", function()
+        local config = {}
+        local placement, idx = Pure.PlaceDroppedEnchant(config, 700, "mainhand", "Mana Oil")
+        assert.equals("added", placement)
+        assert.equals(1, idx)
+        assert.same({ 700 }, config[1].enchants)
+        assert.equals("mainhand", config[1].slot)
+        assert.equals("Mana Oil", config[1].name)
+    end)
+
+    it("merges into the existing enchant row for that slot", function()
+        local config = { { name = "MH", enchants = { 700 }, slot = "mainhand" } }
+        local placement, idx = Pure.PlaceDroppedEnchant(config, 701, "mainhand", "Other")
+        assert.equals("merged", placement)
+        assert.equals(1, idx)
+        assert.same({ 700, 701 }, config[1].enchants)
+    end)
+
+    it("keeps mainhand and offhand on separate rows", function()
+        local config = { { name = "MH", enchants = { 700 }, slot = "mainhand" } }
+        local placement, idx = Pure.PlaceDroppedEnchant(config, 800, "offhand", "OH")
+        assert.equals("added", placement)
+        assert.equals(2, idx)
+        assert.equals("offhand", config[2].slot)
+        assert.same({ 800 }, config[2].enchants)
+    end)
+
+    it("reports duplicate when the enchant is already on the slot row", function()
+        local config = { { name = "MH", enchants = { 700 }, slot = "mainhand" } }
+        local placement, idx = Pure.PlaceDroppedEnchant(config, 700, "mainhand", "Other")
+        assert.equals("duplicate", placement)
+        assert.equals(1, idx)
+        assert.same({ 700 }, config[1].enchants)
+    end)
+end)

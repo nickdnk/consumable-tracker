@@ -319,6 +319,90 @@ function ns.Pure.PlaceDroppedItem(config, itemID, buffSpell, newName, resolveIte
     return "added", #config
 end
 
+--- Remove a single tracked id (item or spell) from a row, wherever it appears
+--- (bare items, multi-item `ids`, spell-only `buffs`, or `enchants`). Drops the
+--- whole row if nothing is left in it.
+---@param config BuffConfig[]
+---@param rowIndex integer
+---@param id integer
+---@return boolean removedRow
+function ns.Pure.RemoveTrackedId(config, rowIndex, id)
+    local row = config[rowIndex]
+    if not row then
+        return false
+    end
+
+    if row.items then
+        for i = #row.items, 1, -1 do
+            local entry = row.items[i]
+            if type(entry) == "table" then
+                ---@cast entry MultiItemBuff
+                for j = #entry.ids, 1, -1 do
+                    if entry.ids[j] == id then
+                        table.remove(entry.ids, j)
+                    end
+                end
+                if #entry.ids == 0 then
+                    table.remove(row.items, i)
+                elseif #entry.ids == 1 then
+                    row.items[i] = entry.ids[1] -- collapse multi-item back to a bare ID
+                end
+            elseif entry == id then
+                table.remove(row.items, i)
+            end
+        end
+    end
+    if row.buffs then
+        for i = #row.buffs, 1, -1 do
+            if row.buffs[i] == id then
+                table.remove(row.buffs, i)
+            end
+        end
+    end
+    if row.enchants then
+        for i = #row.enchants, 1, -1 do
+            if row.enchants[i] == id then
+                table.remove(row.enchants, i)
+            end
+        end
+    end
+
+    local empty = (not row.items or #row.items == 0)
+        and (not row.buffs or #row.buffs == 0)
+        and (not row.enchants or #row.enchants == 0)
+    if empty then
+        table.remove(config, rowIndex)
+        return true
+    end
+    return false
+end
+
+--- Decide where a dropped enchant (item or imbue spell) belongs for a given weapon slot.
+---  - id already present on the row for that slot → "duplicate"
+---  - an enchant row already exists for that slot → append to it → "merged"
+---  - otherwise append a new enchant row with that slot → "added"
+---@param config BuffConfig[]
+---@param id integer                   -- enchant item ID or imbue spell ID
+---@param slot WeaponSlot              -- "mainhand" | "offhand"
+---@param newName string
+---@return DropPlacement placement
+---@return integer rowIndex
+function ns.Pure.PlaceDroppedEnchant(config, id, slot, newName)
+    for i, row in ipairs(config) do
+        if row.slot == slot and row.enchants then
+            for _, existing in ipairs(row.enchants) do
+                if existing == id then
+                    return "duplicate", i
+                end
+            end
+            row.enchants[#row.enchants + 1] = id
+            return "merged", i
+        end
+    end
+    config[#config + 1] = { name = newName, enchants = { id }, slot = slot }
+    return "added", #config
+end
+
 --- Decide where a dropped spell belongs and apply it to `config` in place.
 ---  - spell already tracked (a bare-spell `buffs` entry, or the buff produced by a tracked item) → "duplicate"
 ---  - otherwise append a new spell-only row → "added"
