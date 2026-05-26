@@ -3023,8 +3023,13 @@ function ConsumableTrackerAddon:OnEnable()
     self:RegisterEvent("PLAYER_REGEN_ENABLED")
     self:RegisterEvent("COMBAT_LOG_EVENT_UNFILTERED")
     self:RegisterEvent("GROUP_ROSTER_UPDATE")
-    self:RegisterEvent("CURSOR_CHANGED", "OnCursorChanged")
-    self:RegisterEvent("CURSOR_UPDATE", "OnCursorChanged")
+    -- CURSOR_UPDATE only exists on Classic Era; TBC+ uses CURSOR_CHANGED (registering the
+    -- wrong one throws "unknown event"). Both route to the same handler.
+    if GetExpansionLevel() >= 1 then
+        self:RegisterEvent("CURSOR_CHANGED", "OnCursorChanged")
+    else
+        self:RegisterEvent("CURSOR_UPDATE", "OnCursorChanged")
+    end
     self:RegisterChatCommand("consumabletracker", "SlashCommand")
     self:RegisterChatCommand("ct", "SlashCommand")
 end
