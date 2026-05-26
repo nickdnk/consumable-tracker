@@ -428,51 +428,26 @@ describe("Pure.DeepCopy", function()
     end)
 end)
 
-describe("Pure.RemoveTrackedId", function()
-    it("removes a bare item from an items row", function()
-        local config = { { name = "Food", items = { 100, 101 } } }
-        local removedRow = Pure.RemoveTrackedId(config, 1, 100)
-        assert.is_false(removedRow)
-        assert.same({ 101 }, config[1].items)
+describe("Pure.RemoveRow", function()
+    it("removes the row at the given index", function()
+        local config = { { name = "A" }, { name = "B" }, { name = "C" } }
+        Pure.RemoveRow(config, 2)
+        assert.equals(2, #config)
+        assert.equals("A", config[1].name)
+        assert.equals("C", config[2].name)
     end)
 
-    it("drops the row when the last item is removed", function()
-        local config = { { name = "Food", items = { 100 } } }
-        local removedRow = Pure.RemoveTrackedId(config, 1, 100)
-        assert.is_true(removedRow)
+    it("removes the only row, leaving an empty config", function()
+        local config = { { name = "A" } }
+        Pure.RemoveRow(config, 1)
         assert.equals(0, #config)
     end)
 
-    it("removes an id from a multi-item entry and collapses to bare when one remains", function()
-        local config = { { name = "Food", items = { { buff = 900, ids = { 100, 101 } } } } }
-        Pure.RemoveTrackedId(config, 1, 100)
-        assert.same({ 101 }, config[1].items) -- collapsed to bare ID
-    end)
-
-    it("removes a multi-item entry entirely when all its ids go", function()
-        local config = { { name = "Food", items = { { buff = 900, ids = { 100 } }, 200 } } }
-        Pure.RemoveTrackedId(config, 1, 100)
-        assert.same({ 200 }, config[1].items)
-    end)
-
-    it("removes a spell from a buffs row", function()
-        local config = { { name = "Aura", buffs = { 555, 556 } } }
-        local removedRow = Pure.RemoveTrackedId(config, 1, 555)
-        assert.is_false(removedRow)
-        assert.same({ 556 }, config[1].buffs)
-    end)
-
-    it("removes an enchant id from an enchants row", function()
-        local config = { { name = "Oil", enchants = { 700, 701 }, slot = "mainhand" } }
-        Pure.RemoveTrackedId(config, 1, 700)
-        assert.same({ 701 }, config[1].enchants)
-    end)
-
-    it("is a no-op for an out-of-range row", function()
-        local config = { { name = "Food", items = { 100 } } }
-        local removedRow = Pure.RemoveTrackedId(config, 5, 100)
-        assert.is_false(removedRow)
-        assert.same({ 100 }, config[1].items)
+    it("is a no-op for an out-of-range index", function()
+        local config = { { name = "A" } }
+        Pure.RemoveRow(config, 5)
+        assert.equals(1, #config)
+        assert.equals("A", config[1].name)
     end)
 end)
 

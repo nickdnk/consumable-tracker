@@ -377,6 +377,15 @@ function ns.Pure.RemoveTrackedId(config, rowIndex, id)
     return false
 end
 
+--- Remove an entire row from the config.
+---@param config BuffConfig[]
+---@param rowIndex integer
+function ns.Pure.RemoveRow(config, rowIndex)
+    if config[rowIndex] ~= nil then
+        table.remove(config, rowIndex)
+    end
+end
+
 --- Swap a row with its neighbour in the given direction. Clamped at the ends (no wrap).
 ---@param config BuffConfig[]
 ---@param index integer

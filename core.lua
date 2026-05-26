@@ -352,13 +352,20 @@ local function setConstraintsForProtectionBar(wrapper, rightAlign, showProtectio
     wrapper.showProtectionBar = showProtectionBar
 end
 
---- Apply the shared drop-zone look (tinted backdrop + border + centered label).
---- Frame must be created with the "BackdropTemplate". Defaults to a green "add" tint;
---- pass a Color (e.g. the enchant blue) to override.
+-- Edit mode: master switch for the add/remove/reorder UI. Session-only (not persisted),
+-- module-local so it survives addonState resets across config reloads and is reachable by
+-- the combat handler that auto-exits it.
+local editModeActive = false
+
+--- Apply the shared drop-zone look (tinted backdrop + border + centered label) and a
+--- hover highlight. Frame must be created with the "BackdropTemplate". Defaults to a green
+--- "add" tint; pass a Color (e.g. the enchant blue) to override. If `hoverText` is given,
+--- the label swaps to it while hovered.
 ---@param frame Frame
 ---@param labelText string
 ---@param color Color?
-local function styleDropZone(frame, labelText, color)
+---@param hoverText string?
+local function styleDropZone(frame, labelText, color, hoverText)
     color = color or { r = 0, g = 1, b = 0 }
     frame:SetBackdrop({
         bgFile = "Interface/Tooltips/UI-Tooltip-Background",
@@ -377,6 +384,20 @@ local function styleDropZone(frame, labelText, color)
     label:SetTextColor(1, 1, 1)
     label:SetJustifyH("CENTER")
     label:SetText(labelText)
+
+    -- Light up on hover (and optionally swap the label to a call-to-action).
+    frame:HookScript("OnEnter", function(self)
+        self:SetBackdropColor(color.r * 0.75, color.g * 0.75, color.b * 0.75, 0.9)
+        self:SetBackdropBorderColor(color.r, color.g, color.b, 1)
+        if hoverText then
+            label:SetText(hoverText)
+        end
+    end)
+    frame:HookScript("OnLeave", function(self)
+        self:SetBackdropColor(color.r * 0.4, color.g * 0.4, color.b * 0.4, 0.6)
+        self:SetBackdropBorderColor(color.r, color.g, color.b, 0.8)
+        label:SetText(labelText)
+    end)
 end
 
 ---Creates a new bar frame.
@@ -493,9 +514,10 @@ local function createBar(index, resolvedRow, barCount, rightAlign)
         return btn
     end
 
-    -- Shared insecure click handler: shift+right removes this id from the row; a plain
-    -- left-click on a non-clickable row prints the disabled notice. Hooked (not set) so the
-    -- secure use action on clickable buttons still runs.
+    -- Fold-out icon clicks: shift+right removes that single item/spell from the row (the only
+    -- way to prune one entry of a multi-item/multi-spell row); a plain left-click on a
+    -- non-clickable row prints the disabled notice. Hooked (not set) so the secure use action
+    -- on clickable buttons still runs.
     ---@param btn BarButton
     ---@param trackedId integer
     local function attachButtonClicks(btn, trackedId)
@@ -639,6 +661,13 @@ local function createBar(index, resolvedRow, barCount, rightAlign)
     hoverFrame:SetSize(ConsumableTrackerConfiguration.rowSize + 5, ConsumableTrackerConfiguration.rowSize)
     hoverFrame:EnableMouse(true)
 
+    -- Shift+right-click the row's icon to stop tracking the whole row.
+    hoverFrame:SetScript("OnMouseUp", function(_, button)
+        if button == "RightButton" and IsShiftKeyDown() then
+            ConsumableTrackerAddon:RemoveTrackedRow(index)
+        end
+    end)
+
     -- used outside to create all the itemrefs after all bars have been created
     wrapper.hoverFrame = hoverFrame
 
@@ -656,9 +685,8 @@ local function createBar(index, resolvedRow, barCount, rightAlign)
                 .. string.format("self:GetFrameRef('row_%d'):SetAttribute('foldout', %s);", i, tostring(i == index))
         end
 
-        -- show own item container and hide any others on hover, unless a drag is in progress
-        -- (we suppress the fold-out while dragging so the per-row drop zones stay reachable)
-        hoverFrame:SetAttribute("_onenter", "if self:GetAttribute('suppressFoldout') then return end " .. showActions)
+        -- show own item container and hide any others on hover
+        hoverFrame:SetAttribute("_onenter", showActions)
         -- hide own item container on leave if the mouse is not currently on top of it (if you hover anything but left/right on the icon)
         hoverFrame:SetAttribute(
             "_onleave",
@@ -670,19 +698,19 @@ local function createBar(index, resolvedRow, barCount, rightAlign)
     end
 
     -- Per-row drop target: drop an item/spell here to add it to THIS row. Parented to the
-    -- row itself (not the fold-out) so it shows for every visible row in edit mode, even
-    -- when collapsed. One row tall; sits just off the row on the fold-out side.
-    local rowDropZone = CreateFrame("Frame", nil, wrapper, "BackdropTemplate")
-    rowDropZone:SetWidth(ConsumableTrackerConfiguration.rowSize)
+    -- fold-out item container, aligned to its top edge and offset just past its outer side,
+    -- so in edit mode it sits beside the expanded fold-out without covering the item icons
+    -- used to remove single entries. One icon in size. Gated by edit mode in refreshEditMode.
+    local iconSize = ConsumableTrackerConfiguration.itemIconSize
+    local rowDropZone = CreateFrame("Frame", nil, itemContainer, "BackdropTemplate")
+    rowDropZone:SetSize(iconSize, iconSize)
     if rightAlign then
-        rowDropZone:SetPoint("TOPLEFT", wrapper, "TOPRIGHT", 3, 0)
-        rowDropZone:SetPoint("BOTTOMLEFT", wrapper, "BOTTOMRIGHT", 3, 0)
+        rowDropZone:SetPoint("TOPLEFT", itemContainer, "TOPRIGHT", 3, 0)
     else
-        rowDropZone:SetPoint("TOPRIGHT", wrapper, "TOPLEFT", -3, 0)
-        rowDropZone:SetPoint("BOTTOMRIGHT", wrapper, "BOTTOMLEFT", -3, 0)
+        rowDropZone:SetPoint("TOPRIGHT", itemContainer, "TOPLEFT", -3, 0)
     end
     rowDropZone:SetFrameStrata("HIGH")
-    styleDropZone(rowDropZone, "+")
+    styleDropZone(rowDropZone, "+", nil, "Add")
     rowDropZone:SetScript("OnReceiveDrag", function()
         ConsumableTrackerAddon:AddCursorToRow(index)
     end)
@@ -1320,7 +1348,7 @@ local function buildMainContainers()
     dropZone:SetPoint("TOPLEFT", mainConsumablesContainer, "BOTTOMLEFT", 0, -2)
     dropZone:SetPoint("TOPRIGHT", mainConsumablesContainer, "BOTTOMRIGHT", 0, -2)
     dropZone:SetHeight(28)
-    styleDropZone(dropZone, "Drop item or spell to track")
+    styleDropZone(dropZone, "Drop item or spell to track", nil, "Drop to add")
 
     dropZone:SetScript("OnReceiveDrag", function()
         ConsumableTrackerAddon:AddRowFromCursor()
@@ -1353,7 +1381,7 @@ local function buildMainContainers()
             half:SetPoint("LEFT", enchantDropZone, "CENTER", 1, 0)
             half:SetPoint("RIGHT", enchantDropZone, "RIGHT")
         end
-        styleDropZone(half, labelText, utils.EnchantColor)
+        styleDropZone(half, labelText, utils.EnchantColor, "Drop to add")
         half:Show() -- parent governs visibility
         half:SetScript("OnReceiveDrag", function()
             ConsumableTrackerAddon:AddEnchantFromCursor(slot)
@@ -2037,6 +2065,13 @@ function ConsumableTrackerAddon:PLAYER_REGEN_DISABLED()
         return
     end
 
+    -- Editing isn't allowed in combat; auto-exit edit mode. refreshEditMode only touches
+    -- non-secure frames, so this is safe here.
+    if editModeActive then
+        editModeActive = false
+        ConsumableTrackerAddon.refreshEditMode()
+    end
+
     pollEnchants()
 
     if not InCombatLockdown() then
@@ -2128,17 +2163,12 @@ local function cursorIsEnchant(cursorType, itemID, spellID)
     return false
 end
 
--- Edit mode: master switch for the add/remove/reorder UI. Session-only (not persisted),
--- kept module-local so it survives addonState resets across config reloads.
-local editModeActive = false
-
 --- Apply the current edit-mode state to all UI: per-row drop zones + reorder arrows on
---- visible rows, the bottom (plain) drop zone, and fold-out suppression. The secure
---- `suppressFoldout` write is protected, so it is skipped in combat.
+--- visible rows, and the bottom (plain) drop zone. Touches only non-secure frames, so it
+--- is safe to call in combat (used by the combat auto-exit).
 local function refreshEditMode()
     local frames = ConsumableTrackerAddon.frames
     local edit = editModeActive
-    local inCombat = InCombatLockdown()
 
     if frames.editButtonTexture then
         frames.editButtonTexture:SetDesaturated(not edit)
@@ -2154,9 +2184,6 @@ local function refreshEditMode()
         wrapper.rowDropZone:SetShown(edit and rowVisible)
         wrapper.reorderUp:SetShown(edit and rowVisible)
         wrapper.reorderDown:SetShown(edit and rowVisible)
-        if not inCombat and wrapper.hoverFrame then
-            wrapper.hoverFrame:SetAttribute("suppressFoldout", edit)
-        end
     end
 end
 
@@ -2345,7 +2372,7 @@ local function commitRemoval(config)
     end
 end
 
--- Shift+right-click on an item/spell button: stop tracking that single id.
+-- Shift+right-click on a fold-out icon: stop tracking that single item/spell.
 ---@param rowIndex integer
 ---@param id integer
 function ConsumableTrackerAddon:RemoveTrackedEntry(rowIndex, id)
@@ -2355,6 +2382,18 @@ function ConsumableTrackerAddon:RemoveTrackedEntry(rowIndex, id)
     end
     local config = ns.Pure.DeepCopy(ConsumableTrackerConfiguration.trackedBuffs)
     ns.Pure.RemoveTrackedId(config, rowIndex, id)
+    commitRemoval(config)
+end
+
+-- Shift+right-click on a row's icon: stop tracking that whole row.
+---@param rowIndex integer
+function ConsumableTrackerAddon:RemoveTrackedRow(rowIndex)
+    if InCombatLockdown() then
+        self:Print("Cannot modify tracked rows in combat.")
+        return
+    end
+    local config = ns.Pure.DeepCopy(ConsumableTrackerConfiguration.trackedBuffs)
+    ns.Pure.RemoveRow(config, rowIndex)
     commitRemoval(config)
 end
 
