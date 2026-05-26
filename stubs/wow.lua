@@ -30,6 +30,7 @@
 ---@field SetParent fun(self:Region, parent:Region?)
 ---@field GetParent fun(self:Region):Region
 ---@field SetAlpha fun(self:Region, alpha:number)
+---@field GetAlpha fun(self:Region):number
 
 ---@class Frame : Region
 ---@field CreateTexture fun(self:Frame, name:string?, layer:string?, template:string?, sublevel:integer?):Texture

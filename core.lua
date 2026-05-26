@@ -119,6 +119,7 @@ end
 ---@field buffContainer Frame
 ---@field dropZone Frame
 ---@field enchantDropZone Frame
+---@field editButtonTexture Texture
 ---@field optionsFrame Frame?
 ---@field optionsFrameId integer?
 ---@field minimizeButtonTexture Texture
@@ -257,6 +258,8 @@ end
 ---@field showProtectionBar boolean
 ---@field selectionToggle CheckButton
 ---@field rowDropZone Frame
+---@field reorderUp Button
+---@field reorderDown Button
 
 ---@class BuffStatusBar : StatusBar
 ---@field text FontString
@@ -349,19 +352,22 @@ local function setConstraintsForProtectionBar(wrapper, rightAlign, showProtectio
     wrapper.showProtectionBar = showProtectionBar
 end
 
---- Apply the shared drop-zone look (green backdrop + border + centered label).
---- Frame must be created with the "BackdropTemplate".
+--- Apply the shared drop-zone look (tinted backdrop + border + centered label).
+--- Frame must be created with the "BackdropTemplate". Defaults to a green "add" tint;
+--- pass a Color (e.g. the enchant blue) to override.
 ---@param frame Frame
 ---@param labelText string
-local function styleDropZone(frame, labelText)
+---@param color Color?
+local function styleDropZone(frame, labelText, color)
+    color = color or { r = 0, g = 1, b = 0 }
     frame:SetBackdrop({
         bgFile = "Interface/Tooltips/UI-Tooltip-Background",
         edgeFile = "Interface/Tooltips/UI-Tooltip-Border",
         edgeSize = 12,
         insets = { left = 3, right = 3, top = 3, bottom = 3 },
     })
-    frame:SetBackdropColor(0, 0.4, 0, 0.6)
-    frame:SetBackdropBorderColor(0, 1, 0, 0.8)
+    frame:SetBackdropColor(color.r * 0.4, color.g * 0.4, color.b * 0.4, 0.6)
+    frame:SetBackdropBorderColor(color.r, color.g, color.b, 0.8)
     frame:EnableMouse(true)
     frame:Hide()
 
@@ -650,8 +656,9 @@ local function createBar(index, resolvedRow, barCount, rightAlign)
                 .. string.format("self:GetFrameRef('row_%d'):SetAttribute('foldout', %s);", i, tostring(i == index))
         end
 
-        -- show own item container and hide any others on hover
-        hoverFrame:SetAttribute("_onenter", showActions)
+        -- show own item container and hide any others on hover, unless a drag is in progress
+        -- (we suppress the fold-out while dragging so the per-row drop zones stay reachable)
+        hoverFrame:SetAttribute("_onenter", "if self:GetAttribute('suppressFoldout') then return end " .. showActions)
         -- hide own item container on leave if the mouse is not currently on top of it (if you hover anything but left/right on the icon)
         hoverFrame:SetAttribute(
             "_onleave",
@@ -663,16 +670,16 @@ local function createBar(index, resolvedRow, barCount, rightAlign)
     end
 
     -- Per-row drop target: drop an item/spell here to add it to THIS row. Parented to the
-    -- item container so it shares the fold-out's show/hide and keeps the secure auto-hide
-    -- alive while hovered. Toggled visible only while dragging (see OnCursorChanged).
-    local rowDropZone = CreateFrame("Frame", nil, itemContainer, "BackdropTemplate")
-    rowDropZone:SetWidth(ConsumableTrackerConfiguration.itemIconSize * 2)
-    rowDropZone:SetPoint("TOP", itemContainer, "TOP")
-    rowDropZone:SetPoint("BOTTOM", itemContainer, "BOTTOM")
+    -- row itself (not the fold-out) so it shows for every visible row in edit mode, even
+    -- when collapsed. One row tall; sits just off the row on the fold-out side.
+    local rowDropZone = CreateFrame("Frame", nil, wrapper, "BackdropTemplate")
+    rowDropZone:SetWidth(ConsumableTrackerConfiguration.rowSize)
     if rightAlign then
-        rowDropZone:SetPoint("LEFT", itemContainer, "RIGHT", 2, 0)
+        rowDropZone:SetPoint("TOPLEFT", wrapper, "TOPRIGHT", 3, 0)
+        rowDropZone:SetPoint("BOTTOMLEFT", wrapper, "BOTTOMRIGHT", 3, 0)
     else
-        rowDropZone:SetPoint("RIGHT", itemContainer, "LEFT", -2, 0)
+        rowDropZone:SetPoint("TOPRIGHT", wrapper, "TOPLEFT", -3, 0)
+        rowDropZone:SetPoint("BOTTOMRIGHT", wrapper, "BOTTOMLEFT", -3, 0)
     end
     rowDropZone:SetFrameStrata("HIGH")
     styleDropZone(rowDropZone, "+")
@@ -683,6 +690,35 @@ local function createBar(index, resolvedRow, barCount, rightAlign)
         ConsumableTrackerAddon:AddCursorToRow(index)
     end)
     wrapper.rowDropZone = rowDropZone
+
+    -- Reorder controls (edit mode only): up/down arrows stacked at the row's far edge,
+    -- opposite the fold-out side. Each moves this row one slot.
+    ---@param texture string
+    ---@param isUp boolean
+    ---@param delta integer
+    ---@return Button
+    local function createReorderButton(texture, isUp, delta)
+        local btn = CreateFrame("Button", nil, wrapper)
+        local half = ConsumableTrackerConfiguration.rowSize / 2
+        btn:SetSize(half, half)
+        local relPoint, x = "RIGHT", 3
+        local myPoint = isUp and "BOTTOMLEFT" or "TOPLEFT"
+        if rightAlign then
+            relPoint, x = "LEFT", -3
+            myPoint = isUp and "BOTTOMRIGHT" or "TOPRIGHT"
+        end
+        btn:SetPoint(myPoint, wrapper, relPoint, x, 0)
+        btn:SetNormalTexture(texture)
+        btn:SetHighlightTexture(texture)
+        btn:SetFrameStrata("HIGH")
+        btn:Hide()
+        btn:SetScript("OnClick", function()
+            ConsumableTrackerAddon:MoveRow(index, delta)
+        end)
+        return btn
+    end
+    wrapper.reorderUp = createReorderButton("Interface\\ChatFrame\\UI-ChatIcon-ScrollUp-Up", true, -1)
+    wrapper.reorderDown = createReorderButton("Interface\\ChatFrame\\UI-ChatIcon-ScrollDown-Up", false, 1)
 
     -- init bar state
     wrapper.state = {
@@ -1195,7 +1231,7 @@ local function buildMainContainers()
     label:SetText(addonName)
 
     local buttonFrame = CreateFrame("Frame", nil, headerRow)
-    buttonFrame:SetWidth(32)
+    buttonFrame:SetWidth(48)
     buttonFrame:SetPoint("TOPRIGHT", -1, 0)
     buttonFrame:SetPoint("BOTTOM", 0, 0)
     local buttonFrameTexture = buttonFrame:CreateTexture(nil, "BACKGROUND")
@@ -1255,6 +1291,24 @@ local function buildMainContainers()
     rowToggleTexture:SetTexture("Interface\\Buttons\\UI-CheckBox-Check")
     rowToggleTexture:SetAllPoints(rowSelectButton)
 
+    local editButton = CreateFrame("Button", nil, buttonFrame)
+    editButton:SetSize(15, 15)
+    editButton:SetPoint("RIGHT", rowSelectButton, "LEFT", -1, 0)
+    editButton:SetScript("OnClick", function()
+        ConsumableTrackerAddon:ToggleEditMode()
+    end)
+    editButton:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square")
+    editButton:SetScript("OnEnter", function()
+        GameTooltip:SetOwner(editButton, "ANCHOR_RIGHT")
+        GameTooltip:SetText("Edit mode.\nDrag in items/spells, remove (shift+right-click), reorder rows.")
+        GameTooltip:Show()
+    end)
+    editButton:SetScript("OnLeave", GameTooltip_Hide)
+
+    local editTexture = editButton:CreateTexture()
+    editTexture:SetTexture("Interface\\Icons\\INV_Misc_Note_05")
+    editTexture:SetAllPoints(editButton)
+
     local buffContainer = CreateFrame("Frame", nil, mainConsumablesContainer, "BackdropTemplate")
     buffContainer:SetBackdrop({ bgFile = "Interface/Tooltips/UI-Tooltip-Background" })
     buffContainer:SetBackdropColor(0, 0, 0, 0.8)
@@ -1276,24 +1330,30 @@ local function buildMainContainers()
     end)
 
     -- Enchant/imbue variant of the bottom zone: a weapon enchant needs to know its slot,
-    -- so we split into mainhand/offhand halves. Shown in place of `dropZone` while the
-    -- cursor holds a known enchant item or imbue spell (see OnCursorChanged).
+    -- so we split into mainhand/offhand halves placed side by side. Tinted with the enchant
+    -- blue used for MH/OH prefixes. Shown in place of `dropZone` while the cursor holds a
+    -- known enchant item or imbue spell (see OnCursorChanged).
     local enchantDropZone = CreateFrame("Frame", nil, mainConsumablesContainer)
     enchantDropZone:SetPoint("TOPLEFT", mainConsumablesContainer, "BOTTOMLEFT", 0, -2)
     enchantDropZone:SetPoint("TOPRIGHT", mainConsumablesContainer, "BOTTOMRIGHT", 0, -2)
-    enchantDropZone:SetHeight(56)
+    enchantDropZone:SetHeight(28)
     enchantDropZone:Hide()
 
     ---@param labelText string
     ---@param slot WeaponSlot
-    ---@param anchorEdge "TOP"|"BOTTOM"
-    local function createEnchantHalf(labelText, slot, anchorEdge)
+    ---@param isLeft boolean
+    local function createEnchantHalf(labelText, slot, isLeft)
         local half = CreateFrame("Frame", nil, enchantDropZone, "BackdropTemplate")
-        half:SetPoint("LEFT")
-        half:SetPoint("RIGHT")
-        half:SetHeight(26)
-        half:SetPoint(anchorEdge, enchantDropZone, anchorEdge)
-        styleDropZone(half, labelText)
+        half:SetPoint("TOP")
+        half:SetPoint("BOTTOM")
+        if isLeft then
+            half:SetPoint("LEFT", enchantDropZone, "LEFT")
+            half:SetPoint("RIGHT", enchantDropZone, "CENTER", -1, 0)
+        else
+            half:SetPoint("LEFT", enchantDropZone, "CENTER", 1, 0)
+            half:SetPoint("RIGHT", enchantDropZone, "RIGHT")
+        end
+        styleDropZone(half, labelText, utils.EnchantColor)
         half:Show() -- parent governs visibility
         half:SetScript("OnReceiveDrag", function()
             ConsumableTrackerAddon:AddEnchantFromCursor(slot)
@@ -1302,8 +1362,8 @@ local function buildMainContainers()
             ConsumableTrackerAddon:AddEnchantFromCursor(slot)
         end)
     end
-    createEnchantHalf("Drop to track main-hand enchant", "mainhand", "TOP")
-    createEnchantHalf("Drop to track off-hand enchant", "offhand", "BOTTOM")
+    createEnchantHalf("Main-hand", "mainhand", true)
+    createEnchantHalf("Off-hand", "offhand", false)
 
     return {
         mainConsumablesContainer = mainConsumablesContainer,
@@ -1314,6 +1374,7 @@ local function buildMainContainers()
         minimizeButtonTexture = minimizeTexture,
         resizeButton = resizeButton,
         toggleRowTexture = rowToggleTexture,
+        editButtonTexture = editTexture,
     }
 end
 
@@ -1810,6 +1871,9 @@ function ConsumableTrackerAddon:LoadConfiguration(configuration)
     -- Sets the height of the parent frame to match the number of rows loaded, as well as shows/hides rows
     -- Do this after count/check as we'll know which rows to hide.
     setBuffContainerSize()
+
+    -- Re-apply edit-mode visibility to the freshly built rows (edit mode persists across reloads).
+    ConsumableTrackerAddon.refreshEditMode()
 end
 
 local MAX_INIT_RETRIES = 5
@@ -2064,41 +2128,63 @@ local function cursorIsEnchant(cursorType, itemID, spellID)
     return false
 end
 
--- Show the drop zones only while the cursor holds an item or spell, hide otherwise.
--- Bound to both CURSOR_CHANGED (retail-style) and CURSOR_UPDATE (Classic/TBC); both
--- just re-query GetCursorInfo, so binding both is harmless and idempotent.
-function ConsumableTrackerAddon:OnCursorChanged()
-    if not ConsumableTrackerAddon.addonState.didLoad then
-        return
+-- Edit mode: master switch for the add/remove/reorder UI. Session-only (not persisted),
+-- kept module-local so it survives addonState resets across config reloads.
+local editModeActive = false
+
+--- Apply the current edit-mode state to all UI: per-row drop zones + reorder arrows on
+--- visible rows, the bottom (plain) drop zone, and fold-out suppression. The secure
+--- `suppressFoldout` write is protected, so it is skipped in combat.
+local function refreshEditMode()
+    local frames = ConsumableTrackerAddon.frames
+    local edit = editModeActive
+    local inCombat = InCombatLockdown()
+
+    if frames.editButtonTexture then
+        frames.editButtonTexture:SetDesaturated(not edit)
     end
-    local cursorType, arg1, _, arg3 = GetCursorInfo()
-    local dragging = (cursorType == "item" or cursorType == "spell")
-        and ConsumableTrackerAddon.frames.mainConsumablesContainer:IsShown()
-    local enchant = dragging and cursorIsEnchant(cursorType, arg1, arg3)
 
-    -- Bottom zone: the split mainhand/offhand variant for enchants, else the plain one.
-    ConsumableTrackerAddon.frames.dropZone:SetShown(dragging and not enchant)
-    ConsumableTrackerAddon.frames.enchantDropZone:SetShown(enchant)
+    -- Bottom plain zone is visible throughout edit mode; the enchant split only swaps in
+    -- mid-drag (OnCursorChanged), so just make sure it is hidden when not dragging.
+    frames.dropZone:SetShown(edit)
+    frames.enchantDropZone:Hide()
 
-    -- Per-row zones live inside each (hover-shown) item container, so they only actually
-    -- appear when their row is hovered; here we just arm/disarm them for the drag. They are
-    -- not split: an expanded row is already defined as mainhand or offhand.
     for _, wrapper in pairs(ConsumableTrackerAddon.addonState.bars) do
-        if wrapper.rowDropZone then
-            wrapper.rowDropZone:SetShown(dragging)
+        local rowVisible = wrapper:GetAlpha() > 0
+        wrapper.rowDropZone:SetShown(edit and rowVisible)
+        wrapper.reorderUp:SetShown(edit and rowVisible)
+        wrapper.reorderDown:SetShown(edit and rowVisible)
+        if not inCombat and wrapper.hoverFrame then
+            wrapper.hoverFrame:SetAttribute("suppressFoldout", edit)
         end
     end
 end
 
---- Hide every drop zone (after a successful drop, or when leaving combat mid-drag).
-local function hideAllDropZones()
-    ConsumableTrackerAddon.frames.dropZone:Hide()
-    ConsumableTrackerAddon.frames.enchantDropZone:Hide()
-    for _, wrapper in pairs(ConsumableTrackerAddon.addonState.bars) do
-        if wrapper.rowDropZone then
-            wrapper.rowDropZone:Hide()
-        end
+ConsumableTrackerAddon.refreshEditMode = refreshEditMode
+
+-- Toggle edit mode (header button).
+function ConsumableTrackerAddon:ToggleEditMode()
+    if InCombatLockdown() then
+        self:Print("Cannot toggle edit mode in combat.")
+        return
     end
+    editModeActive = not editModeActive
+    refreshEditMode()
+end
+
+-- While in edit mode, swap the bottom plain zone for the split MH/OH enchant zone when the
+-- cursor is holding a known enchant/imbue. Bound to both CURSOR_CHANGED (retail) and
+-- CURSOR_UPDATE (Classic/TBC); both just re-query GetCursorInfo, so binding both is safe.
+function ConsumableTrackerAddon:OnCursorChanged()
+    if not ConsumableTrackerAddon.addonState.didLoad or not editModeActive or InCombatLockdown() then
+        return
+    end
+    local cursorType, arg1, _, arg3 = GetCursorInfo()
+    local dragging = (cursorType == "item" or cursorType == "spell")
+    local enchant = dragging and cursorIsEnchant(cursorType, arg1, arg3)
+
+    ConsumableTrackerAddon.frames.dropZone:SetShown(not enchant)
+    ConsumableTrackerAddon.frames.enchantDropZone:SetShown(enchant)
 end
 
 ---@type ItemBuffResolver
@@ -2179,7 +2265,7 @@ function ConsumableTrackerAddon:AddRowFromCursor()
     end
 
     ClearCursor()
-    hideAllDropZones()
+    refreshEditMode()
     commitDrop(config, placement, rowIndex, label)
 end
 
@@ -2203,7 +2289,7 @@ function ConsumableTrackerAddon:AddEnchantFromCursor(slot)
     local placement, rowIndex = ns.Pure.PlaceDroppedEnchant(config, id, slot, label)
 
     ClearCursor()
-    hideAllDropZones()
+    refreshEditMode()
     commitDrop(config, placement, rowIndex, label)
 end
 
@@ -2243,7 +2329,7 @@ function ConsumableTrackerAddon:AddCursorToRow(rowIndex)
     row[key][#row[key] + 1] = id
 
     ClearCursor()
-    hideAllDropZones()
+    refreshEditMode()
     commitDrop(config, "merged", rowIndex, label)
 end
 
@@ -2270,6 +2356,21 @@ function ConsumableTrackerAddon:RemoveTrackedEntry(rowIndex, id)
     local config = ns.Pure.DeepCopy(ConsumableTrackerConfiguration.trackedBuffs)
     ns.Pure.RemoveTrackedId(config, rowIndex, id)
     commitRemoval(config)
+end
+
+-- Reorder a row (edit-mode up/down arrows). Reordering can't invalidate config, so no validation.
+---@param rowIndex integer
+---@param delta integer  -- -1 up, +1 down
+function ConsumableTrackerAddon:MoveRow(rowIndex, delta)
+    if InCombatLockdown() then
+        self:Print("Cannot reorder rows in combat.")
+        return
+    end
+    local config = ns.Pure.DeepCopy(ConsumableTrackerConfiguration.trackedBuffs)
+    if ns.Pure.MoveRow(config, rowIndex, delta) == rowIndex then
+        return -- clamped at an end; nothing to do
+    end
+    commitRemoval(config) -- same commit path: assign + rebuild (no validation needed)
 end
 
 ---@param _ string event name (unused)

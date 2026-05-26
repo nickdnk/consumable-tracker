@@ -377,6 +377,20 @@ function ns.Pure.RemoveTrackedId(config, rowIndex, id)
     return false
 end
 
+--- Swap a row with its neighbour in the given direction. Clamped at the ends (no wrap).
+---@param config BuffConfig[]
+---@param index integer
+---@param delta integer   -- -1 to move up, +1 to move down
+---@return integer newIndex   -- the row's index after the move (unchanged if clamped)
+function ns.Pure.MoveRow(config, index, delta)
+    local target = index + delta
+    if config[index] == nil or target < 1 or target > #config then
+        return index
+    end
+    config[index], config[target] = config[target], config[index]
+    return target
+end
+
 --- Decide where a dropped enchant (item or imbue spell) belongs for a given weapon slot.
 ---  - id already present on the row for that slot → "duplicate"
 ---  - an enchant row already exists for that slot → append to it → "merged"

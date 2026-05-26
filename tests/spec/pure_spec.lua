@@ -512,3 +512,35 @@ describe("Pure.PlaceDroppedEnchant", function()
         assert.same({ 700 }, config[1].enchants)
     end)
 end)
+
+describe("Pure.MoveRow", function()
+    it("moves a row up (delta -1)", function()
+        local config = { { name = "A" }, { name = "B" }, { name = "C" } }
+        local newIndex = Pure.MoveRow(config, 2, -1)
+        assert.equals(1, newIndex)
+        assert.equals("B", config[1].name)
+        assert.equals("A", config[2].name)
+    end)
+
+    it("moves a row down (delta +1)", function()
+        local config = { { name = "A" }, { name = "B" }, { name = "C" } }
+        local newIndex = Pure.MoveRow(config, 2, 1)
+        assert.equals(3, newIndex)
+        assert.equals("C", config[2].name)
+        assert.equals("B", config[3].name)
+    end)
+
+    it("is clamped at the top", function()
+        local config = { { name = "A" }, { name = "B" } }
+        local newIndex = Pure.MoveRow(config, 1, -1)
+        assert.equals(1, newIndex)
+        assert.equals("A", config[1].name)
+    end)
+
+    it("is clamped at the bottom", function()
+        local config = { { name = "A" }, { name = "B" } }
+        local newIndex = Pure.MoveRow(config, 2, 1)
+        assert.equals(2, newIndex)
+        assert.equals("B", config[2].name)
+    end)
+end)
