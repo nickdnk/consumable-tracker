@@ -486,12 +486,13 @@ local function createBar(index, resolvedRow, barCount, rightAlign)
     ---@param iconOffset number    distance from the bar's far edge
     ---@param onTexture string
     ---@param offTexture string
-    ---@param onLabel string        colored tooltip label when on
-    ---@param offLabel string       colored tooltip label when off
+    ---@param preamble string       static description line(s) shown above the status
+    ---@param onLabel string        colored status label when on
+    ---@param offLabel string       colored status label when off
     ---@param isOn boolean          initial state
     ---@param onClick fun(applyState: fun(on: boolean))
     ---@return Button
-    local function createStateToggle(iconOffset, onTexture, offTexture, onLabel, offLabel, isOn, onClick)
+    local function createStateToggle(iconOffset, onTexture, offTexture, preamble, onLabel, offLabel, isOn, onClick)
         local btn = CreateFrame("Button", nil, wrapper)
         btn:SetSize(ConsumableTrackerConfiguration.rowSize - 1, ConsumableTrackerConfiguration.rowSize - 1)
         if rightAlign then
@@ -502,13 +503,18 @@ local function createBar(index, resolvedRow, barCount, rightAlign)
         local tex = btn:CreateTexture(nil, "ARTWORK")
         tex:SetAllPoints()
         local currentOn = isOn
+        local function showTooltip()
+            GameTooltip:SetOwner(btn, "ANCHOR_RIGHT")
+            GameTooltip:SetText(preamble, 1, 1, 1, 1, true)
+            GameTooltip:AddLine(currentOn and onLabel or offLabel)
+            GameTooltip:Show()
+        end
         -- Swap the icon and, if the tooltip is currently showing for this button, refresh it.
         local function applyState(on)
             currentOn = on
             tex:SetTexture(on and onTexture or offTexture)
             if GameTooltip:GetOwner() == btn then
-                GameTooltip:SetText(on and onLabel or offLabel)
-                GameTooltip:Show()
+                showTooltip()
             end
         end
         applyState(isOn)
@@ -516,11 +522,7 @@ local function createBar(index, resolvedRow, barCount, rightAlign)
         btn:SetScript("OnClick", function()
             onClick(applyState)
         end)
-        btn:SetScript("OnEnter", function()
-            GameTooltip:SetOwner(btn, "ANCHOR_RIGHT")
-            GameTooltip:SetText(currentOn and onLabel or offLabel)
-            GameTooltip:Show()
-        end)
+        btn:SetScript("OnEnter", showTooltip)
         btn:SetScript("OnLeave", GameTooltip_Hide)
         btn:Hide()
         return btn
@@ -532,6 +534,7 @@ local function createBar(index, resolvedRow, barCount, rightAlign)
         toggleOffset,
         ICON_ROW_SHOWN,
         ICON_ROW_HIDDEN,
+        "Hides or shows this row in the tracker.",
         utils.EncapsulateStringInColor("Visible", utils.ActiveBarColor),
         utils.EncapsulateStringInColor("Hidden", TOGGLE_GREY),
         resolvedRow.isSelected,
@@ -552,6 +555,7 @@ local function createBar(index, resolvedRow, barCount, rightAlign)
         toggleOffset + ConsumableTrackerConfiguration.rowSize + 2,
         ICON_CLICKABLE_ON,
         ICON_CLICKABLE_OFF,
+        "Makes the icons on this row clickable to use, or not.\nUseful to avoid misclicking expensive consumables.",
         utils.EncapsulateStringInColor("Clickable", utils.ActiveBarColor),
         utils.EncapsulateStringInColor("Not clickable", utils.NoItemColor),
         resolvedRow.clickable,
@@ -781,35 +785,31 @@ local function createBar(index, resolvedRow, barCount, rightAlign)
     -- used outside to create all the itemrefs after all bars have been created
     wrapper.hoverFrame = hoverFrame
 
-    -- if there are no usable spells/items (index still at 1), remain at 0x0 size and dont enable hover logic
-    if btnIndex > 1 then
-        local height = math.ceil((btnIndex - 1) / 3) * iconSize
-        local width = min((btnIndex - 1), 3) * iconSize
-        iconHolder:SetSize(width, height)
-        -- Height is fixed (the drop zone is one icon tall and fits within the grid height).
-        -- Width matches the icons by default; refreshEditMode extends it to cover the drop
-        -- zone only in edit mode (where the zone is shown).
-        itemContainer:SetSize(width, height)
+    -- Icon grid size. Zero when the row has no usable buttons (e.g. spells you can't cast); in
+    -- edit mode such a row still gets a fold-out holding just the drop zone (see refreshEditMode),
+    -- so you can still drop more onto it.
+    local gridWidth = min(btnIndex - 1, 3) * iconSize
+    local gridHeight = math.ceil((btnIndex - 1) / 3) * iconSize
+    iconHolder:SetSize(gridWidth, gridHeight)
+    itemContainer:SetSize(gridWidth, gridHeight) -- base (icon-only) size; refreshEditMode adjusts
 
-        --- we can't do loops inside the secure template, so we need to create one line here for each container to hide/show per bar
-        local showActions = ""
-        for i = 1, barCount do
-            showActions = showActions
-                .. string.format("self:GetFrameRef('row_%d'):SetAttribute('foldout', %s);", i, tostring(i == index))
-        end
-
-        -- show own item container and hide any others on hover
-        hoverFrame:SetAttribute("_onenter", showActions)
-        -- hide own item container on leave unless the mouse is still over it; the container
-        -- spans the icons AND the drop zone, so hovering the zone keeps it open.
-        hoverFrame:SetAttribute(
-            "_onleave",
-            string.format(
-                "local ic = self:GetFrameRef('row_%d');if ic:IsUnderMouse(true) then return end;ic:SetAttribute('foldout', false)",
-                index
-            )
-        )
+    -- Wire hover open/close for every row (a button-less row opens to show only the drop zone
+    -- in edit mode). We can't loop inside the secure template, so emit one line per row.
+    local showActions = ""
+    for i = 1, barCount do
+        showActions = showActions
+            .. string.format("self:GetFrameRef('row_%d'):SetAttribute('foldout', %s);", i, tostring(i == index))
     end
+    hoverFrame:SetAttribute("_onenter", showActions)
+    -- Hide on leave unless the mouse is still over the container, which spans the icons AND the
+    -- drop zone, so hovering the zone keeps it open.
+    hoverFrame:SetAttribute(
+        "_onleave",
+        string.format(
+            "local ic = self:GetFrameRef('row_%d');if ic:IsUnderMouse(true) then return end;ic:SetAttribute('foldout', false)",
+            index
+        )
+    )
 
     -- Reorder controls (edit mode only): up/down arrows stacked at the row's far edge,
     -- opposite the fold-out side. Each moves this row one slot.
@@ -2260,11 +2260,16 @@ local function refreshEditMode()
         wrapper.reorderDown:SetEnabled(canDown)
         wrapper.reorderDown:GetNormalTexture():SetDesaturated(not canDown)
 
-        -- Extend the fold-out's width to span the drop zone only in edit mode; otherwise it
-        -- matches the icons (the zone is hidden then anyway). Height never changes.
-        local iconWidth = wrapper.iconHolder:GetWidth()
-        if iconWidth > 0 and not inCombat then
-            wrapper.itemContainer:SetWidth(iconWidth + (edit and (3 + iconSize) or 0))
+        -- Size the fold-out. Outside edit mode it matches the icons (drop zone hidden). In edit
+        -- mode it also spans the drop zone: width += zone (+3px gap only when there are icons),
+        -- and height is at least one icon so a button-less row can still show just the zone.
+        if not inCombat then
+            local base, baseH = wrapper.iconHolder:GetWidth(), wrapper.iconHolder:GetHeight()
+            if edit then
+                wrapper.itemContainer:SetSize(base + iconSize + (base > 0 and 3 or 0), math.max(baseH, iconSize))
+            else
+                wrapper.itemContainer:SetSize(base, baseH)
+            end
         end
     end
 end

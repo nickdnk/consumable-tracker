@@ -121,7 +121,7 @@
 ---@class GameTooltipFrame : Frame
 ---@field SetOwner fun(self:GameTooltipFrame, owner:Frame, anchor:string, xOff:number?, yOff:number?)
 ---@field GetOwner fun(self:GameTooltipFrame):Frame?
----@field SetText fun(self:GameTooltipFrame, text:string, r:number?, g:number?, b:number?, a:number?)
+---@field SetText fun(self:GameTooltipFrame, text:string, r:number?, g:number?, b:number?, a:number?, wrap:boolean?)
 ---@field SetItemByID fun(self:GameTooltipFrame, id:integer)
 ---@field SetSpellByID fun(self:GameTooltipFrame, id:integer)
 ---@field SetHyperlink fun(self:GameTooltipFrame, link:string)
