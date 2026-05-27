@@ -33,6 +33,7 @@ L.MAINHAND = "Waffenhand"
 L.OFFHAND = "Schildhand"
 
 L.NEW_PROFILE = "Neues Profil erstellen"
+L.MANAGE_PROFILES = "Profile verwalten"
 L.NEW_PROFILE_PROMPT = "Name des neuen Profils:"
 L.SEED_LABEL = "Anfangsinhalt:"
 L.SEED_COPY = "Aktuelles Profil kopieren"

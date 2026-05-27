@@ -78,6 +78,16 @@ function ConsumableTrackerAddon:OpenBlizzardSettings()
     end
 end
 
+-- Open the settings dialog straight to the AceDB profiles tab (header dropdown "Manage profiles").
+function ConsumableTrackerAddon:OpenProfilesSettings()
+    local acd = LibStub("AceConfigDialog-3.0")
+    local widget = acd.OpenFrames["ConsumableTracker"]
+    if not (widget and widget.frame and widget.frame:IsShown()) then
+        ConsumableTrackerAddon:OpenBlizzardSettings()
+    end
+    acd:SelectGroup("ConsumableTracker", "profiles")
+end
+
 ---@param save boolean
 local function closeSettings(save)
     if not mainConfigPanel then

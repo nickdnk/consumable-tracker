@@ -298,6 +298,17 @@ function UnitGUID(unit)
     return "Player-0-00000000"
 end
 
+---@param unit UnitToken
+---@return string?
+function UnitName(unit)
+    return "Tester"
+end
+
+---@return string
+function GetRealmName()
+    return "TestRealm"
+end
+
 ---@return integer
 function GetNumBindings()
     return 0

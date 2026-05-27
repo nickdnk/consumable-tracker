@@ -41,6 +41,7 @@ L.OFFHAND = "Off-hand"
 
 -- New-profile popup
 L.NEW_PROFILE = "Create new profile"
+L.MANAGE_PROFILES = "Manage profiles"
 L.NEW_PROFILE_PROMPT = "New profile name:"
 L.SEED_LABEL = "Initial contents:"
 L.SEED_COPY = "Copy current profile"

@@ -12,11 +12,29 @@ local selectedUnappliedSettings
 ---@type ConsumableTrackerUtils
 local utils = ns.utils
 
+-- Profiles are global (one AceDB store, visible in the AceDBOptions panel so a setup can be loaded
+-- across characters). Each profile key is "<display name> - <character> - <realm>", which is what
+-- the AceDBOptions panel shows; the in-addon dropdown instead shows just the display name and only
+-- this character's profiles (filtered by the stored `owner`). These helpers build/parse that key.
+local function currentCharKey()
+    return (UnitName("player") or "?") .. " - " .. (GetRealmName() or "?")
+end
+
+-- Strip the " - <character> - <realm>" suffix from a profile key to get its display name.
+local function displayNameFromKey(key, charKey)
+    local suffix = " - " .. charKey
+    if #key > #suffix and key:sub(-#suffix) == suffix then
+        return key:sub(1, #key - #suffix)
+    end
+    return key
+end
+
 --- Per-profile saved data. Profiles only carry the tracked-buff configuration; all other
 --- settings, the window position, and protection state stay per-character (not profiled).
 ---@class CTProfile
 ---@field trackedBuffs BuffConfig[]
----@field owner string? @UnitGUID of the character that created this profile; filters the in-addon dropdown
+---@field owner string? @charKey ("<character> - <realm>") of the owning character; filters the in-addon dropdown
+---@field displayName string? @user-facing name shown in the in-addon dropdown (key minus the char suffix)
 
 ---@class AceDBObject
 ---@field profile CTProfile
@@ -24,6 +42,7 @@ local utils = ns.utils
 ---@field char table
 ---@field global table
 ---@field SetProfile fun(self: AceDBObject, name: string)
+---@field DeleteProfile fun(self: AceDBObject, name: string, silent?: boolean)
 ---@field GetProfiles fun(self: AceDBObject, tbl?: string[]): string[], integer
 ---@field GetCurrentProfile fun(self: AceDBObject): string
 ---@field RegisterCallback fun(target: any, event: string, method: string|function)
@@ -1323,7 +1342,8 @@ local function refreshProfileButton()
     if not btn then
         return
     end
-    btn.text:SetText(ConsumableTrackerAddon.db:GetCurrentProfile())
+    local key = ConsumableTrackerAddon.db:GetCurrentProfile()
+    btn.text:SetText(ConsumableTrackerAddon.db.profile.displayName or displayNameFromKey(key, currentCharKey()))
 end
 ConsumableTrackerAddon.refreshProfileButton = refreshProfileButton
 
@@ -1617,17 +1637,17 @@ function ConsumableTrackerAddon:ShowProfileMenu(anchor)
             return
         end
         local current = ConsumableTrackerAddon.db:GetCurrentProfile()
-        local myGUID = UnitGUID("player")
+        local me = currentCharKey()
         local profiles = ConsumableTrackerAddon.db:GetProfiles()
         table.sort(profiles)
         for _, profileName in ipairs(profiles) do
-            -- Only this character's own profiles (plus the active one and legacy unowned ones).
-            -- The full list lives in the AceDBOptions panel for cross-character copying.
-            local owner = ConsumableTrackerAddon.db.profiles[profileName]
-                and ConsumableTrackerAddon.db.profiles[profileName].owner
-            if profileName == current or owner == nil or owner == myGUID then
+            -- Only this character's own profiles (plus the active one and legacy unowned ones); the
+            -- full list lives in the AceDBOptions panel. Show the display name, not the full key.
+            local stored = ConsumableTrackerAddon.db.profiles[profileName]
+            local owner = stored and stored.owner
+            if profileName == current or owner == nil or owner == me then
                 local info = UIDropDownMenu_CreateInfo()
-                info.text = profileName
+                info.text = (stored and stored.displayName) or displayNameFromKey(profileName, me)
                 info.checked = profileName == current
                 info.func = function()
                     if InCombatLockdown() then
@@ -1650,6 +1670,16 @@ function ConsumableTrackerAddon:ShowProfileMenu(anchor)
             ConsumableTrackerAddon:ShowNewProfileDialog()
         end
         UIDropDownMenu_AddButton(newProfile, level)
+
+        -- Direct link to the AceDB profiles tab (switch/copy/delete across all characters).
+        local manage = UIDropDownMenu_CreateInfo()
+        manage.text = L.MANAGE_PROFILES
+        manage.notCheckable = true
+        manage.func = function()
+            CloseDropDownMenus()
+            ConsumableTrackerAddon:OpenProfilesSettings()
+        end
+        UIDropDownMenu_AddButton(manage, level)
     end
     UIDropDownMenu_Initialize(menuFrame, InitMenu, "MENU")
     ToggleDropDownMenu(1, nil, menuFrame, anchor, 0, 0)
@@ -2573,11 +2603,14 @@ function ConsumableTrackerAddon:ShowNewProfileDialog()
         local function submit()
             local name = editBox:GetText()
             if name and name ~= "" and not InCombatLockdown() then
-                -- Only seed when actually creating a new profile; typing an existing name is a
-                -- plain switch and must not clobber that profile's config.
+                -- The user types a display name; the stored key carries this character's suffix so
+                -- it's unique per character and the AceDBOptions panel shows who owns it.
+                local key = name .. " - " .. currentCharKey()
+                -- Only seed when actually creating a new profile; an existing key is a plain switch
+                -- and must not clobber that profile's config.
                 local exists = false
                 for _, existing in ipairs(ConsumableTrackerAddon.db:GetProfiles()) do
-                    if existing == name then
+                    if existing == key then
                         exists = true
                         break
                     end
@@ -2591,7 +2624,7 @@ function ConsumableTrackerAddon:ShowNewProfileDialog()
                     -- "blank" or "defaults" sentinel; applied authoritatively in ReloadActiveProfile.
                     ConsumableTrackerAddon.pendingProfileSeed = selectedSeed
                 end
-                ConsumableTrackerAddon.db:SetProfile(name)
+                ConsumableTrackerAddon.db:SetProfile(key)
             end
             dialog:Hide()
         end
@@ -2960,13 +2993,39 @@ function ConsumableTrackerAddon:ReloadActiveProfile()
     elseif not self.db.profile.trackedBuffs then
         self.db.profile.trackedBuffs = self:BuildDefaultConfig()
     end
-    -- Stamp the creating character once. The in-addon dropdown shows only profiles this character
-    -- owns (or legacy unowned ones); the AceDBOptions panel still lists every profile, so a setup
-    -- can be copied across characters there. Claim-once means activating someone else's profile via
-    -- that panel does not steal it from their dropdown.
-    if not self.db.profile.owner then
-        self.db.profile.owner = UnitGUID("player")
+    local me = currentCharKey()
+    local key = self.db:GetCurrentProfile()
+    local prof = self.db.profile
+
+    -- Loaded another character's profile via the AceDBOptions panel: clone its config into one owned
+    -- by this character and switch to that, leaving the original untouched. The switch re-enters this
+    -- function for the new (owned) profile, so stop here.
+    if prof.owner and prof.owner ~= me then
+        local base = prof.displayName or key
+        self.pendingProfileSeed = ns.Pure.DeepCopy(prof.trackedBuffs)
+        self.db:SetProfile(base .. " - " .. me)
+        return
     end
+
+    -- New profile created via the AceDBOptions "New" box gets a bare name (no character suffix).
+    -- Re-key it to "<name> - <character> - <realm>" by re-creating under the suffixed key and
+    -- deleting the bare original, so it matches our naming and is unique per character.
+    local mySuffix = " - " .. me
+    local isMine = #key > #mySuffix and key:sub(-#mySuffix) == mySuffix
+    if prof.owner == nil and not isMine then
+        local newKey = key .. mySuffix
+        if not self.db.profiles[newKey] then
+            self.pendingProfileSeed = ns.Pure.DeepCopy(prof.trackedBuffs)
+            self.db:SetProfile(newKey)
+            self.db:DeleteProfile(key, true)
+            return
+        end
+    end
+
+    -- Stamp ownership + display name (the key minus this character's suffix) for our own profiles
+    -- and legacy/unstamped ones.
+    prof.owner = me
+    prof.displayName = prof.displayName or displayNameFromKey(key, me)
     if InCombatLockdown() then
         self.addonState.initAfterCombatEnds = true
     else
@@ -2997,12 +3056,12 @@ function ConsumableTrackerAddon:OnInitialize()
 
     ConsumableTrackerAddon:resetState()
 
-    -- Profiles store the tracked-buff config plus an `owner` charKey stamp (see ReloadActiveProfile).
-    -- Account-wide saved var so the AceDBOptions panel can see every profile (to copy one character's
+    -- Profiles store the tracked-buff config plus `owner`/`displayName` stamps (see ReloadActiveProfile).
+    -- Account-wide saved var so the AceDBOptions panel can see every profile (to load one character's
     -- setup onto another), while the in-addon header dropdown filters to this character's own profiles
-    -- by that stamp (see ShowProfileMenu). Each character starts on its own (name-keyed) profile.
+    -- and shows just the display name. A fresh character starts on "Default - <character> - <realm>".
     ---@type AceDBObject
-    self.db = LibStub("AceDB-3.0"):New("ConsumableTrackerProfiles", { profile = {} })
+    self.db = LibStub("AceDB-3.0"):New("ConsumableTrackerProfiles", { profile = {} }, "Default - " .. currentCharKey())
     self.db.RegisterCallback(self, "OnProfileChanged", "ReloadActiveProfile")
     self.db.RegisterCallback(self, "OnProfileCopied", "ReloadActiveProfile")
     self.db.RegisterCallback(self, "OnProfileReset", "ReloadActiveProfile")
@@ -3019,6 +3078,10 @@ function ConsumableTrackerAddon:OnInitialize()
     if not self.db.profile.trackedBuffs then
         self.db.profile.trackedBuffs = self:BuildDefaultConfig()
     end
+    -- Stamp owner/displayName on the initial profile too: no OnProfileChanged fires on first load.
+    local me = currentCharKey()
+    self.db.profile.owner = self.db.profile.owner or me
+    self.db.profile.displayName = self.db.profile.displayName or displayNameFromKey(self.db:GetCurrentProfile(), me)
 
     -- This loads the config object, it does not create frames, so safe to do in combat and *must* be the first thing we do.
     initConfig()
@@ -3475,6 +3538,10 @@ function ConsumableTrackerAddon:OnInitialize()
     -- Second arg true = don't pad the list with the class/realm/Default shortcuts.
     options.args.profiles = LibStub("AceDBOptions-3.0"):GetOptionsTable(self.db, true)
     options.args.profiles.order = 20
+    -- Disable the whole profiles tab in combat: switching/copying/resetting a profile rebuilds
+    -- secure frames, which is blocked mid-combat. AceConfig greys out the group + all its controls
+    -- while this returns true. (Cascades to every child, so individual options need no guard.)
+    options.args.profiles.disabled = InCombatLockdown
 
     ConsumableTrackerAddon.frames = buildMainContainers()
     setBuffContainerSize()
