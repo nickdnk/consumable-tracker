@@ -2601,9 +2601,8 @@ function ConsumableTrackerAddon:ShowManageConfigsDialog()
     local specMenu = type(GetActiveTalentGroup) == "function"
     local selectedSeed = DEFAULT_PROFILE_SEED
 
-    -- `refresh` is what the row callbacks call: it defers the rebuild to the next frame so the
-    -- triggering widget's event finishes before its frame is released/recycled (rebuild releases the
-    -- scroll children, and AceGUI pools them for immediate reuse — releasing one mid-callback is unsafe).
+    -- Row callbacks call rebuildRows() to re-render the list after a change. Forward-declared so the
+    -- create section's callbacks (defined below) can reference it.
     local rebuildRows
 
     -- ===== Pinned create section (built once) =====
@@ -2734,12 +2733,8 @@ function ConsumableTrackerAddon:ShowManageConfigsDialog()
         parent:AddChild(icon)
     end
 
-    -- Rebuild just the scroll's rows (deferred so a widget's event finishes before its frame is
-    -- released). Bails if the window was closed (combat/Escape) while a refresh was pending.
+    -- Re-render the scroll's rows from the current profile list.
     local function buildRows()
-        if ConsumableTrackerAddon.frames.manageWidget ~= frame then
-            return
-        end
         scroll:ReleaseChildren()
         local p = ConsumableTrackerAddon.db.profile
         local count = #p.profiles
@@ -2801,10 +2796,9 @@ function ConsumableTrackerAddon:ShowManageConfigsDialog()
 
             scroll:AddChild(row)
         end
+        scroll:DoLayout()
     end
-    rebuildRows = function()
-        C_Timer.After(0, buildRows)
-    end
+    rebuildRows = buildRows
 
     buildRows()
     C_Timer.After(0, sizeScroll) -- after the initial layout so content/section heights are known
