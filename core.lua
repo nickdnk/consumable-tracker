@@ -12,29 +12,15 @@ local selectedUnappliedSettings
 ---@type ConsumableTrackerUtils
 local utils = ns.utils
 
--- Profiles are global (one AceDB store, visible in the AceDBOptions panel so a setup can be loaded
--- across characters). Each profile key is "<display name> - <character> - <realm>", which is what
--- the AceDBOptions panel shows; the in-addon dropdown instead shows just the display name and only
--- this character's profiles (filtered by the stored `owner`). These helpers build/parse that key.
-local function currentCharKey()
-    return (UnitName("player") or "?") .. " - " .. (GetRealmName() or "?")
-end
-
--- Strip the " - <character> - <realm>" suffix from a profile key to get its display name.
-local function displayNameFromKey(key, charKey)
-    local suffix = " - " .. charKey
-    if #key > #suffix and key:sub(-#suffix) == suffix then
-        return key:sub(1, #key - #suffix)
-    end
-    return key
-end
-
---- Per-profile saved data. Profiles only carry the tracked-buff configuration; all other
---- settings, the window position, and protection state stay per-character (not profiled).
+--- The AceDB profile is per-character (keyed by character+realm — users never name it). It holds a
+--- set of named configs and which one is active. The AceDBOptions panel still lets you copy a whole
+--- character's profile (all its configs) onto another character. All other settings, the window
+--- position, and protection state stay per-character (not profiled).
 ---@class CTProfile
----@field trackedBuffs BuffConfig[]
----@field owner string? @charKey ("<character> - <realm>") of the owning character; filters the in-addon dropdown
----@field displayName string? @user-facing name shown in the in-addon dropdown (key minus the char suffix)
+---@field active string @name of the active config
+---@field configs table<string, BuffConfig[]> @config name -> tracked-buff list
+---@field specProfiles table<integer, string> @talent group (1=primary, 2=secondary) -> config name
+---@field trackedBuffs BuffConfig[]? @deprecated pre-named-configs single buff list; migrated into a config by EnsureProfileShape
 
 ---@class AceDBObject
 ---@field profile CTProfile
@@ -46,6 +32,20 @@ end
 ---@field GetProfiles fun(self: AceDBObject, tbl?: string[]): string[], integer
 ---@field GetCurrentProfile fun(self: AceDBObject): string
 ---@field RegisterCallback fun(target: any, event: string, method: string|function)
+
+-- The active config's tracked-buff list (the single config edited/displayed). Source of truth lives
+-- in db.profile.configs[active]; these accessors keep call sites from repeating the lookup.
+---@return BuffConfig[]
+local function activeBuffs()
+    local p = ConsumableTrackerAddon.db.profile
+    return p.configs[p.active]
+end
+
+---@param buffs BuffConfig[]
+local function setActiveBuffs(buffs)
+    local p = ConsumableTrackerAddon.db.profile
+    p.configs[p.active] = buffs
+end
 
 ---@class ConsumableTrackerAddon : AceAddon-3.0,AceEvent-3.0,AceConsole-3.0
 ---@field addonState ConsumableTrackerState
@@ -169,6 +169,7 @@ end
 ---@field headerRow Frame
 ---@field profileButton ProfileButton
 ---@field newProfileWidget table? @AceGUI Frame widget for the new-profile dialog (nil when closed)
+---@field manageWidget table? @AceGUI Frame widget for the manage-configs dialog (nil when closed)
 
 ---@class CurrentConfiguration
 ---@field alarmSound string
@@ -195,7 +196,6 @@ end
 ---@field trackedBuffs BuffConfig[]? @deprecated legacy single-config buffs; migrated into the active profile
 ---@field version integer
 ---@field minimap any
----@field specProfiles table<integer, string> @talent-group index (1=primary, 2=secondary) -> profile key
 
 ---@class ResolvedEnchant
 ---@field id integer
@@ -1345,8 +1345,7 @@ local function refreshProfileButton()
     if not btn then
         return
     end
-    local key = ConsumableTrackerAddon.db:GetCurrentProfile()
-    btn.text:SetText(ConsumableTrackerAddon.db.profile.displayName or displayNameFromKey(key, currentCharKey()))
+    btn.text:SetText(ConsumableTrackerAddon.db.profile.active)
 end
 ConsumableTrackerAddon.refreshProfileButton = refreshProfileButton
 
@@ -1616,83 +1615,72 @@ local function buildMainContainers()
     }
 end
 
--- Assign (or toggle off) a profile to a talent spec for this character. One profile per spec:
--- assigning overwrites whatever was on that spec, so it's unassigned from any other profile.
+-- Assign (or toggle off) a config to a talent spec. One config per spec AND one spec per config:
+-- setting a spec overwrites its previous config, and the config is dropped from any other spec.
 ---@param spec integer  -- 1 = primary, 2 = secondary talent group
----@param profileKey string
-function ConsumableTrackerAddon:AssignSpecProfile(spec, profileKey)
-    local map = ConsumableTrackerConfiguration.specProfiles
-    if map[spec] == profileKey then
+---@param configName string
+function ConsumableTrackerAddon:AssignSpecProfile(spec, configName)
+    local map = self.db.profile.specProfiles
+    if map[spec] == configName then
         map[spec] = nil -- clicking the assigned spec again clears it
         return
     end
-    -- A profile binds to one spec only: drop it from any other spec it currently holds. Setting
-    -- map[spec] then overwrites whatever profile previously held this spec (one profile per spec).
-    for s, key in pairs(map) do
-        if key == profileKey then
+    -- A config binds to one spec only: drop it from any other spec it currently holds. Setting
+    -- map[spec] then overwrites whatever config previously held this spec (one config per spec).
+    for s, name in pairs(map) do
+        if name == configName then
             map[s] = nil
         end
     end
-    map[spec] = profileKey
+    map[spec] = configName
 end
 
--- Spec-assignment submenu for one profile (level+1 of the profile list). Checked = this profile is
--- the one bound to that spec for this character.
+-- Spec-assignment submenu for one config (level+1 of the config list). Checked = this config is the
+-- one bound to that spec.
 ---@param level integer
----@param profileKey string
-local function addSpecMenuButtons(level, profileKey)
-    local map = ConsumableTrackerConfiguration.specProfiles
+---@param configName string
+local function addSpecMenuButtons(level, configName)
+    local map = ConsumableTrackerAddon.db.profile.specProfiles
     local labels = { L.SPEC_PRIMARY, L.SPEC_SECONDARY }
     for spec = 1, 2 do
         local info = UIDropDownMenu_CreateInfo()
         info.text = labels[spec]
-        info.checked = map[spec] == profileKey
+        info.checked = map[spec] == configName
         info.func = function()
-            ConsumableTrackerAddon:AssignSpecProfile(spec, profileKey)
+            ConsumableTrackerAddon:AssignSpecProfile(spec, configName)
             CloseDropDownMenus()
         end
         UIDropDownMenu_AddButton(info, level)
     end
 end
 
--- Add the profile list (this character's, current checked) + "create"/"manage" entries at the
--- given menu level. Shared by the standalone profile menu and the config dropdown's Profiles submenu.
+-- List this character's named configs (active checked) + create/manage entries. Each config row
+-- expands (where dual spec exists) into its spec-assignment submenu.
 ---@param level integer
 local function addProfileMenuButtons(level)
-    local current = ConsumableTrackerAddon.db:GetCurrentProfile()
-    local me = currentCharKey()
-    -- Spec-assignment submenu only makes sense where dual spec exists (the talent-group API).
+    local p = ConsumableTrackerAddon.db.profile
     local specMenu = type(GetActiveTalentGroup) == "function"
-    local profiles = ConsumableTrackerAddon.db:GetProfiles()
-    table.sort(profiles)
-    for _, profileName in ipairs(profiles) do
-        -- Only this character's own profiles (plus the active one and legacy unowned ones); the
-        -- full list lives in the AceDBOptions panel. Show the display name, not the full key.
-        local stored = ConsumableTrackerAddon.db.profiles[profileName]
-        local owner = stored and stored.owner
-        if profileName == current or owner == nil or owner == me then
-            local info = UIDropDownMenu_CreateInfo()
-            info.text = (stored and stored.displayName) or displayNameFromKey(profileName, me)
-            info.checked = profileName == current
-            -- Submenu (level+1, keyed by this profile's value) assigns it to a talent spec. Only
-            -- offered where dual spec exists; otherwise the profile row is a plain switch entry.
-            info.hasArrow = specMenu
-            info.value = specMenu and profileName or nil
-            info.func = function()
-                if InCombatLockdown() then
-                    ConsumableTrackerAddon:Print(L.ERR_SWITCH_PROFILE_COMBAT)
-                elseif profileName ~= current then
-                    ConsumableTrackerAddon.db:SetProfile(profileName)
-                end
-                CloseDropDownMenus()
-            end
-            UIDropDownMenu_AddButton(info, level)
+    local names = {}
+    for name in pairs(p.configs) do
+        names[#names + 1] = name
+    end
+    table.sort(names)
+    for _, name in ipairs(names) do
+        local info = UIDropDownMenu_CreateInfo()
+        info.text = name
+        info.checked = name == p.active
+        info.hasArrow = specMenu
+        info.value = specMenu and name or nil
+        info.func = function()
+            ConsumableTrackerAddon:SetActiveConfig(name)
+            CloseDropDownMenus()
         end
+        UIDropDownMenu_AddButton(info, level)
     end
 
     local newProfile = UIDropDownMenu_CreateInfo()
     newProfile.text = L.NEW_PROFILE
-    newProfile.colorCode = "|cff40ff40" -- green, set it apart from the profile list
+    newProfile.colorCode = "|cff40ff40" -- green, set it apart from the config list
     newProfile.notCheckable = true
     newProfile.func = function()
         CloseDropDownMenus()
@@ -1700,13 +1688,14 @@ local function addProfileMenuButtons(level)
     end
     UIDropDownMenu_AddButton(newProfile, level)
 
-    -- Direct link to the AceDB profiles tab (switch/copy/delete across all characters).
+    -- Our own config manager (rename / delete). Cross-character copying lives in the AceDBOptions
+    -- profiles tab under Addon Settings.
     local manage = UIDropDownMenu_CreateInfo()
     manage.text = L.MANAGE_PROFILES
     manage.notCheckable = true
     manage.func = function()
         CloseDropDownMenus()
-        ConsumableTrackerAddon:OpenProfilesSettings()
+        ConsumableTrackerAddon:ShowManageConfigsDialog()
     end
     UIDropDownMenu_AddButton(manage, level)
 end
@@ -2216,8 +2205,7 @@ local MAX_INIT_RETRIES = 5
 ---@return string? errorDescription
 local function init(ignoreItemError, retriesLeft)
     retriesLeft = retriesLeft or MAX_INIT_RETRIES
-    local loadResult, configuration, errorDescription =
-        ns.Validator.Validate(ignoreItemError, ConsumableTrackerAddon.db.profile.trackedBuffs)
+    local loadResult, configuration, errorDescription = ns.Validator.Validate(ignoreItemError, activeBuffs())
 
     if InCombatLockdown() then
         ConsumableTrackerAddon.addonState.initAfterCombatEnds = true
@@ -2253,7 +2241,7 @@ local function initConfig()
         local loadedConfigVersion = (ConsumableTrackerConfiguration.version or 1)
 
         if loadedConfigVersion < 2 then
-            for _, k in ipairs(ConsumableTrackerAddon.db.profile.trackedBuffs) do
+            for _, k in ipairs(activeBuffs()) do
                 if k.enchant == "mainhand" then
                     k.slot = "mainhand"
                 elseif k.enchant == "offhand" then
@@ -2333,7 +2321,6 @@ local function initConfig()
             version = currentConfigVersion,
             mainVisibility = "always",
             lockTracker = false,
-            specProfiles = {},
             minimap = {
                 hide = false,
             },
@@ -2378,9 +2365,10 @@ function ConsumableTrackerAddon:PLAYER_REGEN_DISABLED()
         ConsumableTrackerAddon.refreshEditMode()
     end
 
-    -- Profiles can't be switched in combat, so close the new-profile modal + config panels (loading
-    -- a profile in combat rebuilds secure frames and breaks things). Both are cheap no-ops if closed.
+    -- Profiles can't be switched in combat, so close the dialogs + config panels (loading a profile
+    -- in combat rebuilds secure frames and breaks things). All are cheap no-ops if already closed.
     self:CloseNewProfileDialog()
+    self:CloseManageConfigsDialog()
     self:CloseConfigForCombat()
 
     pollEnchants()
@@ -2556,6 +2544,79 @@ function ConsumableTrackerAddon:CloseNewProfileDialog()
     end
 end
 
+-- Release the AceGUI manage-configs dialog if open. Safe to call repeatedly.
+function ConsumableTrackerAddon:CloseManageConfigsDialog()
+    local widget = self.frames and self.frames.manageWidget
+    if widget then
+        self.frames.manageWidget = nil
+        LibStub("AceGUI-3.0"):Release(widget)
+    end
+end
+
+-- AceGUI dialog to rename/delete this character's configs. Each row: an edit box (rename on enter)
+-- and a delete button (disabled when only one config remains). Cross-character copying is separate
+-- (AceDBOptions profiles tab). Combat closes it (see PLAYER_REGEN_DISABLED).
+function ConsumableTrackerAddon:ShowManageConfigsDialog()
+    if InCombatLockdown() then
+        self:Print(L.ERR_SWITCH_PROFILE_COMBAT)
+        return
+    end
+    if self.frames.manageWidget then
+        return
+    end
+    local AceGUI = LibStub("AceGUI-3.0")
+    local frame = AceGUI:Create("Frame")
+    frame:SetTitle(L.MANAGE_PROFILES)
+    frame:SetLayout("Flow")
+    frame:SetWidth(420)
+    frame:SetHeight(360)
+    self.frames.manageWidget = frame
+    frame:SetCallback("OnClose", function()
+        ConsumableTrackerAddon:CloseManageConfigsDialog()
+    end)
+
+    local function rebuild()
+        frame:ReleaseChildren()
+        local p = ConsumableTrackerAddon.db.profile
+        local names = {}
+        for n in pairs(p.configs) do
+            names[#names + 1] = n
+        end
+        table.sort(names)
+        local canDelete = #names > 1
+        for _, name in ipairs(names) do
+            local row = AceGUI:Create("SimpleGroup")
+            row:SetFullWidth(true)
+            row:SetLayout("Flow")
+
+            local edit = AceGUI:Create("EditBox")
+            edit:SetText(name)
+            edit:SetWidth(270)
+            edit:SetCallback("OnEnterPressed", function(_, _, value)
+                value = value and value:gsub("^%s+", ""):gsub("%s+$", "") or ""
+                if value ~= "" and value ~= name then
+                    ConsumableTrackerAddon:RenameConfig(name, value)
+                end
+                rebuild()
+            end)
+            row:AddChild(edit)
+
+            local del = AceGUI:Create("Button")
+            del:SetText(DELETE)
+            del:SetWidth(110)
+            del:SetDisabled(not canDelete)
+            del:SetCallback("OnClick", function()
+                ConsumableTrackerAddon:DeleteConfig(name)
+                rebuild()
+            end)
+            row:AddChild(del)
+
+            frame:AddChild(row)
+        end
+    end
+    rebuild()
+end
+
 -- Default seed: read in the dialog and handed to ReloadActiveProfile via pendingProfileSeed
 -- ("copy" deep-copies the current profile, "defaults" builds the class default, "blank" empty).
 local DEFAULT_PROFILE_SEED = "copy"
@@ -2613,29 +2674,8 @@ function ConsumableTrackerAddon:ShowNewProfileDialog()
 
     local function submit()
         local name = editBox:GetText()
-        if name and name ~= "" and not InCombatLockdown() then
-            -- The user types a display name; the stored key carries this character's suffix so it's
-            -- unique per character and the AceDBOptions panel shows who owns it.
-            local key = name .. " - " .. currentCharKey()
-            -- Only seed when actually creating a new profile; an existing key is a plain switch and
-            -- must not clobber that profile's config.
-            local exists = false
-            for _, existing in ipairs(ConsumableTrackerAddon.db:GetProfiles()) do
-                if existing == key then
-                    exists = true
-                    break
-                end
-            end
-            if exists then
-                ConsumableTrackerAddon.pendingProfileSeed = nil
-            elseif selectedSeed == "copy" then
-                ConsumableTrackerAddon.pendingProfileSeed =
-                    ns.Pure.DeepCopy(ConsumableTrackerAddon.db.profile.trackedBuffs)
-            else
-                -- "blank" or "defaults" sentinel; applied authoritatively in ReloadActiveProfile.
-                ConsumableTrackerAddon.pendingProfileSeed = selectedSeed
-            end
-            ConsumableTrackerAddon.db:SetProfile(key)
+        if name and name ~= "" then
+            ConsumableTrackerAddon:CreateConfig(name, selectedSeed)
         end
         ConsumableTrackerAddon:CloseNewProfileDialog()
     end
@@ -2690,7 +2730,7 @@ end
 function ConsumableTrackerAddon:ToggleRowClickable(rowIndex)
     -- No combat guard needed: only reachable in edit mode (which auto-exits on combat), and
     -- init() defers the rebuild until after combat anyway.
-    local rowConfig = ConsumableTrackerAddon.db.profile.trackedBuffs[rowIndex]
+    local rowConfig = activeBuffs()[rowIndex]
     if not rowConfig then
         return
     end
@@ -2709,11 +2749,11 @@ end
 ---@param rowIndex integer
 function ConsumableTrackerAddon:ToggleRowHidden(rowIndex)
     -- No combat guard needed: edit mode only (auto-exits on combat) and init() defers anyway.
-    local rowConfig = ConsumableTrackerAddon.db.profile.trackedBuffs[rowIndex]
+    local rowConfig = activeBuffs()[rowIndex]
     if not rowConfig then
         return
     end
-    rowConfig.hidden = (rowConfig.hidden == nil) and true or nil
+    rowConfig.hidden = rowConfig.hidden or nil
     init(true)
 end
 
@@ -2779,7 +2819,7 @@ local function commitDrop(config, placement, rowIndex, label)
         ConsumableTrackerAddon:Print("Could not add '" .. label .. "': " .. (errorDescription or L.MSG_INVALID_CONFIG))
         return
     end
-    ConsumableTrackerAddon.db.profile.trackedBuffs = config
+    setActiveBuffs(config)
     init(true)
     if placement == "merged" then
         ConsumableTrackerAddon:Print(string.format(L.MSG_ADDED_TO_ROW, label, rowIndex))
@@ -2800,7 +2840,7 @@ function ConsumableTrackerAddon:AddRowFromCursor()
         return
     end
 
-    local config = ns.Pure.DeepCopy(ConsumableTrackerAddon.db.profile.trackedBuffs)
+    local config = ns.Pure.DeepCopy(activeBuffs())
     local placement, rowIndex
     if cursorType == "item" then
         placement, rowIndex = ns.Pure.PlaceDroppedItem(config, id, label, resolveItemBuff, resolveItemSchool)
@@ -2827,7 +2867,7 @@ function ConsumableTrackerAddon:AddEnchantFromCursor(slot)
         return
     end
 
-    local config = ns.Pure.DeepCopy(ConsumableTrackerAddon.db.profile.trackedBuffs)
+    local config = ns.Pure.DeepCopy(activeBuffs())
     local placement, rowIndex = ns.Pure.PlaceDroppedEnchant(config, id, slot, label)
 
     ClearCursor()
@@ -2849,7 +2889,7 @@ function ConsumableTrackerAddon:AddCursorToRow(rowIndex)
         return
     end
 
-    local config = ns.Pure.DeepCopy(ConsumableTrackerAddon.db.profile.trackedBuffs)
+    local config = ns.Pure.DeepCopy(activeBuffs())
     local row = config[rowIndex]
     if not row then
         return
@@ -2879,7 +2919,7 @@ end
 -- (smaller) config, so we skip validation; an emptied config clears all bars.
 ---@param config BuffConfig[]
 local function commitRemoval(config)
-    ConsumableTrackerAddon.db.profile.trackedBuffs = config
+    setActiveBuffs(config)
     if #config == 0 then
         ConsumableTrackerAddon:LoadConfiguration({})
     else
@@ -2896,7 +2936,7 @@ function ConsumableTrackerAddon:RemoveTrackedEntry(rowIndex, id)
     if not editModeActive then
         return
     end
-    local config = ConsumableTrackerAddon.db.profile.trackedBuffs
+    local config = activeBuffs()
     local removedRow = ns.Pure.RemoveTrackedId(config, rowIndex, id)
     commitRemoval(config)
     -- Reopen the same row's fold-out so multiple items can be pruned in a row. Skip if the
@@ -2914,7 +2954,7 @@ function ConsumableTrackerAddon:RemoveTrackedRow(rowIndex)
     if not editModeActive then
         return
     end
-    local config = ConsumableTrackerAddon.db.profile.trackedBuffs
+    local config = activeBuffs()
     ns.Pure.RemoveRow(config, rowIndex)
     commitRemoval(config)
 end
@@ -2926,7 +2966,7 @@ end
 function ConsumableTrackerAddon:MoveRow(rowIndex, delta)
     -- Mutate the live config directly: MoveRow only swaps in-bounds (no mutation when clamped),
     -- can't fail, and runs synchronously, so no defensive copy is needed.
-    local config = ConsumableTrackerAddon.db.profile.trackedBuffs
+    local config = activeBuffs()
     if ns.Pure.MoveRow(config, rowIndex, delta) == rowIndex then
         return -- clamped at an end; nothing to do
     end
@@ -2963,58 +3003,30 @@ function ConsumableTrackerAddon:UNIT_AURA(_, target, data)
     attemptToUpdateVisibleRows()
 end
 
--- AceDB callback when the active profile changes / is copied / reset. Profiles only hold the
--- tracked-buff config, so we ensure it exists then reload. Rebuilding secure frames must wait
--- for combat to end.
-function ConsumableTrackerAddon:ReloadActiveProfile()
-    -- The create dialog sets pendingProfileSeed for a brand-new profile and it wins authoritatively
-    -- (the dialog already guards against overwriting an existing profile): "blank" = empty, a table
-    -- = a copy of another profile, "defaults" = class defaults. With no pending seed this is a plain
-    -- profile switch; only seed defaults if the profile somehow has no config yet. One-shot flag.
-    local seed = self.pendingProfileSeed
-    self.pendingProfileSeed = nil
-    if seed == "blank" then
-        self.db.profile.trackedBuffs = {}
-    elseif type(seed) == "table" then
-        self.db.profile.trackedBuffs = seed
-    elseif seed == "defaults" then
-        self.db.profile.trackedBuffs = self:BuildDefaultConfig()
-    elseif not self.db.profile.trackedBuffs then
-        self.db.profile.trackedBuffs = self:BuildDefaultConfig()
+-- Make a freshly-seen AceDB profile valid: a `configs` map with at least one config, an `active`
+-- name that exists, and a `specProfiles` map. Migrates a legacy single `trackedBuffs` list (v1, or a
+-- profile predating named configs) into a "Default" config.
+function ConsumableTrackerAddon:EnsureProfileShape()
+    local p = self.db.profile
+    if type(p.configs) ~= "table" or next(p.configs) == nil then
+        p.configs = {}
+        p.configs[L.DEFAULT_PROFILE] = p.trackedBuffs or self:BuildDefaultConfig()
+        p.trackedBuffs = nil -- legacy field, now migrated
+        p.active = L.DEFAULT_PROFILE
     end
-    local me = currentCharKey()
-    local key = self.db:GetCurrentProfile()
-    local prof = self.db.profile
-
-    -- Loaded another character's profile via the AceDBOptions panel: clone its config into one owned
-    -- by this character and switch to that, leaving the original untouched. The switch re-enters this
-    -- function for the new (owned) profile, so stop here.
-    if prof.owner and prof.owner ~= me then
-        local base = prof.displayName or key
-        self.pendingProfileSeed = ns.Pure.DeepCopy(prof.trackedBuffs)
-        self.db:SetProfile(base .. " - " .. me)
-        return
-    end
-
-    -- New profile created via the AceDBOptions "New" box gets a bare name (no character suffix).
-    -- Re-key it to "<name> - <character> - <realm>" by re-creating under the suffixed key and
-    -- deleting the bare original, so it matches our naming and is unique per character.
-    local mySuffix = " - " .. me
-    local isMine = #key > #mySuffix and key:sub(-#mySuffix) == mySuffix
-    if prof.owner == nil and not isMine then
-        local newKey = key .. mySuffix
-        if not self.db.profiles[newKey] then
-            self.pendingProfileSeed = ns.Pure.DeepCopy(prof.trackedBuffs)
-            self.db:SetProfile(newKey)
-            self.db:DeleteProfile(key, true)
-            return
+    if not p.active or not p.configs[p.active] then
+        local first = next(p.configs)
+        if first then
+            p.active = first
         end
     end
+    if type(p.specProfiles) ~= "table" then
+        p.specProfiles = {}
+    end
+end
 
-    -- Stamp ownership + display name (the key minus this character's suffix) for our own profiles
-    -- and legacy/unstamped ones.
-    prof.owner = me
-    prof.displayName = prof.displayName or displayNameFromKey(key, me)
+-- Rebuild the UI for the active config + refresh chrome. Secure-frame rebuild is deferred in combat.
+function ConsumableTrackerAddon:ReloadActiveConfig()
     if InCombatLockdown() then
         self.addonState.initAfterCombatEnds = true
     else
@@ -3024,11 +3036,109 @@ function ConsumableTrackerAddon:ReloadActiveProfile()
         ConsumableTrackerAddon.refreshProfileButton()
     end
     LibStub("AceConfigRegistry-3.0"):NotifyChange("ConsumableTracker")
-    self:Print(string.format(L.MSG_ACTIVE_PROFILE, self.db:GetCurrentProfile()))
 end
 
--- A profile was created or deleted (no active-config change): refresh the open options dialog
--- and the header button so the new profile list shows everywhere.
+-- AceDB callback when the (per-character) profile changes / is copied / reset via the AceDBOptions
+-- panel. Ensure the new profile is shaped, then reload its active config.
+function ConsumableTrackerAddon:ReloadActiveProfile()
+    self:EnsureProfileShape()
+    self:ReloadActiveConfig()
+    self:Print(string.format(L.MSG_ACTIVE_PROFILE, self.db.profile.active))
+end
+
+-- Switch the active config (in-addon dropdown). Profiles can't switch in combat (secure rebuild).
+---@param name string
+function ConsumableTrackerAddon:SetActiveConfig(name)
+    local p = self.db.profile
+    if not p.configs[name] or p.active == name then
+        return
+    end
+    if InCombatLockdown() then
+        self:Print(L.ERR_SWITCH_PROFILE_COMBAT)
+        return
+    end
+    p.active = name
+    self:ReloadActiveConfig()
+    self:Print(string.format(L.MSG_ACTIVE_PROFILE, name))
+end
+
+-- Create a named config and switch to it. seed: "copy" = current config's buffs, "blank" = empty,
+-- anything else = class defaults. No-op if the name already exists.
+---@param name string
+---@param seed string
+function ConsumableTrackerAddon:CreateConfig(name, seed)
+    local p = self.db.profile
+    if p.configs[name] then
+        self:Print(string.format(L.ERR_PROFILE_EXISTS, name))
+        return
+    end
+    if seed == "copy" then
+        p.configs[name] = ns.Pure.DeepCopy(activeBuffs())
+    elseif seed == "blank" then
+        p.configs[name] = {}
+    else
+        p.configs[name] = self:BuildDefaultConfig()
+    end
+    p.active = name
+    self:ReloadActiveConfig()
+    self:Print(string.format(L.MSG_ACTIVE_PROFILE, name))
+end
+
+-- Rename a config, fixing the active pointer and any spec assignments. No-op if the new name is
+-- taken or the old one is missing.
+---@param oldName string
+---@param newName string
+function ConsumableTrackerAddon:RenameConfig(oldName, newName)
+    local p = self.db.profile
+    if oldName == newName or newName == "" or not p.configs[oldName] or p.configs[newName] then
+        return
+    end
+    p.configs[newName] = p.configs[oldName]
+    p.configs[oldName] = nil
+    for spec, n in pairs(p.specProfiles) do
+        if n == oldName then
+            p.specProfiles[spec] = newName
+        end
+    end
+    if p.active == oldName then
+        p.active = newName
+    end
+    if self.frames and self.frames.profileButton then
+        ConsumableTrackerAddon.refreshProfileButton()
+    end
+end
+
+-- Delete a config, clearing its spec assignments. Refuses to delete the last config. If the deleted
+-- config was active, switches to another and reloads.
+---@param name string
+function ConsumableTrackerAddon:DeleteConfig(name)
+    local p = self.db.profile
+    if not p.configs[name] then
+        return
+    end
+    local count = 0
+    for _ in pairs(p.configs) do
+        count = count + 1
+    end
+    if count <= 1 then
+        return -- always keep at least one config
+    end
+    p.configs[name] = nil
+    for spec, n in pairs(p.specProfiles) do
+        if n == name then
+            p.specProfiles[spec] = nil
+        end
+    end
+    if p.active == name then
+        local first = next(p.configs)
+        if first then
+            p.active = first
+        end
+        self:ReloadActiveConfig()
+    end
+end
+
+-- A profile was deleted via AceDBOptions (no active-config change here): refresh chrome + dialog.
 function ConsumableTrackerAddon:OnProfileListChanged()
     if self.frames and self.frames.profileButton then
         ConsumableTrackerAddon.refreshProfileButton()
@@ -3045,36 +3155,25 @@ function ConsumableTrackerAddon:OnInitialize()
 
     ConsumableTrackerAddon:resetState()
 
-    -- Profiles store the tracked-buff config plus `owner`/`displayName` stamps (see ReloadActiveProfile).
-    -- Account-wide saved var so the AceDBOptions panel can see every profile (to load one character's
-    -- setup onto another), while the in-addon header dropdown filters to this character's own profiles
-    -- and shows just the display name. A fresh character starts on "Default - <character> - <realm>".
+    -- The AceDB profile is per character (default key = character+realm); each holds N named configs.
+    -- Account-wide saved var so the AceDBOptions panel can copy a whole character's profile onto
+    -- another. The in-addon dropdown manages the configs inside the active profile.
     ---@type AceDBObject
-    self.db = LibStub("AceDB-3.0"):New(
-        "ConsumableTrackerProfiles",
-        { profile = {} },
-        L.DEFAULT_PROFILE .. " - " .. currentCharKey()
-    )
+    self.db = LibStub("AceDB-3.0"):New("ConsumableTrackerProfiles", { profile = {} })
     self.db.RegisterCallback(self, "OnProfileChanged", "ReloadActiveProfile")
     self.db.RegisterCallback(self, "OnProfileCopied", "ReloadActiveProfile")
     self.db.RegisterCallback(self, "OnProfileReset", "ReloadActiveProfile")
-    -- Deleting a non-active profile fires no "changed" event, so refresh the open options
-    -- dialog + header button here. (Creating a profile goes through SetProfile → OnProfileChanged.)
+    -- Deleting a non-active profile fires no "changed" event, so refresh the dropdown/options here.
     self.db.RegisterCallback(self, "OnProfileDeleted", "OnProfileListChanged")
 
-    -- One-time migration: move this character's legacy single config's tracked buffs into its
-    -- current profile, then clear the legacy field (its presence is the migration guard).
+    -- One-time migration: fold this character's legacy single config (v1 per-char global) into the
+    -- profile so EnsureProfileShape can wrap it in a "Default" config.
     if ConsumableTrackerConfiguration and ConsumableTrackerConfiguration.trackedBuffs then
         self.db.profile.trackedBuffs = ConsumableTrackerConfiguration.trackedBuffs
         ConsumableTrackerConfiguration.trackedBuffs = nil
     end
-    if not self.db.profile.trackedBuffs then
-        self.db.profile.trackedBuffs = self:BuildDefaultConfig()
-    end
-    -- Stamp owner/displayName on the initial profile too: no OnProfileChanged fires on first load.
-    local me = currentCharKey()
-    self.db.profile.owner = self.db.profile.owner or me
-    self.db.profile.displayName = self.db.profile.displayName or displayNameFromKey(self.db:GetCurrentProfile(), me)
+    -- Shape the initial profile into { configs, active, specProfiles } (no OnProfileChanged on load).
+    self:EnsureProfileShape()
 
     -- This loads the config object, it does not create frames, so safe to do in combat and *must* be the first thing we do.
     initConfig()
@@ -3110,11 +3209,6 @@ function ConsumableTrackerAddon:OnInitialize()
     LDBIcon:Register("MyAddon", minimapButton, ConsumableTrackerConfiguration.minimap)
 
     local folder = "Interface\\AddOns\\ConsumableTracker\\sounds\\"
-
-    -- Per-character spec -> profile assignments (1=primary, 2=secondary talent group).
-    if not ConsumableTrackerConfiguration.specProfiles then
-        ConsumableTrackerConfiguration.specProfiles = {}
-    end
 
     selectedUnappliedSettings = {
         hideInCombat = ConsumableTrackerConfiguration.hideInCombat,
@@ -3616,16 +3710,16 @@ function ConsumableTrackerAddon:OnEnable()
     self:RegisterChatCommand("ct", "SlashCommand")
 end
 
--- The active talent group (spec) changed: switch to the profile bound to it for this character,
--- if one is assigned and exists. SetProfile defers its secure rebuild in combat (see init).
+-- The active talent group (spec) changed: switch to the config bound to it, if one is assigned and
+-- still exists. SetActiveConfig defers its secure rebuild in combat (see init).
 function ConsumableTrackerAddon:ACTIVE_TALENT_GROUP_CHANGED()
     if type(GetActiveTalentGroup) ~= "function" then
         return
     end
-    local spec = GetActiveTalentGroup()
-    local key = ConsumableTrackerConfiguration.specProfiles[spec]
-    if key and self.db.profiles[key] and key ~= self.db:GetCurrentProfile() then
-        self.db:SetProfile(key)
+    local p = self.db.profile
+    local name = p.specProfiles[GetActiveTalentGroup()]
+    if name and p.configs[name] and name ~= p.active then
+        self:SetActiveConfig(name)
     end
 end
 
@@ -3680,7 +3774,7 @@ end
 function ConsumableTrackerAddon:SlashCommand(msg)
     if msg == "reset" then
         if not InCombatLockdown() then
-            ConsumableTrackerAddon.db.profile.trackedBuffs = ConsumableTrackerAddon:BuildDefaultConfig()
+            setActiveBuffs(ConsumableTrackerAddon:BuildDefaultConfig())
             local loadResult = init(true)
             if loadResult == 0 then
                 local className = UnitClass("player")

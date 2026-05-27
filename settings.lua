@@ -78,16 +78,6 @@ function ConsumableTrackerAddon:OpenBlizzardSettings()
     end
 end
 
--- Open the settings dialog straight to the AceDB profiles tab (header dropdown "Manage profiles").
-function ConsumableTrackerAddon:OpenProfilesSettings()
-    local acd = LibStub("AceConfigDialog-3.0")
-    local widget = acd.OpenFrames["ConsumableTracker"]
-    if not (widget and widget.frame and widget.frame:IsShown()) then
-        ConsumableTrackerAddon:OpenBlizzardSettings()
-    end
-    acd:SelectGroup("ConsumableTracker", "profiles")
-end
-
 ---@param save boolean
 local function closeSettings(save)
     if not mainConfigPanel then
@@ -106,7 +96,8 @@ local function closeSettings(save)
             return
         end
         if configurationToSave then
-            ConsumableTrackerAddon.db.profile.trackedBuffs = configurationToSave
+            local p = ConsumableTrackerAddon.db.profile
+            p.configs[p.active] = configurationToSave
         end
         ConsumableTrackerAddon:LoadConfiguration(rowsToLoad)
     end
@@ -240,7 +231,9 @@ function ConsumableTrackerAddon:OpenSettings()
         mainConfigPanel,
         divider,
         mainConfigPanel,
-        utils.PrettyPrintTable(ConsumableTrackerAddon.db.profile.trackedBuffs or {})
+        utils.PrettyPrintTable(
+            ConsumableTrackerAddon.db.profile.configs[ConsumableTrackerAddon.db.profile.active] or {}
+        )
     )
 
     local configurationLabel = mainConfigPanel:CreateFontString(nil, "OVERLAY")

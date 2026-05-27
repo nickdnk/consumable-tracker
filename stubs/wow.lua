@@ -315,6 +315,9 @@ function GetActiveTalentGroup()
     return 1
 end
 
+-- Blizzard global string (client-localized "Delete"); stubbed so lint/tests resolve it like ACCEPT/CANCEL.
+DELETE = "Delete"
+
 ---@return integer
 function GetNumBindings()
     return 0
