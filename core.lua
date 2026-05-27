@@ -2787,6 +2787,16 @@ function ConsumableTrackerAddon:ShowManageConfigsDialog()
     rebuildRows = buildRows
 
     buildRows()
+    -- TEMP DEBUG
+    ConsumableTrackerAddon:Print(
+        string.format(
+            "DEBUG manage: profiles=%d scrollKids=%d contentH=%.0f scrollShown=%s",
+            #self.db.profile.profiles,
+            #scroll.children,
+            scroll.content and scroll.content:GetHeight() or -1,
+            tostring(scroll.frame:IsShown())
+        )
+    )
 end
 
 -- Toggle edit mode (header button). Edit mode also drives the show/hide selection: all rows
