@@ -195,6 +195,7 @@ end
 ---@field trackedBuffs BuffConfig[]? @deprecated legacy single-config buffs; migrated into the active profile
 ---@field version integer
 ---@field minimap any
+---@field specProfiles table<integer, string> @talent-group index (1=primary, 2=secondary) -> profile key
 
 ---@class ResolvedEnchant
 ---@field id integer
@@ -1613,12 +1614,53 @@ local function buildMainContainers()
     }
 end
 
+-- Assign (or toggle off) a profile to a talent spec for this character. One profile per spec:
+-- assigning overwrites whatever was on that spec, so it's unassigned from any other profile.
+---@param spec integer  -- 1 = primary, 2 = secondary talent group
+---@param profileKey string
+function ConsumableTrackerAddon:AssignSpecProfile(spec, profileKey)
+    local map = ConsumableTrackerConfiguration.specProfiles
+    if map[spec] == profileKey then
+        map[spec] = nil -- clicking the assigned spec again clears it
+        return
+    end
+    -- A profile binds to one spec only: drop it from any other spec it currently holds. Setting
+    -- map[spec] then overwrites whatever profile previously held this spec (one profile per spec).
+    for s, key in pairs(map) do
+        if key == profileKey then
+            map[s] = nil
+        end
+    end
+    map[spec] = profileKey
+end
+
+-- Spec-assignment submenu for one profile (level+1 of the profile list). Checked = this profile is
+-- the one bound to that spec for this character.
+---@param level integer
+---@param profileKey string
+local function addSpecMenuButtons(level, profileKey)
+    local map = ConsumableTrackerConfiguration.specProfiles
+    local labels = { L.SPEC_PRIMARY, L.SPEC_SECONDARY }
+    for spec = 1, 2 do
+        local info = UIDropDownMenu_CreateInfo()
+        info.text = labels[spec]
+        info.checked = map[spec] == profileKey
+        info.func = function()
+            ConsumableTrackerAddon:AssignSpecProfile(spec, profileKey)
+            CloseDropDownMenus()
+        end
+        UIDropDownMenu_AddButton(info, level)
+    end
+end
+
 -- Add the profile list (this character's, current checked) + "create"/"manage" entries at the
 -- given menu level. Shared by the standalone profile menu and the config dropdown's Profiles submenu.
 ---@param level integer
 local function addProfileMenuButtons(level)
     local current = ConsumableTrackerAddon.db:GetCurrentProfile()
     local me = currentCharKey()
+    -- Spec-assignment submenu only makes sense where dual spec exists (the talent-group API).
+    local specMenu = type(GetActiveTalentGroup) == "function"
     local profiles = ConsumableTrackerAddon.db:GetProfiles()
     table.sort(profiles)
     for _, profileName in ipairs(profiles) do
@@ -1630,6 +1672,10 @@ local function addProfileMenuButtons(level)
             local info = UIDropDownMenu_CreateInfo()
             info.text = (stored and stored.displayName) or displayNameFromKey(profileName, me)
             info.checked = profileName == current
+            -- Submenu (level+1, keyed by this profile's value) assigns it to a talent spec. Only
+            -- offered where dual spec exists; otherwise the profile row is a plain switch entry.
+            info.hasArrow = specMenu
+            info.value = specMenu and profileName or nil
             info.func = function()
                 if InCombatLockdown() then
                     ConsumableTrackerAddon:Print(L.ERR_SWITCH_PROFILE_COMBAT)
@@ -1671,6 +1717,11 @@ function ConsumableTrackerAddon:ShowSettingsDropdownMenu()
     local function InitMenu(_, level)
         if level == 2 and UIDROPDOWNMENU_MENU_VALUE == "profiles" then
             addProfileMenuButtons(level)
+            return
+        end
+        -- Level 3: a profile's spec-assignment submenu (MENU_VALUE is that profile's key).
+        if level == 3 then
+            addSpecMenuButtons(level, UIDROPDOWNMENU_MENU_VALUE)
             return
         end
         if level ~= 1 then
@@ -2280,6 +2331,7 @@ local function initConfig()
             version = currentConfigVersion,
             mainVisibility = "always",
             lockTracker = false,
+            specProfiles = {},
             minimap = {
                 hide = false,
             },
@@ -3053,6 +3105,11 @@ function ConsumableTrackerAddon:OnInitialize()
 
     local folder = "Interface\\AddOns\\ConsumableTracker\\sounds\\"
 
+    -- Per-character spec -> profile assignments (1=primary, 2=secondary talent group).
+    if not ConsumableTrackerConfiguration.specProfiles then
+        ConsumableTrackerConfiguration.specProfiles = {}
+    end
+
     selectedUnappliedSettings = {
         hideInCombat = ConsumableTrackerConfiguration.hideInCombat,
         alarmSound = ConsumableTrackerConfiguration.alarmSound,
@@ -3546,8 +3603,24 @@ function ConsumableTrackerAddon:OnEnable()
     if not pcall(self.RegisterEvent, self, "CURSOR_CHANGED", "OnCursorChanged") then
         self:RegisterEvent("CURSOR_UPDATE", "OnCursorChanged")
     end
+    -- Dual-spec auto-switch. The event/API only exist where dual spec does (e.g. WotLK Classic);
+    -- pcall so registration is a no-op on Era/TBC where it's absent.
+    pcall(self.RegisterEvent, self, "ACTIVE_TALENT_GROUP_CHANGED")
     self:RegisterChatCommand("consumabletracker", "SlashCommand")
     self:RegisterChatCommand("ct", "SlashCommand")
+end
+
+-- The active talent group (spec) changed: switch to the profile bound to it for this character,
+-- if one is assigned and exists. SetProfile defers its secure rebuild in combat (see init).
+function ConsumableTrackerAddon:ACTIVE_TALENT_GROUP_CHANGED()
+    if type(GetActiveTalentGroup) ~= "function" then
+        return
+    end
+    local spec = GetActiveTalentGroup()
+    local key = ConsumableTrackerConfiguration.specProfiles[spec]
+    if key and self.db.profiles[key] and key ~= self.db:GetCurrentProfile() then
+        self.db:SetProfile(key)
+    end
 end
 
 -- Apply the buffered option selections to the live config and refresh. Returns false (and reverts

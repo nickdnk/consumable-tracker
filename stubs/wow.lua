@@ -311,6 +311,11 @@ function GetRealmName()
 end
 
 ---@return integer
+function GetActiveTalentGroup()
+    return 1
+end
+
+---@return integer
 function GetNumBindings()
     return 0
 end
