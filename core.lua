@@ -1498,7 +1498,7 @@ function ConsumableTrackerAddon:ShowSettingsDropdownMenu()
         UIDropDownMenu_AddButton(settings, level)
 
         local conf = UIDropDownMenu_CreateInfo()
-        conf.text = "Edit Configuration"
+        conf.text = "Advanced Configuration"
         conf.func = function()
             menuFrame:ClearAllPoints()
             menuFrame:SetParent(nil)
@@ -2624,7 +2624,7 @@ function ConsumableTrackerAddon:OnInitialize()
             tooltip:AddLine("")
             tooltip:AddLine(
                 string.format(
-                    "%s | Open consumable configuration",
+                    "%s | Open advanced config editor",
                     utils.EncapsulateStringInColor("Left-click", { r = 0, g = 1, b = 1 })
                 )
             )
@@ -2752,8 +2752,8 @@ function ConsumableTrackerAddon:OnInitialize()
                     showIds = {
                         order = 8,
                         type = "toggle",
-                        name = "Show IDs on Tooltip",
-                        desc = "Adds item and spell IDs to the game tooltip on hover.",
+                        name = "Show IDs & Spell Rank on Tooltip",
+                        desc = "Adds item and spell IDs, and the spell rank, to the game tooltip on hover.",
                         get = function()
                             return selectedUnappliedSettings.showIdOnTooltip
                         end,
@@ -3184,6 +3184,10 @@ GameTooltip:HookScript("OnTooltipSetSpell", function(self)
     end
     local _, id = self:GetSpell()
     if id then
+        local rank = GetSpellSubtext(id)
+        if rank and rank ~= "" then
+            self:AddLine(rank, 0.7, 0.7, 0.7)
+        end
         self:AddLine("Spell ID: " .. id, 0.5, 1, 0.5)
     end
 end)

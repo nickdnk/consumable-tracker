@@ -43,7 +43,6 @@ function ConsumableTrackerAddon:BuildDefaultConfig()
             strength = {
                 ns.mappedItems.JUJU_POWER,
                 ns.mappedItems.ELIXIR_OF_GIANTS,
-                ns.mappedItems.ROIDS,
             },
             ap = {
                 ns.mappedItems.JUJU_MIGHT,

@@ -212,6 +212,12 @@ function GetSpellInfo(spellId)
     return WowMockFixtures.spells[spellId]
 end
 
+---@param spellId integer
+---@return string?
+function GetSpellSubtext(spellId)
+    return nil
+end
+
 ---@param id integer|string
 ---@return string?, string?, integer?, integer?, integer?, string?, string?, integer?, string?, integer?
 function GetItemInfo(id)

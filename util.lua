@@ -783,7 +783,7 @@ ns.mappedItems = {
     ["RUNN_TUM_TUBER_SURPRISE"] = 18254,
     ["MIGHTFISH_STEAK"] = 13934,
 
-    ['BOPPING_APPLE'] = 20516,
+    ["BOPPING_APPLE"] = 20516,
 
     -- TBC food
     ["BAT_BITES"] = 27636,
