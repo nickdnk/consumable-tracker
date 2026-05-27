@@ -30,21 +30,29 @@ L.STATE_HIDDEN = "Hidden"
 L.STATE_CLICKABLE = "Clickable"
 L.STATE_NOT_CLICKABLE = "Not clickable"
 
+-- Empty-config hint
+L.EMPTY_CONFIG_HINT = "Configuration is empty. Enable edit mode to drag items or spells into your config."
+
 -- Drop zones
 L.DROPZONE_LABEL = "Drop item or spell to track"
-L.DROPZONE_HOVER = "Drop to add"
+L.DROPZONE_HOVER = "Drop here to add"
 L.MAINHAND = "Main-hand"
 L.OFFHAND = "Off-hand"
 
 -- New-profile popup
 L.NEW_PROFILE = "Create new profile"
 L.NEW_PROFILE_PROMPT = "New profile name:"
+L.SEED_LABEL = "Initial contents:"
+L.SEED_COPY = "Copy current profile"
+L.SEED_DEFAULTS = "Create from class defaults"
+L.SEED_BLANK = "Blank profile"
 
 -- Combat / state messages
 L.ERR_SWITCH_PROFILE_COMBAT = "Cannot switch profiles in combat."
 L.ERR_COLLAPSE_COMBAT = "Cannot toggle collapse in combat."
 L.ERR_EDIT_COMBAT = "Cannot toggle edit mode in combat."
 L.ERR_CONFIG_OPEN_EDIT = "Close the configuration window before entering edit mode."
+L.ERR_PROFILE_DIALOG_OPEN = "Close the new-profile dialog first."
 L.ERR_UPDATE_COMBAT = "Cannot update configuration in combat."
 L.ERR_RESET_COMBAT = "Cannot reset configuration in combat."
 L.ERR_SHOWHIDE_COMBAT = "Cannot show or hide in combat."
@@ -197,7 +205,7 @@ L.ROW_THORNS = "Thorns"
 L.ROW_OMEN = "Omen of Clarity"
 
 -- ===== Validator messages (config-syntax keywords stay literal) =====
-L.VERR_EMPTY_CONFIG = "Configuration must be non-empty table."
+L.VERR_EMPTY_CONFIG = "Configuration must be a table."
 L.VERR_NOT_SEQUENCE = "Your configuration must be a LUA sequence, not a key-value object."
 L.VERR_NOT_TABLE = "Buff at index %d is not a table."
 L.VERR_NAME_REQUIRED = "Buff at index %d must have non-empty 'name' property of type string."

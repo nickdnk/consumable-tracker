@@ -132,6 +132,11 @@ function ConsumableTrackerAddon:OpenSettings()
         return
     end
 
+    if ConsumableTrackerAddon:IsNewProfileDialogOpen() then
+        ConsumableTrackerAddon:Print(L.ERR_PROFILE_DIALOG_OPEN)
+        return
+    end
+
     if ConsumableTrackerAddon:IsEditModeActive() then
         ConsumableTrackerAddon:ToggleEditMode()
     end

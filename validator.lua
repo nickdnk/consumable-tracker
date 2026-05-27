@@ -32,7 +32,7 @@ function ns.Validator.Validate(ignoreItemError, config)
     end
 
     local function validateRootShape()
-        if type(config) ~= "table" or #config == 0 then
+        if type(config) ~= "table" then
             return 2, L.VERR_EMPTY_CONFIG
         end
         local dictCount, dictionaryError = 0, false

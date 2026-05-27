@@ -16,9 +16,11 @@ local utils = ns.utils
 --- settings, the window position, and protection state stay per-character (not profiled).
 ---@class CTProfile
 ---@field trackedBuffs BuffConfig[]
+---@field owner string? @UnitGUID of the character that created this profile; filters the in-addon dropdown
 
 ---@class AceDBObject
 ---@field profile CTProfile
+---@field profiles table<string, CTProfile>
 ---@field char table
 ---@field global table
 ---@field SetProfile fun(self: AceDBObject, name: string)
@@ -135,15 +137,19 @@ end
 ---@class UIElements
 ---@field mainConsumablesContainer Frame
 ---@field buffContainer Frame
+---@field emptyMessage FontString
 ---@field dropZone Frame
 ---@field enchantDropZone Frame
 ---@field editButtonTexture Texture
+---@field editGlow Texture
+---@field editGlowAnim AnimationGroup
 ---@field optionsFrame Frame?
 ---@field optionsFrameId integer?
 ---@field minimizeButtonTexture Texture
 ---@field resizeButton Button
 ---@field headerRow Frame
 ---@field profileButton ProfileButton
+---@field newProfileDialog Frame?
 
 ---@class CurrentConfiguration
 ---@field alarmSound string
@@ -867,6 +873,7 @@ local function setBuffContainerSize()
 
     if ConsumableTrackerConfiguration.collapsed then
         frames.minimizeButtonTexture:SetTexture("Interface\\ChatFrame\\UI-ChatIcon-ScrollUp-Up")
+        frames.emptyMessage:Hide()
         frames.buffContainer:ClearAllPoints()
         frames.buffContainer:SetHeight(0)
         frames.mainConsumablesContainer:SetHeight(frames.headerRow:GetHeight())
@@ -876,6 +883,7 @@ local function setBuffContainerSize()
         frames.minimizeButtonTexture:SetTexture("Interface\\ChatFrame\\UI-ChatIcon-ScrollDown-Up")
 
         if #ConsumableTrackerAddon.addonState.resolvedConfiguration > 0 then
+            frames.emptyMessage:Hide()
             local height, hideActive = 0, ConsumableTrackerConfiguration.onlyShowMissingOrWarning
             for index, v in ipairs(ConsumableTrackerAddon.addonState.resolvedConfiguration) do
                 local wrapper = ConsumableTrackerAddon.addonState.bars[index]
@@ -913,7 +921,20 @@ local function setBuffContainerSize()
             frames.buffContainer:SetHeight(height)
             frames.buffContainer:SetPoint("TOPLEFT", frames.headerRow, "BOTTOMLEFT")
             frames.buffContainer:SetPoint("BOTTOMRIGHT", frames.mainConsumablesContainer, "BOTTOMRIGHT")
+        elseif ConsumableTrackerAddon.addonState.didLoad then
+            -- Settled on an empty config: show the centered hint at a fixed, message-friendly height.
+            -- Gated on didLoad so it doesn't flash during the initial item-fetch/retry window, where
+            -- the config is transiently empty before the first successful load.
+            local emptyHeight = 56
+            frames.emptyMessage:Show()
+            frames.buffContainer:ClearAllPoints()
+            frames.buffContainer:SetPoint("TOPLEFT", frames.headerRow, "BOTTOMLEFT")
+            frames.buffContainer:SetPoint("RIGHT", frames.mainConsumablesContainer, "RIGHT")
+            frames.buffContainer:SetHeight(emptyHeight)
+            frames.mainConsumablesContainer:SetHeight(frames.headerRow:GetHeight() + emptyHeight)
         else
+            -- Not loaded yet: header only, no hint.
+            frames.emptyMessage:Hide()
             frames.mainConsumablesContainer:SetHeight(frames.headerRow:GetHeight())
         end
         frames.buffContainer:SetClipsChildren(false)
@@ -1272,7 +1293,6 @@ local function refreshProfileButton()
         return
     end
     btn.text:SetText(ConsumableTrackerAddon.db:GetCurrentProfile())
-    btn:SetWidth(btn.text:GetStringWidth() + 4)
 end
 ConsumableTrackerAddon.refreshProfileButton = refreshProfileButton
 
@@ -1375,12 +1395,13 @@ local function buildMainContainers()
     ---@class ProfileButton : Button
     ---@field text FontString
     local profileButton = CreateFrame("Button", nil, headerRow)
-    profileButton:SetHeight(16)
-    profileButton:SetPoint("RIGHT", buttonFrame, "LEFT", -5, 0)
-    local profileText = profileButton:CreateFontString(nil, "OVERLAY")
+    local profileText = headerRow:CreateFontString(nil, "OVERLAY")
     profileText:SetFont(utils.NotoSans, 8)
     profileText:SetTextColor(0.6, 0.8, 1)
-    profileText:SetPoint("RIGHT")
+    profileText:SetPoint("RIGHT", buttonFrame, "LEFT", -5, 0)
+    -- Button tracks the label's rect, so the whole profile name is clickable regardless
+    -- of its width (no reliance on GetStringWidth, which is 0 before first layout).
+    profileButton:SetAllPoints(profileText)
     profileButton.text = profileText
     profileButton:SetScript("OnClick", function()
         ConsumableTrackerAddon:ShowProfileMenu(profileButton)
@@ -1455,10 +1476,38 @@ local function buildMainContainers()
     editTexture:SetTexture("Interface\\Icons\\INV_Misc_Note_05")
     editTexture:SetAllPoints(editButton)
 
+    -- "Active spell" style glowing border, shown only in edit mode (see refreshEditMode).
+    local editGlow = editButton:CreateTexture(nil, "OVERLAY")
+    editGlow:SetTexture("Interface\\SpellActivationOverlay\\IconAlert")
+    editGlow:SetTexCoord(0.00781250, 0.50781250, 0.27734375, 0.52734375)
+    editGlow:SetBlendMode("ADD")
+    editGlow:SetPoint("TOPLEFT", editButton, "TOPLEFT", -4, 4)
+    editGlow:SetPoint("BOTTOMRIGHT", editButton, "BOTTOMRIGHT", 4, -4)
+    editGlow:Hide()
+
+    local editGlowAnim = editGlow:CreateAnimationGroup()
+    editGlowAnim:SetLooping("BOUNCE")
+    local editGlowPulse = editGlowAnim:CreateAnimation("Alpha")
+    editGlowPulse:SetFromAlpha(1)
+    editGlowPulse:SetToAlpha(0.3)
+    editGlowPulse:SetDuration(0.6)
+    editGlowPulse:SetSmoothing("IN_OUT")
+
     local buffContainer = CreateFrame("Frame", nil, mainConsumablesContainer, "BackdropTemplate")
     buffContainer:SetBackdrop({ bgFile = "Interface/Tooltips/UI-Tooltip-Background" })
     buffContainer:SetBackdropColor(0, 0, 0, 0.8)
     resizeButton:SetFrameLevel(buffContainer:GetFrameLevel() + 3)
+
+    -- Centered hint shown when the profile has no rows (see setBuffContainerSize's empty branch).
+    local emptyMessage = buffContainer:CreateFontString(nil, "OVERLAY")
+    emptyMessage:SetFont(utils.NotoSans, 10)
+    emptyMessage:SetTextColor(0.8, 0.8, 0.8)
+    emptyMessage:SetJustifyH("CENTER")
+    emptyMessage:SetJustifyV("MIDDLE")
+    emptyMessage:SetPoint("TOPLEFT", buffContainer, "TOPLEFT", 8, -6)
+    emptyMessage:SetPoint("BOTTOMRIGHT", buffContainer, "BOTTOMRIGHT", -8, 6)
+    emptyMessage:SetText(L.EMPTY_CONFIG_HINT)
+    emptyMessage:Hide()
 
     -- Drop target shown only while the cursor holds an item/spell (see OnCursorChanged).
     -- Anchored below the container so it never disturbs the normal sized layout.
@@ -1513,12 +1562,15 @@ local function buildMainContainers()
     return {
         mainConsumablesContainer = mainConsumablesContainer,
         buffContainer = buffContainer,
+        emptyMessage = emptyMessage,
         dropZone = dropZone,
         enchantDropZone = enchantDropZone,
         headerRow = headerRow,
         minimizeButtonTexture = minimizeTexture,
         resizeButton = resizeButton,
         editButtonTexture = editTexture,
+        editGlow = editGlow,
+        editGlowAnim = editGlowAnim,
         profileButton = profileButton,
     }
 end
@@ -1534,21 +1586,28 @@ function ConsumableTrackerAddon:ShowProfileMenu(anchor)
             return
         end
         local current = ConsumableTrackerAddon.db:GetCurrentProfile()
+        local myGUID = UnitGUID("player")
         local profiles = ConsumableTrackerAddon.db:GetProfiles()
         table.sort(profiles)
         for _, profileName in ipairs(profiles) do
-            local info = UIDropDownMenu_CreateInfo()
-            info.text = profileName
-            info.checked = profileName == current
-            info.func = function()
-                if InCombatLockdown() then
-                    ConsumableTrackerAddon:Print(L.ERR_SWITCH_PROFILE_COMBAT)
-                elseif profileName ~= current then
-                    ConsumableTrackerAddon.db:SetProfile(profileName)
+            -- Only this character's own profiles (plus the active one and legacy unowned ones).
+            -- The full list lives in the AceDBOptions panel for cross-character copying.
+            local owner = ConsumableTrackerAddon.db.profiles[profileName]
+                and ConsumableTrackerAddon.db.profiles[profileName].owner
+            if profileName == current or owner == nil or owner == myGUID then
+                local info = UIDropDownMenu_CreateInfo()
+                info.text = profileName
+                info.checked = profileName == current
+                info.func = function()
+                    if InCombatLockdown() then
+                        ConsumableTrackerAddon:Print(L.ERR_SWITCH_PROFILE_COMBAT)
+                    elseif profileName ~= current then
+                        ConsumableTrackerAddon.db:SetProfile(profileName)
+                    end
+                    CloseDropDownMenus()
                 end
-                CloseDropDownMenus()
+                UIDropDownMenu_AddButton(info, level)
             end
-            UIDropDownMenu_AddButton(info, level)
         end
 
         local newProfile = UIDropDownMenu_CreateInfo()
@@ -1557,7 +1616,7 @@ function ConsumableTrackerAddon:ShowProfileMenu(anchor)
         newProfile.notCheckable = true
         newProfile.func = function()
             CloseDropDownMenus()
-            StaticPopup_Show("CONSUMABLETRACKER_NEW_PROFILE")
+            ConsumableTrackerAddon:ShowNewProfileDialog()
         end
         UIDropDownMenu_AddButton(newProfile, level)
     end
@@ -2214,6 +2273,11 @@ function ConsumableTrackerAddon:PLAYER_REGEN_DISABLED()
         ConsumableTrackerAddon.refreshEditMode()
     end
 
+    -- Profiles can't be switched in combat, so close the new-profile modal if it's open.
+    if self.frames.newProfileDialog then
+        self.frames.newProfileDialog:Hide()
+    end
+
     pollEnchants()
 
     if not InCombatLockdown() then
@@ -2314,6 +2378,14 @@ local function refreshEditMode()
     if frames.editButtonTexture then
         frames.editButtonTexture:SetDesaturated(not edit)
     end
+    if frames.editGlow then
+        frames.editGlow:SetShown(edit)
+        if edit then
+            frames.editGlowAnim:Play()
+        else
+            frames.editGlowAnim:Stop()
+        end
+    end
 
     -- Plain bottom zone visible throughout edit mode; OnCursorChanged swaps in the enchant
     -- zone while an enchant/imbue is held.
@@ -2365,12 +2437,184 @@ local function reopenRowFoldout(rowIndex)
     end
 end
 
+---@return boolean
+function ConsumableTrackerAddon:IsNewProfileDialogOpen()
+    local dialog = self.frames and self.frames.newProfileDialog
+    return dialog ~= nil and dialog:IsShown()
+end
+
+-- Source options for a new profile, in menu order. The `seed` value is read in submit() and
+-- handed to ReloadActiveProfile via pendingProfileSeed: "copy" deep-copies the current profile,
+-- "defaults" (nil seed) builds the class default, "blank" starts empty.
+local NEW_PROFILE_SEEDS = {
+    { seed = "copy", label = L.SEED_COPY },
+    { seed = "defaults", label = L.SEED_DEFAULTS },
+    { seed = "blank", label = L.SEED_BLANK },
+}
+local DEFAULT_PROFILE_SEED = "copy"
+
+-- Custom modal to name a new profile. Built once, reused. Replaces a StaticPopup so we control
+-- the height/layout and make it draggable. Opening it exits edit mode; while it is open the user
+-- cannot enter edit mode or open the advanced config (guarded in those paths). The seed dropdown
+-- chooses how the profile is populated (see NEW_PROFILE_SEEDS / ReloadActiveProfile).
+function ConsumableTrackerAddon:ShowNewProfileDialog()
+    if InCombatLockdown() then
+        self:Print(L.ERR_SWITCH_PROFILE_COMBAT)
+        return
+    end
+    if self:IsEditModeActive() then
+        self:ToggleEditMode()
+    end
+
+    local dialog = self.frames.newProfileDialog
+    if not dialog then
+        dialog = CreateFrame("Frame", nil, UIParent, "BackdropTemplate")
+        dialog:SetSize(320, 184)
+        dialog:SetPoint("CENTER")
+        dialog:SetFrameStrata("FULLSCREEN_DIALOG")
+        dialog:SetToplevel(true)
+        dialog:SetClampedToScreen(true)
+        dialog:SetBackdrop({
+            bgFile = "Interface/Tooltips/UI-Tooltip-Background",
+            edgeFile = "Interface/Tooltips/UI-Tooltip-Border",
+            tile = true,
+            tileSize = 16,
+            edgeSize = 16,
+            insets = { left = 4, right = 4, top = 4, bottom = 4 },
+        })
+        dialog:SetBackdropColor(0, 0, 0, 0.95)
+        dialog:EnableMouse(true)
+        dialog:SetMovable(true)
+        dialog:RegisterForDrag("LeftButton")
+        dialog:SetScript("OnDragStart", dialog.StartMoving)
+        dialog:SetScript("OnDragStop", dialog.StopMovingOrSizing)
+
+        local title = dialog:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+        title:SetPoint("TOP", 0, -18)
+        title:SetText(L.NEW_PROFILE_PROMPT)
+
+        local editBox = CreateFrame("EditBox", nil, dialog, "InputBoxTemplate")
+        editBox:SetSize(270, 20)
+        editBox:SetPoint("TOP", title, "BOTTOM", 0, -12)
+        editBox:SetAutoFocus(true)
+        editBox:SetMaxLetters(64)
+
+        local seedLabel = dialog:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+        seedLabel:SetPoint("TOPLEFT", editBox, "BOTTOMLEFT", 0, -12)
+        seedLabel:SetText(L.SEED_LABEL)
+
+        local selectedSeed = DEFAULT_PROFILE_SEED
+        local seedDropdown = CreateFrame("Frame", "ConsumableTrackerNewProfileSeed", dialog, "UIDropDownMenuTemplate")
+        seedDropdown:SetPoint("TOPLEFT", seedLabel, "BOTTOMLEFT", -16, -4)
+
+        local function seedLabel(seed)
+            for _, opt in ipairs(NEW_PROFILE_SEEDS) do
+                if opt.seed == seed then
+                    return opt.label
+                end
+            end
+        end
+        -- Reflect the current choice on the closed dropdown. SetText is explicit because
+        -- SetSelectedValue can't resolve a label before the menu's buttons are first built
+        -- (it would otherwise show "Custom").
+        local function showSelected()
+            UIDropDownMenu_SetSelectedValue(seedDropdown, selectedSeed)
+            UIDropDownMenu_SetText(seedDropdown, seedLabel(selectedSeed))
+        end
+
+        UIDropDownMenu_SetWidth(seedDropdown, 250)
+        UIDropDownMenu_Initialize(seedDropdown, function()
+            for _, opt in ipairs(NEW_PROFILE_SEEDS) do
+                local info = UIDropDownMenu_CreateInfo()
+                info.text = opt.label
+                info.value = opt.seed
+                info.checked = opt.seed == selectedSeed
+                info.func = function()
+                    selectedSeed = opt.seed
+                    showSelected()
+                    CloseDropDownMenus()
+                end
+                UIDropDownMenu_AddButton(info)
+            end
+        end)
+        showSelected()
+
+        local function submit()
+            local name = editBox:GetText()
+            if name and name ~= "" and not InCombatLockdown() then
+                -- Only seed when actually creating a new profile; typing an existing name is a
+                -- plain switch and must not clobber that profile's config.
+                local exists = false
+                for _, existing in ipairs(ConsumableTrackerAddon.db:GetProfiles()) do
+                    if existing == name then
+                        exists = true
+                        break
+                    end
+                end
+                if exists then
+                    ConsumableTrackerAddon.pendingProfileSeed = nil
+                elseif selectedSeed == "copy" then
+                    ConsumableTrackerAddon.pendingProfileSeed =
+                        ns.Pure.DeepCopy(ConsumableTrackerAddon.db.profile.trackedBuffs)
+                else
+                    -- "blank" or "defaults" sentinel; applied authoritatively in ReloadActiveProfile.
+                    ConsumableTrackerAddon.pendingProfileSeed = selectedSeed
+                end
+                ConsumableTrackerAddon.db:SetProfile(name)
+            end
+            dialog:Hide()
+        end
+
+        local accept = CreateFrame("Button", nil, dialog, "UIPanelButtonTemplate")
+        accept:SetSize(120, 22)
+        accept:SetPoint("BOTTOMRIGHT", dialog, "BOTTOM", -5, 16)
+        accept:SetText(ACCEPT)
+        accept:SetScript("OnClick", submit)
+
+        local cancel = CreateFrame("Button", nil, dialog, "UIPanelButtonTemplate")
+        cancel:SetSize(120, 22)
+        cancel:SetPoint("BOTTOMLEFT", dialog, "BOTTOM", 5, 16)
+        cancel:SetText(CANCEL)
+        cancel:SetScript("OnClick", function()
+            dialog:Hide()
+        end)
+
+        editBox:SetScript("OnEnterPressed", submit)
+        editBox:SetScript("OnEscapePressed", function()
+            dialog:Hide()
+        end)
+
+        dialog:EnableKeyboard(true)
+        dialog:SetScript("OnKeyDown", function(s, key)
+            if key == "ESCAPE" then
+                dialog:Hide()
+            end
+            if not InCombatLockdown() then
+                s:SetPropagateKeyboardInput(key ~= "ESCAPE")
+            end
+        end)
+        dialog:SetScript("OnShow", function()
+            selectedSeed = DEFAULT_PROFILE_SEED
+            showSelected()
+            editBox:SetText("")
+            editBox:SetFocus()
+        end)
+
+        self.frames.newProfileDialog = dialog
+    end
+    dialog:Show()
+end
+
 -- Toggle edit mode (header button). Edit mode also drives the show/hide selection: all rows
 -- are shown with their checkboxes while active. Selection changes persist immediately (see
 -- the checkbox OnClick), as do add/remove/reorder, so there is nothing to flush on exit.
 function ConsumableTrackerAddon:ToggleEditMode()
     if InCombatLockdown() then
         self:Print(L.ERR_EDIT_COMBAT)
+        return
+    end
+    if not editModeActive and self:IsNewProfileDialogOpen() then
+        self:Print(L.ERR_PROFILE_DIALOG_OPEN)
         return
     end
     if not editModeActive and self:IsConfigOpen() then
@@ -2666,8 +2910,27 @@ end
 -- tracked-buff config, so we ensure it exists then reload. Rebuilding secure frames must wait
 -- for combat to end.
 function ConsumableTrackerAddon:ReloadActiveProfile()
-    if not self.db.profile.trackedBuffs then
+    -- The create dialog sets pendingProfileSeed for a brand-new profile and it wins authoritatively
+    -- (the dialog already guards against overwriting an existing profile): "blank" = empty, a table
+    -- = a copy of another profile, "defaults" = class defaults. With no pending seed this is a plain
+    -- profile switch; only seed defaults if the profile somehow has no config yet. One-shot flag.
+    local seed = self.pendingProfileSeed
+    self.pendingProfileSeed = nil
+    if seed == "blank" then
+        self.db.profile.trackedBuffs = {}
+    elseif type(seed) == "table" then
+        self.db.profile.trackedBuffs = seed
+    elseif seed == "defaults" then
         self.db.profile.trackedBuffs = self:BuildDefaultConfig()
+    elseif not self.db.profile.trackedBuffs then
+        self.db.profile.trackedBuffs = self:BuildDefaultConfig()
+    end
+    -- Stamp the creating character once. The in-addon dropdown shows only profiles this character
+    -- owns (or legacy unowned ones); the AceDBOptions panel still lists every profile, so a setup
+    -- can be copied across characters there. Claim-once means activating someone else's profile via
+    -- that panel does not steal it from their dropdown.
+    if not self.db.profile.owner then
+        self.db.profile.owner = UnitGUID("player")
     end
     if InCombatLockdown() then
         self.addonState.initAfterCombatEnds = true
@@ -2699,8 +2962,10 @@ function ConsumableTrackerAddon:OnInitialize()
 
     ConsumableTrackerAddon:resetState()
 
-    -- Profiles store only the tracked-buff config. Account-wide saved var so profiles can be
-    -- shared across characters; each character starts on its own (name-keyed) profile.
+    -- Profiles store the tracked-buff config plus an `owner` charKey stamp (see ReloadActiveProfile).
+    -- Account-wide saved var so the AceDBOptions panel can see every profile (to copy one character's
+    -- setup onto another), while the in-addon header dropdown filters to this character's own profiles
+    -- by that stamp (see ShowProfileMenu). Each character starts on its own (name-keyed) profile.
     ---@type AceDBObject
     self.db = LibStub("AceDB-3.0"):New("ConsumableTrackerProfiles", { profile = {} })
     self.db.RegisterCallback(self, "OnProfileChanged", "ReloadActiveProfile")
@@ -3211,30 +3476,6 @@ function ConsumableTrackerAddon:OnInitialize()
     determineVisibility()
 
     refreshProfileButton()
-
-    -- Popup to name a new profile; SetProfile creates it, then ReloadActiveProfile seeds it.
-    StaticPopupDialogs["CONSUMABLETRACKER_NEW_PROFILE"] = {
-        text = L.NEW_PROFILE_PROMPT,
-        button1 = ACCEPT,
-        button2 = CANCEL,
-        hasEditBox = true,
-        OnAccept = function(popup)
-            local name = popup.editBox:GetText()
-            if name and name ~= "" and not InCombatLockdown() then
-                ConsumableTrackerAddon.db:SetProfile(name)
-            end
-        end,
-        EditBoxOnEnterPressed = function(editBox)
-            local name = editBox:GetText()
-            if name and name ~= "" and not InCombatLockdown() then
-                ConsumableTrackerAddon.db:SetProfile(name)
-            end
-            editBox:GetParent():Hide()
-        end,
-        timeout = 0,
-        whileDead = true,
-        hideOnEscape = true,
-    }
 end
 
 function ConsumableTrackerAddon:OnEnable()

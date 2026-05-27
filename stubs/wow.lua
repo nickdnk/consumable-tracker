@@ -87,6 +87,22 @@
 ---@field SetTexture fun(self:Texture, path:string|integer)
 ---@field SetColorTexture fun(self:Texture, r:number, g:number, b:number, a:number?)
 ---@field SetDesaturated fun(self:Texture, on:boolean)
+---@field SetShown fun(self:Texture, shown:boolean)
+---@field SetTexCoord fun(self:Texture, left:number, right:number, top:number, bottom:number)
+---@field SetBlendMode fun(self:Texture, mode:string)
+---@field CreateAnimationGroup fun(self:Texture, name:string?, template:string?):AnimationGroup
+
+---@class AnimationGroup
+---@field SetLooping fun(self:AnimationGroup, mode:string)
+---@field CreateAnimation fun(self:AnimationGroup, type:string, name:string?, template:string?):Animation
+---@field Play fun(self:AnimationGroup)
+---@field Stop fun(self:AnimationGroup)
+
+---@class Animation
+---@field SetFromAlpha fun(self:Animation, a:number)
+---@field SetToAlpha fun(self:Animation, a:number)
+---@field SetDuration fun(self:Animation, d:number)
+---@field SetSmoothing fun(self:Animation, mode:string)
 
 ---@class FontString : Region
 ---@field SetText fun(self:FontString, text:string)
@@ -94,6 +110,7 @@
 ---@field SetTextColor fun(self:FontString, r:number, g:number, b:number, a:number?)
 ---@field SetFont fun(self:FontString, font:string, size:number, flags:string?)
 ---@field SetJustifyH fun(self:FontString, just:string)
+---@field SetJustifyV fun(self:FontString, just:string)
 ---@field GetStringWidth fun(self:FontString):number
 ---@field SetShadowOffset fun(self:FontString, x:number, y:number)
 ---@field SetShadowColor fun(self:FontString, r:number, g:number, b:number, a:number?)
@@ -341,6 +358,19 @@ function UIDropDownMenu_Initialize(frame, init, displayMode) end
 function ToggleDropDownMenu(level, value, dropdownFrame, anchorName, x, y) end
 
 function CloseDropDownMenus() end
+
+---@param frame Frame
+---@param width number
+---@param padding number?
+function UIDropDownMenu_SetWidth(frame, width, padding) end
+
+---@param frame Frame
+---@param text string
+function UIDropDownMenu_SetText(frame, text) end
+
+---@param frame Frame
+---@param value any
+function UIDropDownMenu_SetSelectedValue(frame, value) end
 
 ---@param which string
 function StaticPopup_Show(which) end
