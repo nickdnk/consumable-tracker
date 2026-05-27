@@ -2572,16 +2572,16 @@ function ConsumableTrackerAddon:ShowManageConfigsDialog()
     local frame = AceGUI:Create("Frame")
     frame:SetTitle(L.MANAGE_PROFILES)
     frame:SetLayout("Fill") -- single child (the scroll) fills the window
-    frame:SetWidth(420)
-    frame:SetHeight(380)
+    frame:SetWidth(520)
+    frame:SetHeight(420)
     -- Clamp how far the window can be resized (width and height). SetResizeBounds on newer clients,
     -- SetMinResize/SetMaxResize on Classic/TBC.
     local f = frame.frame
     if f.SetResizeBounds then
-        f:SetResizeBounds(320, 240, 600, 640)
+        f:SetResizeBounds(480, 280, 700, 700)
     else
-        f:SetMinResize(320, 240)
-        f:SetMaxResize(600, 640)
+        f:SetMinResize(480, 280)
+        f:SetMaxResize(700, 700)
     end
     self.frames.manageWidget = frame
     frame:SetCallback("OnClose", function()
@@ -2652,6 +2652,7 @@ function ConsumableTrackerAddon:ShowManageConfigsDialog()
             local name = nameBox:GetText()
             name = name and name:gsub("^%s+", ""):gsub("%s+$", "") or ""
             if name ~= "" then
+                PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON)
                 ConsumableTrackerAddon:CreateConfig(name, selectedSeed)
                 refresh()
             end
@@ -2681,6 +2682,7 @@ function ConsumableTrackerAddon:ShowManageConfigsDialog()
             toggle:SetWidth(44)
             toggle:SetValue(p.specProfiles[spec] == id)
             toggle:SetCallback("OnValueChanged", function()
+                PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON)
                 ConsumableTrackerAddon:AssignSpecProfile(spec, id)
                 refresh()
             end)
@@ -2693,21 +2695,27 @@ function ConsumableTrackerAddon:ShowManageConfigsDialog()
             row:AddChild(toggle)
         end
 
-        -- Clickable arrow icon (reusing the buff-container reorder textures). Desaturated + no-op at
-        -- the clamp ends; MoveConfig clamps anyway.
-        local function arrow(row, texture, enabled, delta, id)
+        -- Clickable arrow icon (reusing the buff-container reorder textures), with a hover highlight
+        -- and click sound. Desaturated + no-op at the clamp ends; MoveConfig clamps anyway.
+        local function arrow(parent, texture, enabled, delta, id)
             local icon = AceGUI:Create("Icon")
             icon:SetImage(texture)
-            icon:SetImageSize(18, 18)
-            icon:SetWidth(28)
+            icon:SetImageSize(16, 16)
+            icon:SetWidth(26)
             icon.image:SetDesaturated(not enabled)
+            if enabled then
+                icon.frame:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
+            else
+                icon.frame:SetHighlightTexture(nil)
+            end
             icon:SetCallback("OnClick", function()
                 if enabled then
+                    PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON)
                     ConsumableTrackerAddon:MoveConfig(id, delta)
                     refresh()
                 end
             end)
-            row:AddChild(icon)
+            parent:AddChild(icon)
         end
 
         -- Column headers (widths match the row widgets below).
@@ -2744,6 +2752,7 @@ function ConsumableTrackerAddon:ShowManageConfigsDialog()
             select:SetWidth(90)
             select:SetDisabled(id == p.active)
             select:SetCallback("OnClick", function()
+                PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON)
                 ConsumableTrackerAddon:SetActiveConfig(id)
                 refresh()
             end)
@@ -2771,13 +2780,19 @@ function ConsumableTrackerAddon:ShowManageConfigsDialog()
             del:SetWidth(80)
             del:SetDisabled(not canDelete)
             del:SetCallback("OnClick", function()
+                PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON)
                 ConsumableTrackerAddon:DeleteConfig(id)
                 refresh()
             end)
             row:AddChild(del)
 
-            arrow(row, "Interface\\ChatFrame\\UI-ChatIcon-ScrollUp-Up", index > 1, -1, id)
-            arrow(row, "Interface\\ChatFrame\\UI-ChatIcon-ScrollDown-Up", index < count, 1, id)
+            -- Up/down stacked vertically in the Order column.
+            local arrows = AceGUI:Create("SimpleGroup")
+            arrows:SetLayout("List")
+            arrows:SetWidth(30)
+            arrow(arrows, "Interface\\ChatFrame\\UI-ChatIcon-ScrollUp-Up", index > 1, -1, id)
+            arrow(arrows, "Interface\\ChatFrame\\UI-ChatIcon-ScrollDown-Up", index < count, 1, id)
+            row:AddChild(arrows)
 
             scroll:AddChild(row)
         end

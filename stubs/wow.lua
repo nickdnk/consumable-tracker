@@ -353,6 +353,17 @@ end
 ---@param channel string?
 function PlaySoundFile(path, channel) end
 
+---@param soundKitID integer
+---@param channel string?
+function PlaySound(soundKitID, channel) end
+
+-- Sound kit id table; real values come from the client. __index keeps lint/tests happy for any key.
+SOUNDKIT = setmetatable({}, {
+    __index = function()
+        return 0
+    end,
+})
+
 function GameTooltip_Hide() end
 
 ---@return table
