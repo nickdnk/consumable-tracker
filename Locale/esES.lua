@@ -37,6 +37,9 @@ L.OFFHAND = "Mano izquierda"
 L.NEW_PROFILE = "Crear nuevo perfil"
 L.MANAGE_PROFILES = "Gestionar perfiles"
 L.PROFILES = "Perfiles"
+L.MENU_SETTINGS = "Ajustes del addon"
+L.MENU_ADVANCED = "Configuración avanzada"
+L.DEFAULT_PROFILE = "Predeterminado"
 L.SPEC_PRIMARY = "Especialización principal"
 L.SPEC_SECONDARY = "Especialización secundaria"
 L.NEW_PROFILE_PROMPT = "Nombre del nuevo perfil:"
@@ -203,6 +206,10 @@ L.VERR_NAME_REQUIRED = "El buff en el índice %d debe tener una propiedad 'name'
 L.VERR_WARNING_INVALID =
     "El buff en el índice %d tiene una propiedad 'warning' no válida. Debe ser un número no negativo."
 L.VERR_CLICKABLE_INVALID = "El buff en el índice %d tiene una propiedad 'clickable' no válida. Debe ser un booleano."
+L.VERR_MINIMUM_INVALID =
+    "El buff en el índice %d tiene una propiedad 'minimum' no válida. Debe ser un número mayor que 0."
+L.VERR_MINIMUM_NO_ITEMS =
+    "El buff en el índice %d tiene una propiedad 'minimum' pero ninguna lista 'items'. 'minimum' solo se admite en filas de objetos."
 L.VERR_UNKNOWN_KEY =
     "El buff en el índice %d tiene una clave desconocida '%s'.\nLas claves admitidas son 'name', 'buffs', 'items', 'enchants', 'hidden', 'clickable', 'warning' y 'slot'."
 L.VERR_NEED_LIST = "El buff en el índice %d debe tener una propiedad 'buffs', 'enchants' o 'items' de tipo tabla."

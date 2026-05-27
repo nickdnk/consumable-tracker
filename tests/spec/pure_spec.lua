@@ -20,6 +20,7 @@ local Pure = ns.Pure
 
 local WARNING = ns.utils.ActiveBarWarningColor
 local NO_ITEM = ns.utils.NoItemColor
+local GREEN = ns.utils.ActiveBarColor
 
 describe("Pure.ShouldSkipConstraintUpdate", function()
     it("false when wrapper has never been configured (nil fields)", function()
@@ -180,6 +181,36 @@ describe("Pure.DetermineIconForNonActiveSpell", function()
         local icon, _, color = Pure.DetermineIconForNonActiveSpell(row)
         assert.equals(201, icon)
         assert.same(NO_ITEM, color)
+    end)
+
+    it("minimum met (count >= minimum): green color", function()
+        ---@type ResolvedRow
+        local row = {
+            isSelected = true,
+            isMissingOrBelowWarning = true,
+            clickable = true,
+            name = "Food",
+            totalItemCount = 5,
+            minimum = 5,
+            buffs = { itemBuff({ itemID = 1, name = "Bread", icon = 200, count = 5 }) },
+        }
+        local _, _, color = Pure.DetermineIconForNonActiveSpell(row)
+        assert.same(GREEN, color)
+    end)
+
+    it("minimum not met (0 < count < minimum): stays warning color", function()
+        ---@type ResolvedRow
+        local row = {
+            isSelected = true,
+            isMissingOrBelowWarning = true,
+            clickable = true,
+            name = "Food",
+            totalItemCount = 3,
+            minimum = 5,
+            buffs = { itemBuff({ itemID = 1, name = "Bread", icon = 200, count = 3 }) },
+        }
+        local _, _, color = Pure.DetermineIconForNonActiveSpell(row)
+        assert.same(WARNING, color)
     end)
 
     it("multi-spell row with no items: uses row name + first useable spell icon", function()

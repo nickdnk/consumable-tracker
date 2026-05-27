@@ -122,6 +122,34 @@ describe("Validator.Validate", function()
             assert.equals(2, code)
             assert.matches("'warning'", err)
         end)
+        it("rejects non-number minimum", function()
+            local code, _, err = Validate(false, {
+                { name = "X", items = { 16971 }, minimum = "5" },
+            })
+            assert.equals(2, code)
+            assert.matches("'minimum'", err)
+        end)
+        it("rejects minimum <= 0", function()
+            local code, _, err = Validate(false, {
+                { name = "X", items = { 16971 }, minimum = 0 },
+            })
+            assert.equals(2, code)
+            assert.matches("'minimum'", err)
+        end)
+        it("rejects minimum without items", function()
+            local code, _, err = Validate(false, {
+                { name = "X", buffs = { 19710 }, minimum = 5 },
+            })
+            assert.equals(2, code)
+            assert.matches("only supported for item rows", err)
+        end)
+        it("accepts a valid minimum and carries it to the resolved row", function()
+            local code, rows = Validate(false, {
+                { name = "X", items = { 16971 }, minimum = 5 },
+            })
+            assert.equals(0, code)
+            assert.equals(5, rows[1].minimum)
+        end)
     end)
 
     describe("slot", function()

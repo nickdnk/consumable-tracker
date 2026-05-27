@@ -33,6 +33,9 @@ L.OFFHAND = "Schildhand"
 L.NEW_PROFILE = "Neues Profil erstellen"
 L.MANAGE_PROFILES = "Profile verwalten"
 L.PROFILES = "Profile"
+L.MENU_SETTINGS = "Addon-Einstellungen"
+L.MENU_ADVANCED = "Erweiterte Konfiguration"
+L.DEFAULT_PROFILE = "Standard"
 L.SPEC_PRIMARY = "Primäre Spezialisierung"
 L.SPEC_SECONDARY = "Sekundäre Spezialisierung"
 L.NEW_PROFILE_PROMPT = "Name des neuen Profils:"
@@ -197,6 +200,10 @@ L.VERR_NAME_REQUIRED = "Buff bei Index %d muss eine nicht-leere 'name'-Eigenscha
 L.VERR_WARNING_INVALID =
     "Buff bei Index %d hat eine ungültige 'warning'-Eigenschaft. Muss eine nicht-negative Zahl sein."
 L.VERR_CLICKABLE_INVALID = "Buff bei Index %d hat eine ungültige 'clickable'-Eigenschaft. Muss ein Wahrheitswert sein."
+L.VERR_MINIMUM_INVALID =
+    "Buff bei Index %d hat eine ungültige 'minimum'-Eigenschaft. Muss eine Zahl größer als 0 sein."
+L.VERR_MINIMUM_NO_ITEMS =
+    "Buff bei Index %d hat eine 'minimum'-Eigenschaft, aber keine 'items'-Liste. 'minimum' wird nur für Gegenstandszeilen unterstützt."
 L.VERR_UNKNOWN_KEY =
     "Buff bei Index %d hat unbekannten Schlüssel '%s'.\nUnterstützte Schlüssel sind 'name', 'buffs', 'items', 'enchants', 'hidden', 'clickable', 'warning' und 'slot'."
 L.VERR_NEED_LIST = "Buff bei Index %d muss eine 'buffs'-, 'enchants'- oder 'items'-Eigenschaft vom Typ Tabelle haben."

@@ -232,6 +232,7 @@ end
 ---@field isSelected boolean
 ---@field isMissingOrBelowWarning boolean
 ---@field clickable boolean
+---@field minimum number? @items-only: count >= this colors the inactive row green
 
 ---- Types for raw config to persist, i.e. user input.
 ---@class BuffEnchant
@@ -252,6 +253,7 @@ end
 ---@field slot WeaponSlot|nil
 ---@field hidden boolean|nil
 ---@field clickable boolean|nil  -- defaults to true; when false, clicking an item prints an error instead of using it
+---@field minimum number|nil  -- items-only: when the row's count >= this, the inactive row is colored green
 ---@field enchant WeaponSlot|nil @deprecated  legacy field (config version < 2), migrated to `slot`
 ---- End user input
 
@@ -1743,7 +1745,7 @@ function ConsumableTrackerAddon:ShowSettingsDropdownMenu()
         UIDropDownMenu_AddButton(profiles, level)
 
         local settings = UIDropDownMenu_CreateInfo()
-        settings.text = "Addon Settings"
+        settings.text = L.MENU_SETTINGS
         settings.func = function()
             ConsumableTrackerAddon:OpenBlizzardSettings()
             menuFrame:ClearAllPoints()
@@ -1753,7 +1755,7 @@ function ConsumableTrackerAddon:ShowSettingsDropdownMenu()
         UIDropDownMenu_AddButton(settings, level)
 
         local conf = UIDropDownMenu_CreateInfo()
-        conf.text = "Advanced Configuration"
+        conf.text = L.MENU_ADVANCED
         conf.func = function()
             menuFrame:ClearAllPoints()
             menuFrame:SetParent(nil)
@@ -3048,7 +3050,11 @@ function ConsumableTrackerAddon:OnInitialize()
     -- setup onto another), while the in-addon header dropdown filters to this character's own profiles
     -- and shows just the display name. A fresh character starts on "Default - <character> - <realm>".
     ---@type AceDBObject
-    self.db = LibStub("AceDB-3.0"):New("ConsumableTrackerProfiles", { profile = {} }, "Default - " .. currentCharKey())
+    self.db = LibStub("AceDB-3.0"):New(
+        "ConsumableTrackerProfiles",
+        { profile = {} },
+        L.DEFAULT_PROFILE .. " - " .. currentCharKey()
+    )
     self.db.RegisterCallback(self, "OnProfileChanged", "ReloadActiveProfile")
     self.db.RegisterCallback(self, "OnProfileCopied", "ReloadActiveProfile")
     self.db.RegisterCallback(self, "OnProfileReset", "ReloadActiveProfile")

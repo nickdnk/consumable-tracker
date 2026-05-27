@@ -74,6 +74,7 @@ function ns.Validator.Validate(ignoreItemError, config)
                 and k ~= "hidden"
                 and k ~= "clickable"
                 and k ~= "items"
+                and k ~= "minimum"
             then
                 return 2, string.format(L.VERR_UNKNOWN_KEY, row, k)
             end
@@ -86,6 +87,15 @@ function ns.Validator.Validate(ignoreItemError, config)
         end
         if rowData.clickable ~= nil and type(rowData.clickable) ~= "boolean" then
             return 2, string.format(L.VERR_CLICKABLE_INVALID, row)
+        end
+        if rowData.minimum ~= nil then
+            -- 'minimum' is an item-count threshold, so it only applies to item rows.
+            if type(rowData.minimum) ~= "number" or rowData.minimum <= 0 then
+                return 2, string.format(L.VERR_MINIMUM_INVALID, row)
+            end
+            if type(rowData.items) ~= "table" then
+                return 2, string.format(L.VERR_MINIMUM_NO_ITEMS, row)
+            end
         end
         if type(rowData.buffs) ~= "table" and type(rowData.enchants) ~= "table" and type(rowData.items) ~= "table" then
             return 2, string.format(L.VERR_NEED_LIST, row)
@@ -363,6 +373,7 @@ function ns.Validator.Validate(ignoreItemError, config)
             isSelected = not rowData.hidden,
             isMissingOrBelowWarning = true,
             clickable = rowData.clickable ~= false,
+            minimum = rowData.minimum,
         }
 
         ---@cast iterateKey 'buffs'|'enchants'|'items'
