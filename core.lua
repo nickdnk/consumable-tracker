@@ -2639,18 +2639,22 @@ function ConsumableTrackerAddon:ShowManageConfigsDialog()
         row:AddChild(toggle)
     end
 
-    -- Small reorder arrow. Uses the scrollbar up/down button art, whose matching "-Highlight" glow
-    -- is shaped for the arrow (the square button highlight didn't fit). `base` is the texture stem,
-    -- e.g. "UI-ScrollBar-ScrollUpButton". Desaturated + no-op at the clamp ends.
-    local function arrow(parent, base, enabled, delta, id)
+    -- Small reorder arrow. The hover highlight is the arrow texture itself drawn with ADD blend, so
+    -- it brightens the arrow rather than overlaying a button-shaped glow. Desaturated + no-op at the
+    -- clamp ends.
+    local function arrow(parent, texture, enabled, delta, id)
         local icon = AceGUI:Create("Icon")
-        icon:SetImageSize(13, 13)
-        icon:SetWidth(16)
-        icon:SetHeight(14)
-        icon:SetImage("Interface\\Buttons\\" .. base .. "-Up")
+        icon:SetImageSize(16, 16)
+        icon:SetWidth(20)
+        icon:SetHeight(18)
+        icon:SetImage(texture)
         icon.image:SetDesaturated(not enabled)
         if enabled then
-            icon.frame:SetHighlightTexture("Interface\\Buttons\\" .. base .. "-Highlight")
+            icon.frame:SetHighlightTexture(texture)
+            local hl = icon.frame:GetHighlightTexture()
+            if hl then
+                hl:SetBlendMode("ADD")
+            end
         end
         icon:SetCallback("OnClick", function()
             if enabled then
@@ -2669,7 +2673,7 @@ function ConsumableTrackerAddon:ShowManageConfigsDialog()
         local count = #p.profiles
         local canDelete = count > 1
         -- Put the AceGUI status bar (bottom strip, left of the close button) to use.
-        frame:SetStatusText(string.format("%s  (%d)", activeEntry().name, count))
+        frame:SetStatusText(string.format(L.CURRENT_PROFILE, activeEntry().name) .. string.format("  (%d)", count))
 
         -- Create section.
         local create = AceGUI:Create("InlineGroup")
@@ -2727,7 +2731,7 @@ function ConsumableTrackerAddon:ShowManageConfigsDialog()
             headerLabel(header, "S", 44)
         end
         headerLabel(header, DELETE, 80)
-        headerLabel(header, L.COL_ORDER, 30)
+        headerLabel(header, L.COL_ORDER, 36)
         scroll:AddChild(header)
 
         for index, entry in ipairs(p.profiles) do
@@ -2777,10 +2781,10 @@ function ConsumableTrackerAddon:ShowManageConfigsDialog()
 
             local arrows = AceGUI:Create("SimpleGroup")
             arrows:SetLayout("List")
-            arrows:SetWidth(20)
-            arrows:SetHeight(30)
-            arrow(arrows, "UI-ScrollBar-ScrollUpButton", index > 1, -1, id)
-            arrow(arrows, "UI-ScrollBar-ScrollDownButton", index < count, 1, id)
+            arrows:SetWidth(24)
+            arrows:SetHeight(38)
+            arrow(arrows, "Interface\\ChatFrame\\UI-ChatIcon-ScrollUp-Up", index > 1, -1, id)
+            arrow(arrows, "Interface\\ChatFrame\\UI-ChatIcon-ScrollDown-Up", index < count, 1, id)
             row:AddChild(arrows)
 
             scroll:AddChild(row)
