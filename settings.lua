@@ -97,7 +97,7 @@ local function closeSettings(save)
             return
         end
         if configurationToSave then
-            ConsumableTrackerConfiguration.trackedBuffs = configurationToSave
+            ConsumableTrackerAddon.db.profile.trackedBuffs = configurationToSave
         end
         ConsumableTrackerAddon:LoadConfiguration(rowsToLoad)
     end
@@ -213,7 +213,7 @@ function ConsumableTrackerAddon:OpenSettings()
         mainConfigPanel,
         divider,
         mainConfigPanel,
-        utils.PrettyPrintTable(ConsumableTrackerConfiguration.trackedBuffs or {})
+        utils.PrettyPrintTable(ConsumableTrackerAddon.db.profile.trackedBuffs or {})
     )
 
     local configurationLabel = mainConfigPanel:CreateFontString(nil, "OVERLAY")

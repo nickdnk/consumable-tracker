@@ -94,6 +94,7 @@
 ---@field SetTextColor fun(self:FontString, r:number, g:number, b:number, a:number?)
 ---@field SetFont fun(self:FontString, font:string, size:number, flags:string?)
 ---@field SetJustifyH fun(self:FontString, just:string)
+---@field GetStringWidth fun(self:FontString):number
 ---@field SetShadowOffset fun(self:FontString, x:number, y:number)
 ---@field SetShadowColor fun(self:FontString, r:number, g:number, b:number, a:number?)
 
@@ -334,10 +335,22 @@ function UIDropDownMenu_Initialize(frame, init, displayMode) end
 ---@param level integer
 ---@param value any?
 ---@param dropdownFrame Frame?
----@param anchorName string?
+---@param anchorName string|Frame|nil
 ---@param x number?
 ---@param y number?
 function ToggleDropDownMenu(level, value, dropdownFrame, anchorName, x, y) end
+
+function CloseDropDownMenus() end
+
+---@param which string
+function StaticPopup_Show(which) end
+
+---@type table<string, table>
+StaticPopupDialogs = {}
+---@type string
+ACCEPT = "Accept"
+---@type string
+CANCEL = "Cancel"
 
 LibStub = nil ---@type any
 min = math.min

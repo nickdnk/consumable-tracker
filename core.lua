@@ -11,10 +11,25 @@ local selectedUnappliedSettings
 ---@type ConsumableTrackerUtils
 local utils = ns.utils
 
+--- Per-profile saved data. Profiles only carry the tracked-buff configuration; all other
+--- settings, the window position, and protection state stay per-character (not profiled).
+---@class CTProfile
+---@field trackedBuffs BuffConfig[]
+
+---@class AceDBObject
+---@field profile CTProfile
+---@field char table
+---@field global table
+---@field SetProfile fun(self: AceDBObject, name: string)
+---@field GetProfiles fun(self: AceDBObject, tbl?: string[]): string[], integer
+---@field GetCurrentProfile fun(self: AceDBObject): string
+---@field RegisterCallback fun(target: any, event: string, method: string|function)
+
 ---@class ConsumableTrackerAddon : AceAddon-3.0,AceEvent-3.0,AceConsole-3.0
 ---@field addonState ConsumableTrackerState
 ---@field protectionPots table<integer, ProtectionPotion>
 ---@field frames UIElements
+---@field db AceDBObject
 ConsumableTrackerAddon = LibStub("AceAddon-3.0"):NewAddon("ConsumableTracker", "AceEvent-3.0", "AceConsole-3.0")
 
 local spacing = 1 -- space between rows
@@ -127,6 +142,7 @@ end
 ---@field minimizeButtonTexture Texture
 ---@field resizeButton Button
 ---@field headerRow Frame
+---@field profileButton ProfileButton
 
 ---@class CurrentConfiguration
 ---@field alarmSound string
@@ -150,7 +166,7 @@ end
 -- The config state that should be persisted
 ---@class ConsumableTrackerConfiguration : CurrentConfiguration
 ---@field collapsed boolean
----@field trackedBuffs BuffConfig[]
+---@field trackedBuffs BuffConfig[]? @deprecated legacy single-config buffs; migrated into the active profile
 ---@field version integer
 ---@field minimap any
 
@@ -1248,6 +1264,17 @@ function ConsumableTrackerAddon:updateState(row, state)
     end
 end
 
+-- Update the header profile button label to the active profile name.
+local function refreshProfileButton()
+    local btn = ConsumableTrackerAddon.frames and ConsumableTrackerAddon.frames.profileButton
+    if not btn then
+        return
+    end
+    btn.text:SetText(ConsumableTrackerAddon.db:GetCurrentProfile())
+    btn:SetWidth(btn.text:GetStringWidth() + 4)
+end
+ConsumableTrackerAddon.refreshProfileButton = refreshProfileButton
+
 local function reanchorMainContainer()
     local mainConsumablesContainer = ConsumableTrackerAddon.frames.mainConsumablesContainer
     local parentCenterX, parentCenterY = mainConsumablesContainer:GetParent():GetCenter()
@@ -1342,6 +1369,28 @@ local function buildMainContainers()
     local buttonFrameTexture = buttonFrame:CreateTexture(nil, "BACKGROUND")
     buttonFrameTexture:SetAllPoints()
     buttonFrameTexture:SetColorTexture(0, 0, 0, 1)
+
+    -- Profile switcher: shows the active profile; click to swap (see ShowProfileMenu).
+    ---@class ProfileButton : Button
+    ---@field text FontString
+    local profileButton = CreateFrame("Button", nil, headerRow)
+    profileButton:SetHeight(16)
+    profileButton:SetPoint("RIGHT", buttonFrame, "LEFT", -5, 0)
+    local profileText = profileButton:CreateFontString(nil, "OVERLAY")
+    profileText:SetFont(utils.NotoSans, 8)
+    profileText:SetTextColor(0.6, 0.8, 1)
+    profileText:SetPoint("RIGHT")
+    profileButton.text = profileText
+    profileButton:SetScript("OnClick", function()
+        ConsumableTrackerAddon:ShowProfileMenu(profileButton)
+    end)
+    profileButton:SetScript("OnEnter", function()
+        GameTooltip:SetOwner(profileButton, "ANCHOR_TOP")
+        GameTooltip:SetText("Active profile", 1, 0.82, 0)
+        GameTooltip:AddLine("Click to switch or create a profile.", 0.8, 0.8, 0.8, true)
+        GameTooltip:Show()
+    end)
+    profileButton:SetScript("OnLeave", GameTooltip_Hide)
 
     local settingsBtn = CreateFrame("Button", nil, buttonFrame)
     settingsBtn:SetSize(15, 15)
@@ -1468,7 +1517,49 @@ local function buildMainContainers()
         minimizeButtonTexture = minimizeTexture,
         resizeButton = resizeButton,
         editButtonTexture = editTexture,
+        profileButton = profileButton,
     }
+end
+
+-- Header profile switcher: lists profiles (current checked) + "New profile...".
+---@param anchor Frame
+function ConsumableTrackerAddon:ShowProfileMenu(anchor)
+    local menuFrame = CreateFrame("Frame", "ConsumableTrackerProfileMenu", UIParent, "UIDropDownMenuTemplate")
+    ---@param _ any
+    ---@param level integer
+    local function InitMenu(_, level)
+        if level ~= 1 then
+            return
+        end
+        local current = ConsumableTrackerAddon.db:GetCurrentProfile()
+        local profiles = ConsumableTrackerAddon.db:GetProfiles()
+        table.sort(profiles)
+        for _, profileName in ipairs(profiles) do
+            local info = UIDropDownMenu_CreateInfo()
+            info.text = profileName
+            info.checked = profileName == current
+            info.func = function()
+                if InCombatLockdown() then
+                    ConsumableTrackerAddon:Print("Cannot switch profiles in combat.")
+                elseif profileName ~= current then
+                    ConsumableTrackerAddon.db:SetProfile(profileName)
+                end
+                CloseDropDownMenus()
+            end
+            UIDropDownMenu_AddButton(info, level)
+        end
+
+        local newProfile = UIDropDownMenu_CreateInfo()
+        newProfile.text = "New profile..."
+        newProfile.notCheckable = true
+        newProfile.func = function()
+            CloseDropDownMenus()
+            StaticPopup_Show("CONSUMABLETRACKER_NEW_PROFILE")
+        end
+        UIDropDownMenu_AddButton(newProfile, level)
+    end
+    UIDropDownMenu_Initialize(menuFrame, InitMenu, "MENU")
+    ToggleDropDownMenu(1, nil, menuFrame, anchor, 0, 0)
 end
 
 function ConsumableTrackerAddon:ShowSettingsDropdownMenu()
@@ -1960,7 +2051,7 @@ local MAX_INIT_RETRIES = 5
 local function init(ignoreItemError, retriesLeft)
     retriesLeft = retriesLeft or MAX_INIT_RETRIES
     local loadResult, configuration, errorDescription =
-        ns.Validator.Validate(ignoreItemError, ConsumableTrackerConfiguration.trackedBuffs)
+        ns.Validator.Validate(ignoreItemError, ConsumableTrackerAddon.db.profile.trackedBuffs)
 
     if InCombatLockdown() then
         ConsumableTrackerAddon.addonState.initAfterCombatEnds = true
@@ -1996,7 +2087,7 @@ local function initConfig()
         local loadedConfigVersion = (ConsumableTrackerConfiguration.version or 1)
 
         if loadedConfigVersion < 2 then
-            for _, k in ipairs(ConsumableTrackerConfiguration.trackedBuffs) do
+            for _, k in ipairs(ConsumableTrackerAddon.db.profile.trackedBuffs) do
                 if k.enchant == "mainhand" then
                     k.slot = "mainhand"
                 elseif k.enchant == "offhand" then
@@ -2072,7 +2163,6 @@ local function initConfig()
             initialProtectionValue = "avg",
             protectionPortionWarning = 40,
             itemIconSize = 30,
-            trackedBuffs = ConsumableTrackerAddon:BuildDefaultConfig(),
             onlyShowMissingOrWarning = false,
             version = currentConfigVersion,
             mainVisibility = "always",
@@ -2302,7 +2392,7 @@ function ConsumableTrackerAddon:ToggleRowClickable(rowIndex)
         self:Print("Cannot modify tracked rows in combat.")
         return
     end
-    local rowConfig = ConsumableTrackerConfiguration.trackedBuffs[rowIndex]
+    local rowConfig = ConsumableTrackerAddon.db.profile.trackedBuffs[rowIndex]
     if not rowConfig then
         return
     end
@@ -2324,7 +2414,7 @@ function ConsumableTrackerAddon:ToggleRowHidden(rowIndex)
         self:Print("Cannot modify tracked rows in combat.")
         return
     end
-    local rowConfig = ConsumableTrackerConfiguration.trackedBuffs[rowIndex]
+    local rowConfig = ConsumableTrackerAddon.db.profile.trackedBuffs[rowIndex]
     if not rowConfig then
         return
     end
@@ -2396,7 +2486,7 @@ local function commitDrop(config, placement, rowIndex, label)
         )
         return
     end
-    ConsumableTrackerConfiguration.trackedBuffs = config
+    ConsumableTrackerAddon.db.profile.trackedBuffs = config
     init(true)
     if placement == "merged" then
         ConsumableTrackerAddon:Print(string.format("Added '%s' to row %d.", label, rowIndex))
@@ -2420,7 +2510,7 @@ function ConsumableTrackerAddon:AddRowFromCursor()
         return
     end
 
-    local config = ns.Pure.DeepCopy(ConsumableTrackerConfiguration.trackedBuffs)
+    local config = ns.Pure.DeepCopy(ConsumableTrackerAddon.db.profile.trackedBuffs)
     local placement, rowIndex
     if cursorType == "item" then
         placement, rowIndex = ns.Pure.PlaceDroppedItem(config, id, label, resolveItemBuff, resolveItemSchool)
@@ -2449,7 +2539,7 @@ function ConsumableTrackerAddon:AddEnchantFromCursor(slot)
         return
     end
 
-    local config = ns.Pure.DeepCopy(ConsumableTrackerConfiguration.trackedBuffs)
+    local config = ns.Pure.DeepCopy(ConsumableTrackerAddon.db.profile.trackedBuffs)
     local placement, rowIndex = ns.Pure.PlaceDroppedEnchant(config, id, slot, label)
 
     ClearCursor()
@@ -2473,7 +2563,7 @@ function ConsumableTrackerAddon:AddCursorToRow(rowIndex)
         return
     end
 
-    local config = ns.Pure.DeepCopy(ConsumableTrackerConfiguration.trackedBuffs)
+    local config = ns.Pure.DeepCopy(ConsumableTrackerAddon.db.profile.trackedBuffs)
     local row = config[rowIndex]
     if not row then
         return
@@ -2503,7 +2593,7 @@ end
 -- (smaller) config, so we skip validation; an emptied config clears all bars.
 ---@param config BuffConfig[]
 local function commitRemoval(config)
-    ConsumableTrackerConfiguration.trackedBuffs = config
+    ConsumableTrackerAddon.db.profile.trackedBuffs = config
     if #config == 0 then
         ConsumableTrackerAddon:LoadConfiguration({})
     else
@@ -2522,7 +2612,7 @@ function ConsumableTrackerAddon:RemoveTrackedEntry(rowIndex, id)
         self:Print("Cannot modify tracked rows in combat.")
         return
     end
-    local config = ns.Pure.DeepCopy(ConsumableTrackerConfiguration.trackedBuffs)
+    local config = ns.Pure.DeepCopy(ConsumableTrackerAddon.db.profile.trackedBuffs)
     local removedRow = ns.Pure.RemoveTrackedId(config, rowIndex, id)
     commitRemoval(config)
     -- Reopen the same row's fold-out so multiple items can be pruned in a row. Skip if the
@@ -2542,7 +2632,7 @@ function ConsumableTrackerAddon:RemoveTrackedRow(rowIndex)
         self:Print("Cannot modify tracked rows in combat.")
         return
     end
-    local config = ns.Pure.DeepCopy(ConsumableTrackerConfiguration.trackedBuffs)
+    local config = ns.Pure.DeepCopy(ConsumableTrackerAddon.db.profile.trackedBuffs)
     ns.Pure.RemoveRow(config, rowIndex)
     commitRemoval(config)
 end
@@ -2555,7 +2645,7 @@ function ConsumableTrackerAddon:MoveRow(rowIndex, delta)
         self:Print("Cannot reorder rows in combat.")
         return
     end
-    local config = ns.Pure.DeepCopy(ConsumableTrackerConfiguration.trackedBuffs)
+    local config = ns.Pure.DeepCopy(ConsumableTrackerAddon.db.profile.trackedBuffs)
     if ns.Pure.MoveRow(config, rowIndex, delta) == rowIndex then
         return -- clamped at an end; nothing to do
     end
@@ -2592,6 +2682,34 @@ function ConsumableTrackerAddon:UNIT_AURA(_, target, data)
     attemptToUpdateVisibleRows()
 end
 
+-- AceDB callback when the active profile changes / is copied / reset. Profiles only hold the
+-- tracked-buff config, so we ensure it exists then reload. Rebuilding secure frames must wait
+-- for combat to end.
+function ConsumableTrackerAddon:ReloadActiveProfile()
+    if not self.db.profile.trackedBuffs then
+        self.db.profile.trackedBuffs = self:BuildDefaultConfig()
+    end
+    if InCombatLockdown() then
+        self.addonState.initAfterCombatEnds = true
+    else
+        init(true)
+    end
+    if self.frames and self.frames.profileButton then
+        ConsumableTrackerAddon.refreshProfileButton()
+    end
+    LibStub("AceConfigRegistry-3.0"):NotifyChange("ConsumableTracker")
+    self:Print("Active profile: " .. self.db:GetCurrentProfile())
+end
+
+-- A profile was created or deleted (no active-config change): refresh the open options dialog
+-- and the header button so the new profile list shows everywhere.
+function ConsumableTrackerAddon:OnProfileListChanged()
+    if self.frames and self.frames.profileButton then
+        ConsumableTrackerAddon.refreshProfileButton()
+    end
+    LibStub("AceConfigRegistry-3.0"):NotifyChange("ConsumableTracker")
+end
+
 function ConsumableTrackerAddon:OnInitialize()
     -- Global state of damage absorbed by potion since it was applied. Stored as a per-character SavedVariable to retain value between reloads.
     ---@type table<integer,integer>
@@ -2600,6 +2718,28 @@ function ConsumableTrackerAddon:OnInitialize()
     end
 
     ConsumableTrackerAddon:resetState()
+
+    -- Profiles store only the tracked-buff config. Account-wide saved var so profiles can be
+    -- shared across characters; each character starts on its own (name-keyed) profile.
+    ---@type AceDBObject
+    self.db = LibStub("AceDB-3.0"):New("ConsumableTrackerProfiles", { profile = {} })
+    self.db.RegisterCallback(self, "OnProfileChanged", "ReloadActiveProfile")
+    self.db.RegisterCallback(self, "OnProfileCopied", "ReloadActiveProfile")
+    self.db.RegisterCallback(self, "OnProfileReset", "ReloadActiveProfile")
+    -- Deleting a non-active profile fires no "changed" event, so refresh the open options
+    -- dialog + header button here. (Creating a profile goes through SetProfile → OnProfileChanged.)
+    self.db.RegisterCallback(self, "OnProfileDeleted", "OnProfileListChanged")
+
+    -- One-time migration: move this character's legacy single config's tracked buffs into its
+    -- current profile, then clear the legacy field (its presence is the migration guard).
+    if ConsumableTrackerConfiguration and ConsumableTrackerConfiguration.trackedBuffs then
+        self.db.profile.trackedBuffs = ConsumableTrackerConfiguration.trackedBuffs
+        ConsumableTrackerConfiguration.trackedBuffs = nil
+    end
+    if not self.db.profile.trackedBuffs then
+        self.db.profile.trackedBuffs = self:BuildDefaultConfig()
+    end
+
     -- This loads the config object, it does not create frames, so safe to do in combat and *must* be the first thing we do.
     initConfig()
 
@@ -3057,6 +3197,11 @@ function ConsumableTrackerAddon:OnInitialize()
         },
     }
 
+    -- Profiles tab (standard AceDB profile management: switch / new / copy / delete / reset).
+    -- Second arg true = don't pad the list with the class/realm/Default shortcuts.
+    options.args.profiles = LibStub("AceDBOptions-3.0"):GetOptionsTable(self.db, true)
+    options.args.profiles.order = 20
+
     ConsumableTrackerAddon.frames = buildMainContainers()
     setBuffContainerSize()
 
@@ -3090,6 +3235,32 @@ function ConsumableTrackerAddon:OnInitialize()
     )
     ConsumableTrackerAddon.frames.mainConsumablesContainer:SetWidth(ConsumableTrackerWindowPosition.width or 190)
     determineVisibility()
+
+    refreshProfileButton()
+
+    -- Popup to name a new profile; SetProfile creates it, then ReloadActiveProfile seeds it.
+    StaticPopupDialogs["CONSUMABLETRACKER_NEW_PROFILE"] = {
+        text = "New profile name:",
+        button1 = ACCEPT,
+        button2 = CANCEL,
+        hasEditBox = true,
+        OnAccept = function(popup)
+            local name = popup.editBox:GetText()
+            if name and name ~= "" and not InCombatLockdown() then
+                ConsumableTrackerAddon.db:SetProfile(name)
+            end
+        end,
+        EditBoxOnEnterPressed = function(editBox)
+            local name = editBox:GetText()
+            if name and name ~= "" and not InCombatLockdown() then
+                ConsumableTrackerAddon.db:SetProfile(name)
+            end
+            editBox:GetParent():Hide()
+        end,
+        timeout = 0,
+        whileDead = true,
+        hideOnEscape = true,
+    }
 end
 
 function ConsumableTrackerAddon:OnEnable()
@@ -3134,7 +3305,7 @@ end
 function ConsumableTrackerAddon:SlashCommand(msg)
     if msg == "reset" then
         if not InCombatLockdown() then
-            ConsumableTrackerConfiguration.trackedBuffs = ConsumableTrackerAddon:BuildDefaultConfig()
+            ConsumableTrackerAddon.db.profile.trackedBuffs = ConsumableTrackerAddon:BuildDefaultConfig()
             local loadResult = init(true)
             if loadResult == 0 then
                 local className = UnitClass("player")
