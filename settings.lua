@@ -96,8 +96,7 @@ local function closeSettings(save)
             return
         end
         if configurationToSave then
-            local p = ConsumableTrackerAddon.db.profile
-            p.configs[p.active] = configurationToSave
+            ns.setActiveBuffs(configurationToSave)
         end
         ConsumableTrackerAddon:LoadConfiguration(rowsToLoad)
     end
@@ -146,7 +145,7 @@ function ConsumableTrackerAddon:OpenSettings()
         return
     end
 
-    if ConsumableTrackerAddon:IsNewProfileDialogOpen() then
+    if ConsumableTrackerAddon:IsManageDialogOpen() then
         ConsumableTrackerAddon:Print(L.ERR_PROFILE_DIALOG_OPEN)
         return
     end
@@ -227,14 +226,8 @@ function ConsumableTrackerAddon:OpenSettings()
     divider:SetHeight(2)
     divider:SetVertexColor(0.2, 0.2, 0.2, 0.5)
 
-    local scrollContainer = ns.CreateUndoEditBox(
-        mainConfigPanel,
-        divider,
-        mainConfigPanel,
-        utils.PrettyPrintTable(
-            ConsumableTrackerAddon.db.profile.configs[ConsumableTrackerAddon.db.profile.active] or {}
-        )
-    )
+    local scrollContainer =
+        ns.CreateUndoEditBox(mainConfigPanel, divider, mainConfigPanel, utils.PrettyPrintTable(ns.activeBuffs() or {}))
 
     local configurationLabel = mainConfigPanel:CreateFontString(nil, "OVERLAY")
     configurationLabel:SetFont(utils.NotoSans, 10)
