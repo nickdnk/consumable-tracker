@@ -168,7 +168,7 @@ end
 ---@field resizeButton Button
 ---@field headerRow Frame
 ---@field profileButton ProfileButton
----@field newProfileDialog Frame?
+---@field newProfileWidget table? @AceGUI Frame widget for the new-profile dialog (nil when closed)
 
 ---@class CurrentConfiguration
 ---@field alarmSound string
@@ -2324,10 +2324,10 @@ function ConsumableTrackerAddon:PLAYER_REGEN_DISABLED()
         ConsumableTrackerAddon.refreshEditMode()
     end
 
-    -- Profiles can't be switched in combat, so close the new-profile modal if it's open.
-    if self.frames.newProfileDialog then
-        self.frames.newProfileDialog:Hide()
-    end
+    -- Profiles can't be switched in combat, so close the new-profile modal + config panels (loading
+    -- a profile in combat rebuilds secure frames and breaks things). Both are cheap no-ops if closed.
+    self:CloseNewProfileDialog()
+    self:CloseConfigForCombat()
 
     pollEnchants()
 
@@ -2490,24 +2490,25 @@ end
 
 ---@return boolean
 function ConsumableTrackerAddon:IsNewProfileDialogOpen()
-    local dialog = self.frames and self.frames.newProfileDialog
-    return dialog ~= nil and dialog:IsShown()
+    return self.frames ~= nil and self.frames.newProfileWidget ~= nil
 end
 
--- Source options for a new profile, in menu order. The `seed` value is read in submit() and
--- handed to ReloadActiveProfile via pendingProfileSeed: "copy" deep-copies the current profile,
--- "defaults" (nil seed) builds the class default, "blank" starts empty.
-local NEW_PROFILE_SEEDS = {
-    { seed = "copy", label = L.SEED_COPY },
-    { seed = "defaults", label = L.SEED_DEFAULTS },
-    { seed = "blank", label = L.SEED_BLANK },
-}
+-- Release the AceGUI new-profile dialog if open. Safe to call repeatedly (clears the ref first).
+function ConsumableTrackerAddon:CloseNewProfileDialog()
+    local widget = self.frames and self.frames.newProfileWidget
+    if widget then
+        self.frames.newProfileWidget = nil
+        LibStub("AceGUI-3.0"):Release(widget)
+    end
+end
+
+-- Default seed: read in the dialog and handed to ReloadActiveProfile via pendingProfileSeed
+-- ("copy" deep-copies the current profile, "defaults" builds the class default, "blank" empty).
 local DEFAULT_PROFILE_SEED = "copy"
 
--- Custom modal to name a new profile. Built once, reused. Replaces a StaticPopup so we control
--- the height/layout and make it draggable. Opening it exits edit mode; while it is open the user
--- cannot enter edit mode or open the advanced config (guarded in those paths). The seed dropdown
--- chooses how the profile is populated (see NEW_PROFILE_SEEDS / ReloadActiveProfile).
+-- Modal to name a new profile, built with AceGUI so UI skins (ElvUI etc.) style it automatically.
+-- Opening it exits edit mode; while open the user cannot enter edit mode or open the advanced config
+-- (guarded in those paths) and combat closes it (see PLAYER_REGEN_DISABLED).
 function ConsumableTrackerAddon:ShowNewProfileDialog()
     if InCombatLockdown() then
         self:Print(L.ERR_SWITCH_PROFILE_COMBAT)
@@ -2516,147 +2517,91 @@ function ConsumableTrackerAddon:ShowNewProfileDialog()
     if self:IsEditModeActive() then
         self:ToggleEditMode()
     end
-
-    local dialog = self.frames.newProfileDialog
-    if not dialog then
-        dialog = CreateFrame("Frame", nil, UIParent, "BackdropTemplate")
-        dialog:SetSize(320, 184)
-        dialog:SetPoint("CENTER")
-        dialog:SetFrameStrata("FULLSCREEN_DIALOG")
-        dialog:SetToplevel(true)
-        dialog:SetClampedToScreen(true)
-        dialog:SetBackdrop({
-            bgFile = "Interface/Tooltips/UI-Tooltip-Background",
-            edgeFile = "Interface/Tooltips/UI-Tooltip-Border",
-            tile = true,
-            tileSize = 16,
-            edgeSize = 16,
-            insets = { left = 4, right = 4, top = 4, bottom = 4 },
-        })
-        dialog:SetBackdropColor(0, 0, 0, 0.95)
-        dialog:EnableMouse(true)
-        dialog:SetMovable(true)
-        dialog:RegisterForDrag("LeftButton")
-        dialog:SetScript("OnDragStart", dialog.StartMoving)
-        dialog:SetScript("OnDragStop", dialog.StopMovingOrSizing)
-
-        local title = dialog:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-        title:SetPoint("TOP", 0, -18)
-        title:SetText(L.NEW_PROFILE_PROMPT)
-
-        local editBox = CreateFrame("EditBox", nil, dialog, "InputBoxTemplate")
-        editBox:SetSize(270, 20)
-        editBox:SetPoint("TOP", title, "BOTTOM", 0, -12)
-        editBox:SetAutoFocus(true)
-        editBox:SetMaxLetters(64)
-
-        local seedLabel = dialog:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-        seedLabel:SetPoint("TOPLEFT", editBox, "BOTTOMLEFT", 0, -12)
-        seedLabel:SetText(L.SEED_LABEL)
-
-        local selectedSeed = DEFAULT_PROFILE_SEED
-        local seedDropdown = CreateFrame("Frame", "ConsumableTrackerNewProfileSeed", dialog, "UIDropDownMenuTemplate")
-        seedDropdown:SetPoint("TOPLEFT", seedLabel, "BOTTOMLEFT", -16, -4)
-
-        local function seedLabel(seed)
-            for _, opt in ipairs(NEW_PROFILE_SEEDS) do
-                if opt.seed == seed then
-                    return opt.label
-                end
-            end
-        end
-        -- Reflect the current choice on the closed dropdown. SetText is explicit because
-        -- SetSelectedValue can't resolve a label before the menu's buttons are first built
-        -- (it would otherwise show "Custom").
-        local function showSelected()
-            UIDropDownMenu_SetSelectedValue(seedDropdown, selectedSeed)
-            UIDropDownMenu_SetText(seedDropdown, seedLabel(selectedSeed))
-        end
-
-        UIDropDownMenu_SetWidth(seedDropdown, 250)
-        UIDropDownMenu_Initialize(seedDropdown, function()
-            for _, opt in ipairs(NEW_PROFILE_SEEDS) do
-                local info = UIDropDownMenu_CreateInfo()
-                info.text = opt.label
-                info.value = opt.seed
-                info.checked = opt.seed == selectedSeed
-                info.func = function()
-                    selectedSeed = opt.seed
-                    showSelected()
-                    CloseDropDownMenus()
-                end
-                UIDropDownMenu_AddButton(info)
-            end
-        end)
-        showSelected()
-
-        local function submit()
-            local name = editBox:GetText()
-            if name and name ~= "" and not InCombatLockdown() then
-                -- The user types a display name; the stored key carries this character's suffix so
-                -- it's unique per character and the AceDBOptions panel shows who owns it.
-                local key = name .. " - " .. currentCharKey()
-                -- Only seed when actually creating a new profile; an existing key is a plain switch
-                -- and must not clobber that profile's config.
-                local exists = false
-                for _, existing in ipairs(ConsumableTrackerAddon.db:GetProfiles()) do
-                    if existing == key then
-                        exists = true
-                        break
-                    end
-                end
-                if exists then
-                    ConsumableTrackerAddon.pendingProfileSeed = nil
-                elseif selectedSeed == "copy" then
-                    ConsumableTrackerAddon.pendingProfileSeed =
-                        ns.Pure.DeepCopy(ConsumableTrackerAddon.db.profile.trackedBuffs)
-                else
-                    -- "blank" or "defaults" sentinel; applied authoritatively in ReloadActiveProfile.
-                    ConsumableTrackerAddon.pendingProfileSeed = selectedSeed
-                end
-                ConsumableTrackerAddon.db:SetProfile(key)
-            end
-            dialog:Hide()
-        end
-
-        local accept = CreateFrame("Button", nil, dialog, "UIPanelButtonTemplate")
-        accept:SetSize(120, 22)
-        accept:SetPoint("BOTTOMRIGHT", dialog, "BOTTOM", -5, 16)
-        accept:SetText(ACCEPT)
-        accept:SetScript("OnClick", submit)
-
-        local cancel = CreateFrame("Button", nil, dialog, "UIPanelButtonTemplate")
-        cancel:SetSize(120, 22)
-        cancel:SetPoint("BOTTOMLEFT", dialog, "BOTTOM", 5, 16)
-        cancel:SetText(CANCEL)
-        cancel:SetScript("OnClick", function()
-            dialog:Hide()
-        end)
-
-        editBox:SetScript("OnEnterPressed", submit)
-        editBox:SetScript("OnEscapePressed", function()
-            dialog:Hide()
-        end)
-
-        dialog:EnableKeyboard(true)
-        dialog:SetScript("OnKeyDown", function(s, key)
-            if key == "ESCAPE" then
-                dialog:Hide()
-            end
-            if not InCombatLockdown() then
-                s:SetPropagateKeyboardInput(key ~= "ESCAPE")
-            end
-        end)
-        dialog:SetScript("OnShow", function()
-            selectedSeed = DEFAULT_PROFILE_SEED
-            showSelected()
-            editBox:SetText("")
-            editBox:SetFocus()
-        end)
-
-        self.frames.newProfileDialog = dialog
+    if self.frames.newProfileWidget then
+        return -- already open
     end
-    dialog:Show()
+
+    local AceGUI = LibStub("AceGUI-3.0")
+    local frame = AceGUI:Create("Frame")
+    frame:SetTitle(L.NEW_PROFILE)
+    frame:SetLayout("Flow")
+    frame:SetWidth(380)
+    frame:SetHeight(220)
+    frame:EnableResize(false)
+    self.frames.newProfileWidget = frame
+    frame:SetCallback("OnClose", function()
+        ConsumableTrackerAddon:CloseNewProfileDialog()
+    end)
+
+    local selectedSeed = DEFAULT_PROFILE_SEED
+
+    local editBox = AceGUI:Create("EditBox")
+    editBox:SetLabel(L.NEW_PROFILE_PROMPT)
+    editBox:SetFullWidth(true)
+    editBox:DisableButton(true) -- no inline okay button; the Create button submits
+    editBox:SetMaxLetters(64)
+    frame:AddChild(editBox)
+
+    local seedDropdown = AceGUI:Create("Dropdown")
+    seedDropdown:SetLabel(L.SEED_LABEL)
+    seedDropdown:SetFullWidth(true)
+    -- Order matters: copy, defaults, blank.
+    seedDropdown:SetList({ copy = L.SEED_COPY, defaults = L.SEED_DEFAULTS, blank = L.SEED_BLANK }, {
+        "copy",
+        "defaults",
+        "blank",
+    })
+    seedDropdown:SetValue(selectedSeed)
+    seedDropdown:SetCallback("OnValueChanged", function(_, _, value)
+        selectedSeed = value
+    end)
+    frame:AddChild(seedDropdown)
+
+    local function submit()
+        local name = editBox:GetText()
+        if name and name ~= "" and not InCombatLockdown() then
+            -- The user types a display name; the stored key carries this character's suffix so it's
+            -- unique per character and the AceDBOptions panel shows who owns it.
+            local key = name .. " - " .. currentCharKey()
+            -- Only seed when actually creating a new profile; an existing key is a plain switch and
+            -- must not clobber that profile's config.
+            local exists = false
+            for _, existing in ipairs(ConsumableTrackerAddon.db:GetProfiles()) do
+                if existing == key then
+                    exists = true
+                    break
+                end
+            end
+            if exists then
+                ConsumableTrackerAddon.pendingProfileSeed = nil
+            elseif selectedSeed == "copy" then
+                ConsumableTrackerAddon.pendingProfileSeed =
+                    ns.Pure.DeepCopy(ConsumableTrackerAddon.db.profile.trackedBuffs)
+            else
+                -- "blank" or "defaults" sentinel; applied authoritatively in ReloadActiveProfile.
+                ConsumableTrackerAddon.pendingProfileSeed = selectedSeed
+            end
+            ConsumableTrackerAddon.db:SetProfile(key)
+        end
+        ConsumableTrackerAddon:CloseNewProfileDialog()
+    end
+    editBox:SetCallback("OnEnterPressed", submit)
+
+    local createBtn = AceGUI:Create("Button")
+    createBtn:SetText(ACCEPT)
+    createBtn:SetWidth(150)
+    createBtn:SetCallback("OnClick", submit)
+    frame:AddChild(createBtn)
+
+    local cancelBtn = AceGUI:Create("Button")
+    cancelBtn:SetText(CANCEL)
+    cancelBtn:SetWidth(150)
+    cancelBtn:SetCallback("OnClick", function()
+        ConsumableTrackerAddon:CloseNewProfileDialog()
+    end)
+    frame:AddChild(cancelBtn)
+
+    editBox:SetFocus()
 end
 
 -- Toggle edit mode (header button). Edit mode also drives the show/hide selection: all rows

@@ -136,6 +136,19 @@ function ConsumableTrackerAddon:IsConfigOpen()
     return mainConfigPanel ~= nil
 end
 
+-- Close both config surfaces (advanced panel + the AceConfigDialog with the profiles tab) when
+-- combat starts. Loading/switching a profile in combat rebuilds secure frames and breaks things.
+-- Runs on every combat-enter, so both checks are cheap ref lookups: no work unless something is open.
+function ConsumableTrackerAddon:CloseConfigForCombat()
+    if self:IsConfigOpen() then
+        closeSettings(false)
+    end
+    local acd = LibStub("AceConfigDialog-3.0")
+    if acd.OpenFrames["ConsumableTracker"] then
+        acd:Close("ConsumableTracker")
+    end
+end
+
 function ConsumableTrackerAddon:OpenSettings()
     if mainConfigPanel then
         closeSettings(false)
