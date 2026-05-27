@@ -2648,7 +2648,13 @@ function ConsumableTrackerAddon:ShowManageConfigsDialog()
         icon:SetHeight(20)
         icon:SetImage(texture)
         icon.image:SetDesaturated(not enabled)
-        icon.frame:SetHighlightTexture(enabled and "Interface\\Buttons\\ButtonHilight-Square" or nil, "ADD")
+        if enabled then
+            icon.frame:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square")
+            local hl = icon.frame:GetHighlightTexture()
+            if hl then
+                hl:SetBlendMode("ADD")
+            end
+        end
         icon:SetCallback("OnClick", function()
             if enabled then
                 PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON)
