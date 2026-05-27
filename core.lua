@@ -2587,6 +2587,16 @@ function ConsumableTrackerAddon:ShowManageConfigsDialog()
     frame:SetCallback("OnClose", function()
         ConsumableTrackerAddon:CloseManageConfigsDialog()
     end)
+    -- ESC closes the window (consume ESC, let other keys through for the edit boxes).
+    f:EnableKeyboard(true)
+    f:SetScript("OnKeyDown", function(self, key)
+        if key == "ESCAPE" then
+            self:SetPropagateKeyboardInput(false)
+            ConsumableTrackerAddon:CloseManageConfigsDialog()
+        else
+            self:SetPropagateKeyboardInput(true)
+        end
+    end)
 
     -- Everything scrolls so the list never pushes the window past its bounds.
     local scroll = AceGUI:Create("ScrollFrame")
@@ -2595,7 +2605,20 @@ function ConsumableTrackerAddon:ShowManageConfigsDialog()
 
     local selectedSeed = DEFAULT_PROFILE_SEED
 
-    local function rebuild()
+    -- `refresh` is what the row callbacks call: it defers the rebuild to the next frame so the
+    -- triggering widget's event finishes before its frame is released/recycled (rebuild releases all
+    -- children, and AceGUI pools them for immediate reuse — releasing one mid-callback is unsafe).
+    local rebuild
+    local function refresh()
+        C_Timer.After(0, rebuild)
+    end
+
+    rebuild = function()
+        -- A deferred refresh can land after this window was released (combat-enter closes it, or the
+        -- user/Escape closed it) — bail so we don't touch a recycled scroll frame.
+        if ConsumableTrackerAddon.frames.manageWidget ~= frame then
+            return
+        end
         scroll:ReleaseChildren()
 
         -- Create section.
@@ -2630,7 +2653,7 @@ function ConsumableTrackerAddon:ShowManageConfigsDialog()
             name = name and name:gsub("^%s+", ""):gsub("%s+$", "") or ""
             if name ~= "" then
                 ConsumableTrackerAddon:CreateConfig(name, selectedSeed)
-                rebuild()
+                refresh()
             end
         end
         nameBox:SetCallback("OnEnterPressed", submitCreate)
@@ -2643,57 +2666,118 @@ function ConsumableTrackerAddon:ShowManageConfigsDialog()
 
         scroll:AddChild(create)
 
-        -- Existing profiles, in display order: reorder (↑/↓) + rename (enter) + delete.
+        -- Existing profiles, in display order. Row: Select | name | [P] [S] | Delete | ↑ ↓ (arrows
+        -- right). Spec columns only where dual spec exists.
         local p = ConsumableTrackerAddon.db.profile
         local count = #p.profiles
         local canDelete = count > 1
+        local specMenu = type(GetActiveTalentGroup) == "function"
+
+        -- A P/S spec toggle: checked = this profile is bound to that spec. Toggling reassigns (one
+        -- profile per spec, one spec per profile), so the whole list is rebuilt to reflect it.
+        local function specToggle(row, spec, label, tooltip, id)
+            local toggle = AceGUI:Create("CheckBox")
+            toggle:SetLabel(label)
+            toggle:SetWidth(44)
+            toggle:SetValue(p.specProfiles[spec] == id)
+            toggle:SetCallback("OnValueChanged", function()
+                ConsumableTrackerAddon:AssignSpecProfile(spec, id)
+                refresh()
+            end)
+            toggle:SetCallback("OnEnter", function(widget)
+                GameTooltip:SetOwner(widget.frame, "ANCHOR_RIGHT")
+                GameTooltip:SetText(tooltip)
+                GameTooltip:Show()
+            end)
+            toggle:SetCallback("OnLeave", GameTooltip_Hide)
+            row:AddChild(toggle)
+        end
+
+        -- Clickable arrow icon (reusing the buff-container reorder textures). Desaturated + no-op at
+        -- the clamp ends; MoveConfig clamps anyway.
+        local function arrow(row, texture, enabled, delta, id)
+            local icon = AceGUI:Create("Icon")
+            icon:SetImage(texture)
+            icon:SetImageSize(18, 18)
+            icon:SetWidth(28)
+            icon.image:SetDesaturated(not enabled)
+            icon:SetCallback("OnClick", function()
+                if enabled then
+                    ConsumableTrackerAddon:MoveConfig(id, delta)
+                    refresh()
+                end
+            end)
+            row:AddChild(icon)
+        end
+
+        -- Column headers (widths match the row widgets below).
+        local header = AceGUI:Create("SimpleGroup")
+        header:SetFullWidth(true)
+        header:SetLayout("Flow")
+        local function headerLabel(text, width)
+            local lbl = AceGUI:Create("Label")
+            lbl:SetText(text)
+            lbl:SetWidth(width)
+            lbl:SetColor(1, 0.82, 0)
+            header:AddChild(lbl)
+        end
+        headerLabel(L.SELECT, 90)
+        headerLabel(L.COL_NAME, 160)
+        if specMenu then
+            headerLabel("P", 44)
+            headerLabel("S", 44)
+        end
+        headerLabel(DELETE, 80)
+        headerLabel(L.COL_ORDER, 56)
+        scroll:AddChild(header)
+
         for index, entry in ipairs(p.profiles) do
             local id = entry.id
             local row = AceGUI:Create("SimpleGroup")
             row:SetFullWidth(true)
             row:SetLayout("Flow")
 
-            local up = AceGUI:Create("Button")
-            up:SetText("↑")
-            up:SetWidth(40)
-            up:SetDisabled(index == 1)
-            up:SetCallback("OnClick", function()
-                ConsumableTrackerAddon:MoveConfig(id, -1)
-                rebuild()
+            -- Select: switch active to this profile. Disabled (greyed) for the current one, which also
+            -- shows at a glance which profile is active.
+            local select = AceGUI:Create("Button")
+            select:SetText(L.SELECT)
+            select:SetWidth(90)
+            select:SetDisabled(id == p.active)
+            select:SetCallback("OnClick", function()
+                ConsumableTrackerAddon:SetActiveConfig(id)
+                refresh()
             end)
-            row:AddChild(up)
-
-            local down = AceGUI:Create("Button")
-            down:SetText("↓")
-            down:SetWidth(40)
-            down:SetDisabled(index == count)
-            down:SetCallback("OnClick", function()
-                ConsumableTrackerAddon:MoveConfig(id, 1)
-                rebuild()
-            end)
-            row:AddChild(down)
+            row:AddChild(select)
 
             local edit = AceGUI:Create("EditBox")
             edit:SetText(entry.name)
-            edit:SetWidth(200)
+            edit:SetWidth(160)
             edit:SetCallback("OnEnterPressed", function(_, _, value)
                 value = value and value:gsub("^%s+", ""):gsub("%s+$", "") or ""
                 if value ~= "" and value ~= entry.name then
                     ConsumableTrackerAddon:RenameConfig(id, value)
                 end
-                rebuild()
+                refresh()
             end)
             row:AddChild(edit)
 
+            if specMenu then
+                specToggle(row, 1, "P", L.SPEC_MAKE_PRIMARY, id)
+                specToggle(row, 2, "S", L.SPEC_MAKE_SECONDARY, id)
+            end
+
             local del = AceGUI:Create("Button")
             del:SetText(DELETE)
-            del:SetWidth(90)
+            del:SetWidth(80)
             del:SetDisabled(not canDelete)
             del:SetCallback("OnClick", function()
                 ConsumableTrackerAddon:DeleteConfig(id)
-                rebuild()
+                refresh()
             end)
             row:AddChild(del)
+
+            arrow(row, "Interface\\ChatFrame\\UI-ChatIcon-ScrollUp-Up", index > 1, -1, id)
+            arrow(row, "Interface\\ChatFrame\\UI-ChatIcon-ScrollDown-Up", index < count, 1, id)
 
             scroll:AddChild(row)
         end
