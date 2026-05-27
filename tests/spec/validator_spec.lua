@@ -14,6 +14,7 @@ end
 
 local ns = {}
 loadModule("stubs/wow.lua", ns)
+loadModule("Locale/enUS.lua", ns)
 
 -- TBC for Adamantite Sharpening Stone, Deadly Poison VII enchant mappings.
 WowMockFixtures.expansionLevel = 1

@@ -1,4 +1,9 @@
 local _, ns = ...
+
+-- Localization table (identifier -> localized string). Locale files register strings before
+-- this file loads; missing keys fall back to the key / English default.
+ns.L = LibStub("AceLocale-3.0"):GetLocale("ConsumableTracker")
+
 ---@class ConsumableTrackerUtils
 ---@field ENCHANT_SLOT_MAINHAND 16
 ---@field ENCHANT_SLOT_OFFHAND 17
@@ -161,9 +166,9 @@ function ns.utils.CreateTooltipForRow(row)
     local white = { r = 1, g = 1, b = 1 }
     local val = ns.utils.EncapsulateStringInColor(row.name, white)
     if row.enchantSlot == ns.utils.ENCHANT_SLOT_MAINHAND then
-        val = val .. "\n" .. ns.utils.EncapsulateStringInColor("Main-hand Enchant", ns.utils.EnchantColor)
+        val = val .. "\n" .. ns.utils.EncapsulateStringInColor(ns.L.ENCHANT_MH, ns.utils.EnchantColor)
     elseif row.enchantSlot == ns.utils.ENCHANT_SLOT_OFFHAND then
-        val = val .. "\n" .. ns.utils.EncapsulateStringInColor("Off-hand Enchant", ns.utils.EnchantColor)
+        val = val .. "\n" .. ns.utils.EncapsulateStringInColor(ns.L.ENCHANT_OH, ns.utils.EnchantColor)
     end
 
     val = val .. "\n \n"
@@ -177,7 +182,7 @@ function ns.utils.CreateTooltipForRow(row)
         end
     end
 
-    return val .. "\n" .. ns.utils.EncapsulateStringInColor("Total: " .. row.totalItemCount, white)
+    return val .. "\n" .. ns.utils.EncapsulateStringInColor(string.format(ns.L.TOTAL, row.totalItemCount), white)
 end
 
 ---@param enchantSlot 16|17
@@ -361,7 +366,7 @@ end
 
 ---@param text string
 function ns.utils.PrintWarningText(text)
-    print(ns.utils.EncapsulateStringInColor("[Warning] ", {
+    print(ns.utils.EncapsulateStringInColor(ns.L.WARN_PREFIX, {
         r = ns.utils.ActiveBarWarningColor.r,
         g = ns.utils.ActiveBarWarningColor.g,
         b = ns.utils.ActiveBarWarningColor.b,

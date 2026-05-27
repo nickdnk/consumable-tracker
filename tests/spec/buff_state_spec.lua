@@ -6,6 +6,7 @@ local function loadModule(path)
     return loader("ConsumableTracker", ns)
 end
 loadModule("stubs/wow.lua")
+loadModule("Locale/enUS.lua")
 loadModule("util.lua")
 loadModule("pure.lua")
 ---@diagnostic disable-next-line: missing-fields

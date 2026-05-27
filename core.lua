@@ -2,6 +2,7 @@ ConsumableTrackerWindowPosition = ConsumableTrackerWindowPosition or { x = 0, y 
 
 ---@type string
 local addonName, ns = ...
+local L = ns.L
 
 BINDING_NAME_CONSUMABLETRACKER_TOGGLECOLLAPSE = "Collapse buff container"
 
@@ -541,9 +542,9 @@ local function createBar(index, resolvedRow, barCount, rightAlign)
     wrapper.selectionToggle = createStateToggle(
         toggleOffset,
         ICON_VISIBILITY,
-        "Hides or shows this row in the tracker.",
-        utils.EncapsulateStringInColor("Visible", utils.ActiveBarColor),
-        utils.EncapsulateStringInColor("Hidden", TOGGLE_GREY),
+        L.VISIBILITY_TOGGLE_DESC,
+        utils.EncapsulateStringInColor(L.STATE_VISIBLE, utils.ActiveBarColor),
+        utils.EncapsulateStringInColor(L.STATE_HIDDEN, TOGGLE_GREY),
         resolvedRow.isSelected,
         function()
             ConsumableTrackerAddon:ToggleRowHidden(index)
@@ -554,9 +555,9 @@ local function createBar(index, resolvedRow, barCount, rightAlign)
     wrapper.clickableToggle = createStateToggle(
         toggleOffset + ConsumableTrackerConfiguration.rowSize + 2,
         ICON_CLICKABLE,
-        "Makes the icons on this row clickable to use, or not.\nUseful to avoid misclicking expensive consumables.",
-        utils.EncapsulateStringInColor("Clickable", utils.ActiveBarColor),
-        utils.EncapsulateStringInColor("Not clickable", utils.NoItemColor),
+        L.CLICKABLE_TOGGLE_DESC,
+        utils.EncapsulateStringInColor(L.STATE_CLICKABLE, utils.ActiveBarColor),
+        utils.EncapsulateStringInColor(L.STATE_NOT_CLICKABLE, utils.NoItemColor),
         resolvedRow.clickable,
         function()
             ConsumableTrackerAddon:ToggleRowClickable(index)
@@ -607,7 +608,7 @@ local function createBar(index, resolvedRow, barCount, rightAlign)
             if button == "RightButton" and IsShiftKeyDown() then
                 ConsumableTrackerAddon:RemoveTrackedEntry(index, trackedId)
             elseif button == "LeftButton" and not resolvedRow.clickable then
-                ConsumableTrackerAddon:Print(string.format("Clickable disabled for row %d.", index))
+                ConsumableTrackerAddon:Print(string.format(L.MSG_CLICKABLE_DISABLED, index))
             end
         end)
     end
@@ -1163,7 +1164,7 @@ function ConsumableTrackerAddon:updateState(row, state)
                             if warnRemainingCharges then
                                 utils.PrintWarningText(
                                     string.format(
-                                        "%s %s has only %s charges remaining.",
+                                        L.WARN_CHARGES,
                                         utils.EncapsulateIconString(wrapper.state.icon, 12),
                                         utils.EncapsulateStringInColor(wrapper.state.name, colorSpell),
                                         utils.EncapsulateStringInColor(
@@ -1175,7 +1176,7 @@ function ConsumableTrackerAddon:updateState(row, state)
                             elseif warnRemainingDamage then
                                 utils.PrintWarningText(
                                     string.format(
-                                        "%s %s has only %s damage remaining.",
+                                        L.WARN_DAMAGE,
                                         utils.EncapsulateIconString(wrapper.state.icon, 12),
                                         utils.EncapsulateStringInColor(wrapper.state.name, colorSpell),
                                         utils.EncapsulateStringInColor(tostring(dmgRemaining), colorRed)
@@ -1184,7 +1185,7 @@ function ConsumableTrackerAddon:updateState(row, state)
                             else
                                 utils.PrintWarningText(
                                     string.format(
-                                        "%s %s is running out in %s.",
+                                        L.WARN_EXPIRING,
                                         utils.EncapsulateIconString(wrapper.state.icon, 12),
                                         utils.EncapsulateStringInColor(wrapper.state.name, colorSpell),
                                         utils.EncapsulateStringInColor(
@@ -1386,8 +1387,8 @@ local function buildMainContainers()
     end)
     profileButton:SetScript("OnEnter", function()
         GameTooltip:SetOwner(profileButton, "ANCHOR_TOP")
-        GameTooltip:SetText("Active profile", 1, 0.82, 0)
-        GameTooltip:AddLine("Click to switch or create a profile.", 0.8, 0.8, 0.8, true)
+        GameTooltip:SetText(L.PROFILE_TITLE, 1, 0.82, 0)
+        GameTooltip:AddLine(L.PROFILE_DESC, 0.8, 0.8, 0.8, true)
         GameTooltip:Show()
     end)
     profileButton:SetScript("OnLeave", GameTooltip_Hide)
@@ -1401,8 +1402,8 @@ local function buildMainContainers()
     settingsBtn:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square")
     settingsBtn:SetScript("OnEnter", function()
         GameTooltip:SetOwner(settingsBtn, "ANCHOR_RIGHT")
-        GameTooltip:SetText("Configuration", 1, 0.82, 0)
-        GameTooltip:AddLine("Open the settings panel and the raw config editor.", 0.8, 0.8, 0.8, true)
+        GameTooltip:SetText(L.CONFIG_TITLE, 1, 0.82, 0)
+        GameTooltip:AddLine(L.CONFIG_DESC, 0.8, 0.8, 0.8, true)
         GameTooltip:Show()
     end)
     settingsBtn:SetScript("OnLeave", GameTooltip_Hide)
@@ -1420,8 +1421,8 @@ local function buildMainContainers()
     minimizeButton:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square")
     minimizeButton:SetScript("OnEnter", function()
         GameTooltip:SetOwner(minimizeButton, "ANCHOR_RIGHT")
-        GameTooltip:SetText("Collapse / Expand", 1, 0.82, 0)
-        GameTooltip:AddLine("Hide or show all tracked rows at once.", 0.8, 0.8, 0.8, true)
+        GameTooltip:SetText(L.COLLAPSE_TITLE, 1, 0.82, 0)
+        GameTooltip:AddLine(L.COLLAPSE_DESC, 0.8, 0.8, 0.8, true)
         GameTooltip:Show()
     end)
     minimizeButton:SetScript("OnLeave", GameTooltip_Hide)
@@ -1438,14 +1439,14 @@ local function buildMainContainers()
     editButton:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square")
     editButton:SetScript("OnEnter", function()
         GameTooltip:SetOwner(editButton, "ANCHOR_RIGHT")
-        GameTooltip:SetText("Edit Mode", 0.1, 1, 0.1)
-        GameTooltip:AddLine("Customize what you track:", 1, 1, 1, true)
+        GameTooltip:SetText(L.EDIT_TITLE, 0.1, 1, 0.1)
+        GameTooltip:AddLine(L.EDIT_INTRO, 1, 1, 1, true)
         GameTooltip:AddLine(" ")
-        GameTooltip:AddLine("• Drag an item or spell in to add it.", 0.8, 0.8, 0.8, true)
-        GameTooltip:AddLine("• Drop onto a row's + to add it to that row.", 0.8, 0.8, 0.8, true)
-        GameTooltip:AddLine("• Shift + right-click an icon to remove it.", 0.8, 0.8, 0.8, true)
-        GameTooltip:AddLine("• Toggle each row's visibility and clickable state.", 0.8, 0.8, 0.8, true)
-        GameTooltip:AddLine("• Reorder rows with the up/down arrows.", 0.8, 0.8, 0.8, true)
+        GameTooltip:AddLine(L.EDIT_BULLET_DRAG, 0.8, 0.8, 0.8, true)
+        GameTooltip:AddLine(L.EDIT_BULLET_DROP_ROW, 0.8, 0.8, 0.8, true)
+        GameTooltip:AddLine(L.EDIT_BULLET_REMOVE, 0.8, 0.8, 0.8, true)
+        GameTooltip:AddLine(L.EDIT_BULLET_TOGGLE, 0.8, 0.8, 0.8, true)
+        GameTooltip:AddLine(L.EDIT_BULLET_REORDER, 0.8, 0.8, 0.8, true)
         GameTooltip:Show()
     end)
     editButton:SetScript("OnLeave", GameTooltip_Hide)
@@ -1465,7 +1466,7 @@ local function buildMainContainers()
     dropZone:SetPoint("TOPLEFT", mainConsumablesContainer, "BOTTOMLEFT", 0, -2)
     dropZone:SetPoint("TOPRIGHT", mainConsumablesContainer, "BOTTOMRIGHT", 0, -2)
     dropZone:SetHeight(28)
-    styleDropZone(dropZone, "Drop item or spell to track", nil, "Drop to add")
+    styleDropZone(dropZone, L.DROPZONE_LABEL, nil, L.DROPZONE_HOVER)
 
     dropZone:SetScript("OnReceiveDrag", function()
         ConsumableTrackerAddon:AddRowFromCursor()
@@ -1496,7 +1497,7 @@ local function buildMainContainers()
             half:SetPoint("LEFT", enchantDropZone, "CENTER", 1, 0)
             half:SetPoint("RIGHT", enchantDropZone, "RIGHT")
         end
-        styleDropZone(half, labelText, utils.EnchantColor, "Drop to add")
+        styleDropZone(half, labelText, utils.EnchantColor, L.DROPZONE_HOVER)
         half:Show() -- parent governs visibility
         half:SetScript("OnReceiveDrag", function()
             ConsumableTrackerAddon:AddEnchantFromCursor(slot)
@@ -1505,8 +1506,9 @@ local function buildMainContainers()
             ConsumableTrackerAddon:AddEnchantFromCursor(slot)
         end)
     end
-    createEnchantHalf("Main-hand", "mainhand", true)
-    createEnchantHalf("Off-hand", "offhand", false)
+    -- Main-hand on the left half, off-hand on the right half (matches the character sheet).
+    createEnchantHalf(L.MAINHAND, "mainhand", true)
+    createEnchantHalf(L.OFFHAND, "offhand", false)
 
     return {
         mainConsumablesContainer = mainConsumablesContainer,
@@ -1521,7 +1523,7 @@ local function buildMainContainers()
     }
 end
 
--- Header profile switcher: lists profiles (current checked) + "New profile...".
+-- Header profile switcher: lists profiles (current checked) + L.NEW_PROFILE.
 ---@param anchor Frame
 function ConsumableTrackerAddon:ShowProfileMenu(anchor)
     local menuFrame = CreateFrame("Frame", "ConsumableTrackerProfileMenu", UIParent, "UIDropDownMenuTemplate")
@@ -1540,7 +1542,7 @@ function ConsumableTrackerAddon:ShowProfileMenu(anchor)
             info.checked = profileName == current
             info.func = function()
                 if InCombatLockdown() then
-                    ConsumableTrackerAddon:Print("Cannot switch profiles in combat.")
+                    ConsumableTrackerAddon:Print(L.ERR_SWITCH_PROFILE_COMBAT)
                 elseif profileName ~= current then
                     ConsumableTrackerAddon.db:SetProfile(profileName)
                 end
@@ -1550,7 +1552,8 @@ function ConsumableTrackerAddon:ShowProfileMenu(anchor)
         end
 
         local newProfile = UIDropDownMenu_CreateInfo()
-        newProfile.text = "New profile..."
+        newProfile.text = L.NEW_PROFILE
+        newProfile.colorCode = "|cff40ff40" -- green, set it apart from the profile list
         newProfile.notCheckable = true
         newProfile.func = function()
             CloseDropDownMenus()
@@ -1605,7 +1608,7 @@ end
 function ConsumableTrackerAddon:ToggleCollapse()
     -- We don't allow minimizing the container while in edit mode (all rows are shown then).
     if InCombatLockdown() then
-        ConsumableTrackerAddon:Print("Cannot toggle collapse in combat.")
+        ConsumableTrackerAddon:Print(L.ERR_COLLAPSE_COMBAT)
         return
     end
     if not editModeActive then
@@ -2367,11 +2370,11 @@ end
 -- the checkbox OnClick), as do add/remove/reorder, so there is nothing to flush on exit.
 function ConsumableTrackerAddon:ToggleEditMode()
     if InCombatLockdown() then
-        self:Print("Cannot toggle edit mode in combat.")
+        self:Print(L.ERR_EDIT_COMBAT)
         return
     end
     if not editModeActive and self:IsConfigOpen() then
-        self:Print("Close the configuration window before entering edit mode.")
+        self:Print(L.ERR_CONFIG_OPEN_EDIT)
         return
     end
     editModeActive = not editModeActive
@@ -2388,10 +2391,8 @@ end
 -- the secure click attributes change.
 ---@param rowIndex integer
 function ConsumableTrackerAddon:ToggleRowClickable(rowIndex)
-    if InCombatLockdown() then
-        self:Print("Cannot modify tracked rows in combat.")
-        return
-    end
+    -- No combat guard needed: only reachable in edit mode (which auto-exits on combat), and
+    -- init() defers the rebuild until after combat anyway.
     local rowConfig = ConsumableTrackerAddon.db.profile.trackedBuffs[rowIndex]
     if not rowConfig then
         return
@@ -2410,10 +2411,7 @@ end
 -- the rebuilt toggle reflects the new state.
 ---@param rowIndex integer
 function ConsumableTrackerAddon:ToggleRowHidden(rowIndex)
-    if InCombatLockdown() then
-        self:Print("Cannot modify tracked rows in combat.")
-        return
-    end
+    -- No combat guard needed: edit mode only (auto-exits on combat) and init() defers anyway.
     local rowConfig = ConsumableTrackerAddon.db.profile.trackedBuffs[rowIndex]
     if not rowConfig then
         return
@@ -2476,33 +2474,28 @@ end
 ---@param label string
 local function commitDrop(config, placement, rowIndex, label)
     if placement == "duplicate" then
-        ConsumableTrackerAddon:Print(string.format("'%s' is already tracked (row %d).", label, rowIndex))
+        ConsumableTrackerAddon:Print(string.format(L.MSG_ALREADY_TRACKED, label, rowIndex))
         return
     end
     local result, _, errorDescription = ns.Validator.Validate(true, config)
     if result == 2 then
-        ConsumableTrackerAddon:Print(
-            "Could not add '" .. label .. "': " .. (errorDescription or "invalid configuration.")
-        )
+        ConsumableTrackerAddon:Print("Could not add '" .. label .. "': " .. (errorDescription or L.MSG_INVALID_CONFIG))
         return
     end
     ConsumableTrackerAddon.db.profile.trackedBuffs = config
     init(true)
     if placement == "merged" then
-        ConsumableTrackerAddon:Print(string.format("Added '%s' to row %d.", label, rowIndex))
+        ConsumableTrackerAddon:Print(string.format(L.MSG_ADDED_TO_ROW, label, rowIndex))
     else
-        ConsumableTrackerAddon:Print(string.format("Now tracking '%s'.", label))
+        ConsumableTrackerAddon:Print(string.format(L.MSG_NOW_TRACKING, label))
     end
 end
 
 -- Bottom zone: add (or merge) a tracked entry from the cursor's item/spell.
 function ConsumableTrackerAddon:AddRowFromCursor()
+    -- No combat guard needed: edit mode only (auto-exits on combat) and init() defers anyway.
     local cursorType = GetCursorInfo()
     if cursorType ~= "item" and cursorType ~= "spell" then
-        return
-    end
-    if InCombatLockdown() then
-        self:Print("Cannot modify tracked rows in combat.")
         return
     end
     local id, label = cursorIdAndLabel()
@@ -2526,12 +2519,10 @@ end
 -- Split bottom zone: add an enchant/imbue to the row for the chosen weapon slot.
 ---@param slot WeaponSlot
 function ConsumableTrackerAddon:AddEnchantFromCursor(slot)
+    -- No combat guard needed: the enchant drop zone only shows in edit mode (which auto-exits
+    -- on combat), and commitDrop's init() defers the rebuild until after combat anyway.
     local cursorType = GetCursorInfo()
     if cursorType ~= "item" and cursorType ~= "spell" then
-        return
-    end
-    if InCombatLockdown() then
-        self:Print("Cannot modify tracked rows in combat.")
         return
     end
     local id, label = cursorIdAndLabel()
@@ -2550,12 +2541,10 @@ end
 -- Per-row zone: add the cursor's item/spell/enchant to a specific (already-slotted) row.
 ---@param rowIndex integer
 function ConsumableTrackerAddon:AddCursorToRow(rowIndex)
+    -- No combat guard needed: the per-row drop zone is only shown in edit mode (which auto-exits
+    -- on combat), and commitDrop's init() defers the rebuild until after combat anyway.
     local cursorType, arg1, _, arg3 = GetCursorInfo()
     if cursorType ~= "item" and cursorType ~= "spell" then
-        return
-    end
-    if InCombatLockdown() then
-        self:Print("Cannot modify tracked rows in combat.")
         return
     end
     local id, label = cursorIdAndLabel()
@@ -2605,11 +2594,8 @@ end
 ---@param rowIndex integer
 ---@param id integer
 function ConsumableTrackerAddon:RemoveTrackedEntry(rowIndex, id)
+    -- Edit mode only (auto-exits on combat), so no combat guard is needed.
     if not editModeActive then
-        return
-    end
-    if InCombatLockdown() then
-        self:Print("Cannot modify tracked rows in combat.")
         return
     end
     local config = ns.Pure.DeepCopy(ConsumableTrackerAddon.db.profile.trackedBuffs)
@@ -2625,11 +2611,8 @@ end
 -- Shift+right-click on a row's icon: stop tracking that whole row.
 ---@param rowIndex integer
 function ConsumableTrackerAddon:RemoveTrackedRow(rowIndex)
+    -- Edit mode only (auto-exits on combat), so no combat guard is needed.
     if not editModeActive then
-        return
-    end
-    if InCombatLockdown() then
-        self:Print("Cannot modify tracked rows in combat.")
         return
     end
     local config = ns.Pure.DeepCopy(ConsumableTrackerAddon.db.profile.trackedBuffs)
@@ -2637,14 +2620,11 @@ function ConsumableTrackerAddon:RemoveTrackedRow(rowIndex)
     commitRemoval(config)
 end
 
--- Reorder a row (edit-mode up/down arrows). Reordering can't invalidate config, so no validation.
+-- Reorder a row (edit-mode up/down arrows). Reordering can't invalidate config, so no
+-- validation. Edit mode only (auto-exits on combat), so no combat guard is needed.
 ---@param rowIndex integer
 ---@param delta integer  -- -1 up, +1 down
 function ConsumableTrackerAddon:MoveRow(rowIndex, delta)
-    if InCombatLockdown() then
-        self:Print("Cannot reorder rows in combat.")
-        return
-    end
     local config = ns.Pure.DeepCopy(ConsumableTrackerAddon.db.profile.trackedBuffs)
     if ns.Pure.MoveRow(config, rowIndex, delta) == rowIndex then
         return -- clamped at an end; nothing to do
@@ -2698,7 +2678,7 @@ function ConsumableTrackerAddon:ReloadActiveProfile()
         ConsumableTrackerAddon.refreshProfileButton()
     end
     LibStub("AceConfigRegistry-3.0"):NotifyChange("ConsumableTracker")
-    self:Print("Active profile: " .. self.db:GetCurrentProfile())
+    self:Print(string.format(L.MSG_ACTIVE_PROFILE, self.db:GetCurrentProfile()))
 end
 
 -- A profile was created or deleted (no active-config change): refresh the open options dialog
@@ -2763,16 +2743,10 @@ function ConsumableTrackerAddon:OnInitialize()
             tooltip:AddLine(string.format("%s %s", addonName, C_AddOns.GetAddOnMetadata(addonName, "Version")))
             tooltip:AddLine("")
             tooltip:AddLine(
-                string.format(
-                    "%s | Open advanced config editor",
-                    utils.EncapsulateStringInColor("Left-click", { r = 0, g = 1, b = 1 })
-                )
+                string.format(L.MINIMAP_LEFT, utils.EncapsulateStringInColor(L.CLICK_LEFT, { r = 0, g = 1, b = 1 }))
             )
             tooltip:AddLine(
-                string.format(
-                    "%s | Open addon settings",
-                    utils.EncapsulateStringInColor("Right-click", { r = 0, g = 1, b = 1 })
-                )
+                string.format(L.MINIMAP_RIGHT, utils.EncapsulateStringInColor(L.CLICK_RIGHT, { r = 0, g = 1, b = 1 }))
             )
         end,
     })
@@ -2813,25 +2787,25 @@ function ConsumableTrackerAddon:OnInitialize()
         args = {
             general = {
                 type = "group",
-                name = "General Settings",
+                name = L.OPT_GENERAL,
                 order = 1,
                 args = {
                     headerLayout = {
                         order = 0,
                         type = "header",
-                        name = "Visibility & Display",
+                        name = L.OPT_HDR_VISDISPLAY,
                         width = "full",
                     },
                     showInParty = {
                         order = 4,
                         type = "select",
                         style = "dropdown",
-                        name = "Visibility",
-                        desc = "When to show the addon. If the addon is hidden, alerts will not fire either.\n\nType '/ct show' to bring the addon back without being in a group.\n\nType '/ct settings' to bring up the settings.",
+                        name = L.OPT_VISIBILITY_NAME,
+                        desc = L.OPT_VISIBILITY_DESC,
                         values = {
-                            ["always"] = "Always show",
-                            ["raid_party"] = "Show in party or raid",
-                            ["raid"] = "Show in raid",
+                            ["always"] = L.VAL_ALWAYS,
+                            ["raid_party"] = L.VAL_RAID_PARTY,
+                            ["raid"] = L.VAL_RAID,
                         },
                         get = function()
                             return selectedUnappliedSettings.mainVisibility
@@ -2844,8 +2818,8 @@ function ConsumableTrackerAddon:OnInitialize()
                     hideInCombat = {
                         order = 5,
                         type = "toggle",
-                        name = "Hide in Combat",
-                        desc = "Whether to hide the buff container during combat.",
+                        name = L.OPT_HIDECOMBAT_NAME,
+                        desc = L.OPT_HIDECOMBAT_DESC,
                         get = function()
                             return selectedUnappliedSettings.hideInCombat
                         end,
@@ -2856,8 +2830,8 @@ function ConsumableTrackerAddon:OnInitialize()
                     onlyShowMissing = {
                         order = 6,
                         type = "toggle",
-                        name = "Hide active buffs",
-                        desc = "Hides bars for buffs you already have that are above their warning threshold. Note that these bars will not show or hide during combat; the bars will update when you exit combat.",
+                        name = L.OPT_HIDEACTIVE_NAME,
+                        desc = L.OPT_HIDEACTIVE_DESC,
                         get = function()
                             return selectedUnappliedSettings.onlyShowMissingOrWarning
                         end,
@@ -2868,8 +2842,8 @@ function ConsumableTrackerAddon:OnInitialize()
                     lockTracker = {
                         order = 7,
                         type = "toggle",
-                        name = "Lock Window",
-                        desc = "Prevents the window from being moved or resized.",
+                        name = L.OPT_LOCK_NAME,
+                        desc = L.OPT_LOCK_DESC,
                         get = function()
                             return selectedUnappliedSettings.lockTracker
                         end,
@@ -2880,8 +2854,8 @@ function ConsumableTrackerAddon:OnInitialize()
                     keybind = {
                         order = 6.5,
                         type = "keybinding",
-                        name = "Collapse Keybinding",
-                        desc = "Sets a keybind for collapsing/expanding the buff container. Note that this cannot be done in combat.",
+                        name = L.OPT_KEYBIND_NAME,
+                        desc = L.OPT_KEYBIND_DESC,
                         get = function()
                             return getKeybind()
                         end,
@@ -2892,8 +2866,8 @@ function ConsumableTrackerAddon:OnInitialize()
                     showIds = {
                         order = 8,
                         type = "toggle",
-                        name = "Show IDs & Spell Rank on Tooltip",
-                        desc = "Adds item and spell IDs, and the spell rank, to the game tooltip on hover.",
+                        name = L.OPT_SHOWIDS_NAME,
+                        desc = L.OPT_SHOWIDS_DESC,
                         get = function()
                             return selectedUnappliedSettings.showIdOnTooltip
                         end,
@@ -2904,7 +2878,7 @@ function ConsumableTrackerAddon:OnInitialize()
                     sizeAnchorHeader = {
                         order = 11,
                         type = "header",
-                        name = "Size & Anchors",
+                        name = L.OPT_HDR_SIZE,
                         width = "full",
                     },
                     spacer1 = {
@@ -2919,8 +2893,8 @@ function ConsumableTrackerAddon:OnInitialize()
                         min = 14,
                         max = 30,
                         step = 1,
-                        name = "Row Size",
-                        desc = "The size of the icons and height of the buff duration bars.",
+                        name = L.OPT_ROWSIZE_NAME,
+                        desc = L.OPT_ROWSIZE_DESC,
                         get = function()
                             return selectedUnappliedSettings.rowSize
                         end,
@@ -2935,8 +2909,8 @@ function ConsumableTrackerAddon:OnInitialize()
                         min = 14,
                         max = 40,
                         step = 1,
-                        name = "Item Icon Size",
-                        desc = "The size of the clickable item icons in the fold-out menu.",
+                        name = L.OPT_ICONSIZE_NAME,
+                        desc = L.OPT_ICONSIZE_DESC,
                         get = function()
                             return selectedUnappliedSettings.itemIconSize
                         end,
@@ -2949,11 +2923,11 @@ function ConsumableTrackerAddon:OnInitialize()
                         order = 21,
                         type = "select",
                         style = "dropdown",
-                        name = "Icon Anchor",
-                        desc = "Whether to anchor icons and the foldout-menu to the left or right of the buff duration bars.",
+                        name = L.OPT_ICONANCHOR_NAME,
+                        desc = L.OPT_ICONANCHOR_DESC,
                         values = {
-                            [0] = "Left",
-                            [1] = "Right",
+                            [0] = L.VAL_LEFT,
+                            [1] = L.VAL_RIGHT,
                         },
                         get = function()
                             return selectedUnappliedSettings.rightAlign and 1 or 0
@@ -2967,11 +2941,11 @@ function ConsumableTrackerAddon:OnInitialize()
                         order = 22,
                         type = "select",
                         style = "dropdown",
-                        name = "Main Anchor",
-                        desc = "Whether to anchor the main container frame at its top or bottom.\n\nIf anchored at the bottom, the frame will collapse downwards and grow upwards.\n\nIf anchored at the top, the frame will collapse upwards and grow downwards.",
+                        name = L.OPT_MAINANCHOR_NAME,
+                        desc = L.OPT_MAINANCHOR_DESC,
                         values = {
-                            ["TOPLEFT"] = "Top",
-                            ["BOTTOMLEFT"] = "Bottom",
+                            ["TOPLEFT"] = L.VAL_TOP,
+                            ["BOTTOMLEFT"] = L.VAL_BOTTOM,
                         },
                         get = function()
                             return selectedUnappliedSettings.mainAnchor
@@ -2984,19 +2958,19 @@ function ConsumableTrackerAddon:OnInitialize()
                     protectionPotionsHeader = {
                         order = 23,
                         type = "header",
-                        name = "Protection Potions",
+                        name = L.OPT_HDR_PROT,
                         width = "full",
                     },
                     initialProtValue = {
                         order = 24,
                         type = "select",
                         style = "dropdown",
-                        name = "Assumed Protection Potion Value",
-                        desc = "The absorb value to assume a protection potion grants, which will used to indicate the amount remaining. There is no way to determine the value; we only know the minimum and maximum.",
+                        name = L.OPT_PROTVALUE_NAME,
+                        desc = L.OPT_PROTVALUE_DESC,
                         values = {
-                            ["min"] = "Minimum",
-                            ["avg"] = "Average",
-                            ["max"] = "Maximum",
+                            ["min"] = L.VAL_MIN,
+                            ["avg"] = L.VAL_AVG,
+                            ["max"] = L.VAL_MAX,
                         },
                         get = function()
                             return selectedUnappliedSettings.initialProtectionValue
@@ -3010,8 +2984,8 @@ function ConsumableTrackerAddon:OnInitialize()
                         order = 25,
                         type = "select",
                         style = "dropdown",
-                        name = "Protection Potion Display",
-                        desc = "Whether to display time remaining, estimated absorb remaining or a combination for protection potions. If you select automatic, the proportionally lower value between duration and remaining damage will be displayed.",
+                        name = L.OPT_PROTDISPLAY_NAME,
+                        desc = L.OPT_PROTDISPLAY_DESC,
                         values = {
                             ["auto"] = "Automatic",
                             ["amount"] = "Amount",
@@ -3029,20 +3003,20 @@ function ConsumableTrackerAddon:OnInitialize()
             },
             sounds = {
                 type = "group",
-                name = "Sounds & Warnings",
+                name = L.OPT_HDR_SOUNDWARN,
                 order = 1,
                 args = {
                     headerWarnings = {
                         order = 30,
                         type = "header",
-                        name = "Warning Levels",
+                        name = L.OPT_WARNLEVELS,
                         width = "full",
                     },
                     printToChat = {
                         order = 31,
                         type = "toggle",
-                        name = "Print Warning to Chat",
-                        desc = "Whether to print a warning in the chat when a buff reaches the defined warning threshold.",
+                        name = L.OPT_WARNCHAT_NAME,
+                        desc = L.OPT_WARNCHAT_DESC,
                         get = function()
                             return selectedUnappliedSettings.warnInChat
                         end,
@@ -3059,8 +3033,8 @@ function ConsumableTrackerAddon:OnInitialize()
                     protectionWarningPercent = {
                         order = 33,
                         type = "range",
-                        name = "Protection Potion Warning %",
-                        desc = "The percentage at which to warn about expiring protection potions when displaying amount instead of duration.",
+                        name = L.OPT_PROTWARN_NAME,
+                        desc = L.OPT_PROTWARN_DESC,
                         min = 0,
                         max = 90,
                         step = 1,
@@ -3077,8 +3051,8 @@ function ConsumableTrackerAddon:OnInitialize()
                         min = 0,
                         max = 600,
                         step = 1,
-                        name = "Duration Warning Threshold",
-                        desc = "The threshold at which to color a row yellow and optionally emit a sound or text warning, given in remaining seconds. Set to 0 to disable. This can be overridden per buff by specifying a 'warning' property in the configuration.",
+                        name = L.OPT_DURWARN_NAME,
+                        desc = L.OPT_DURWARN_DESC,
                         get = function()
                             return selectedUnappliedSettings.remainingTimeWarning
                         end,
@@ -3092,7 +3066,7 @@ function ConsumableTrackerAddon:OnInitialize()
                     --[[  warningColor = {
                         order = 7,
                         type = "color",
-                        name = "Warning Color",
+                        name = L.OPT_WARNCOLOR_NAME,
                         desc =
                         "The color to apply to the bar when it reaches the remaining duration threshold.",
                         get = function()
@@ -3105,14 +3079,14 @@ function ConsumableTrackerAddon:OnInitialize()
                     headerSound = {
                         order = 130,
                         type = "header",
-                        name = "Sounds",
+                        name = L.OPT_SOUNDS,
                         width = "full",
                     },
                     playSound = {
                         order = 140,
                         type = "toggle",
-                        name = "Play Warning Sound",
-                        desc = "Play a sound when a buff crosses its warning threshold.",
+                        name = L.OPT_PLAYSOUND_NAME,
+                        desc = L.OPT_PLAYSOUND_DESC,
                         get = function()
                             return selectedUnappliedSettings.playWarningAudio
                         end,
@@ -3130,7 +3104,7 @@ function ConsumableTrackerAddon:OnInitialize()
                         order = 150,
                         type = "select",
                         style = "dropdown",
-                        name = "Warning Sound",
+                        name = L.OPT_WARNSOUND_NAME,
                         disabled = function()
                             return not selectedUnappliedSettings.playWarningAudio
                         end,
@@ -3146,7 +3120,7 @@ function ConsumableTrackerAddon:OnInitialize()
                             [folder .. "leaves_step.ogg"] = "Step-on-leaves",
                             [folder .. "teleport.ogg"] = "Teleport",
                         },
-                        desc = "The sound to emit whenever a buff or consumable reaches the warning level.",
+                        desc = L.OPT_WARNSOUND_DESC,
                         get = function()
                             return selectedUnappliedSettings.alarmSound
                         end,
@@ -3161,7 +3135,7 @@ function ConsumableTrackerAddon:OnInitialize()
                         order = 160,
                         type = "select",
                         style = "dropdown",
-                        name = "Sound Channel",
+                        name = L.OPT_SOUNDCHANNEL_NAME,
                         values = {
                             ["Master"] = "Master",
                             ["SFX"] = "Sound Effects",
@@ -3172,7 +3146,7 @@ function ConsumableTrackerAddon:OnInitialize()
                         disabled = function()
                             return not selectedUnappliedSettings.playWarningAudio
                         end,
-                        desc = "The audio channel to use for the warning sound.",
+                        desc = L.OPT_SOUNDCHANNEL_DESC,
                         get = function()
                             return selectedUnappliedSettings.alarmChannel
                         end,
@@ -3189,7 +3163,7 @@ function ConsumableTrackerAddon:OnInitialize()
                     soudDescription = {
                         order = 170,
                         type = "description",
-                        name = "The warning sound is played when a buff or consumable crosses the warning threshold. The sound is played only once per buff.",
+                        name = L.OPT_SOUND_FOOTER,
                         width = "full",
                     },
                 },
@@ -3240,7 +3214,7 @@ function ConsumableTrackerAddon:OnInitialize()
 
     -- Popup to name a new profile; SetProfile creates it, then ReloadActiveProfile seeds it.
     StaticPopupDialogs["CONSUMABLETRACKER_NEW_PROFILE"] = {
-        text = "New profile name:",
+        text = L.NEW_PROFILE_PROMPT,
         button1 = ACCEPT,
         button2 = CANCEL,
         hasEditBox = true,
@@ -3297,7 +3271,7 @@ function ConsumableTrackerAddon:UpdateSettingsOnClose()
                 selectedUnappliedSettings[k] = v
             end
         end
-        self:Print("Cannot update configuration in combat.")
+        self:Print(L.ERR_UPDATE_COMBAT)
     end
 end
 
@@ -3311,13 +3285,13 @@ function ConsumableTrackerAddon:SlashCommand(msg)
                 local className = UnitClass("player")
                 self:Print(
                     string.format(
-                        "Configuration reset to %s default.",
+                        L.MSG_CONFIG_RESET,
                         utils.EncapsulateStringInColor(className, { r = 1, g = 1, b = 0 })
                     )
                 )
             end
         else
-            self:Print("Cannot reset configuration in combat.")
+            self:Print(L.ERR_RESET_COMBAT)
         end
     elseif msg == "show" then
         if not InCombatLockdown() then
@@ -3325,14 +3299,31 @@ function ConsumableTrackerAddon:SlashCommand(msg)
                 ConsumableTrackerAddon.frames.mainConsumablesContainer:Show()
             end
         else
-            self:Print("Cannot show or hide in combat.")
+            self:Print(L.ERR_SHOWHIDE_COMBAT)
         end
     elseif msg == "settings" then
         ConsumableTrackerAddon:OpenBlizzardSettings()
     elseif msg == "config" then
         ConsumableTrackerAddon:OpenSettings()
     else
-        self:Print("Available commands: reset, show, settings, config")
+        self:PrintHelp()
+    end
+end
+
+-- Print every slash command with a short description. Command tokens stay literal
+-- (untranslated); only the descriptions are localized.
+function ConsumableTrackerAddon:PrintHelp()
+    local cmdColor = { r = 0.25, g = 1, b = 0.25 }
+    local commands = {
+        { "/ct help", L.HELP_HELP },
+        { "/ct reset", L.HELP_RESET },
+        { "/ct show", L.HELP_SHOW },
+        { "/ct settings", L.HELP_SETTINGS },
+        { "/ct config", L.HELP_CONFIG },
+    }
+    self:Print(L.HELP_HEADER)
+    for _, entry in ipairs(commands) do
+        self:Print(utils.EncapsulateStringInColor(entry[1], cmdColor) .. " - " .. entry[2])
     end
 end
 
@@ -3344,7 +3335,7 @@ GameTooltip:HookScript("OnTooltipSetItem", function(self)
     if link then
         local itemID = tonumber(string.match(link, "item:(%d+)"))
         if itemID then
-            self:AddLine("Item ID: " .. itemID, 0.5, 1, 0.5)
+            self:AddLine(string.format(L.TOOLTIP_ITEM_ID, itemID), 0.5, 1, 0.5)
         end
     end
 end)
@@ -3359,6 +3350,6 @@ GameTooltip:HookScript("OnTooltipSetSpell", function(self)
         if rank and rank ~= "" then
             self:AddLine(rank, 0.7, 0.7, 0.7)
         end
-        self:AddLine("Spell ID: " .. id, 0.5, 1, 0.5)
+        self:AddLine(string.format(L.TOOLTIP_SPELL_ID, id), 0.5, 1, 0.5)
     end
 end)

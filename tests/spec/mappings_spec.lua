@@ -6,6 +6,7 @@ local function loadModule(path)
     return loader("ConsumableTracker", ns)
 end
 loadModule("stubs/wow.lua")
+loadModule("Locale/enUS.lua")
 WowMockFixtures.expansionLevel = 2
 loadModule("util.lua")
 

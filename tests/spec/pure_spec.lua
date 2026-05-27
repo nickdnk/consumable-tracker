@@ -10,6 +10,7 @@ local function loadModule(path)
 end
 
 loadModule("stubs/wow.lua")
+loadModule("Locale/enUS.lua")
 loadModule("util.lua")
 -- protections.lua attaches helper methods to the global addon object; stub it for loading.
 _G.ConsumableTrackerAddon = _G.ConsumableTrackerAddon or {}

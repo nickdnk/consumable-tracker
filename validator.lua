@@ -1,4 +1,5 @@
 local _, ns = ...
+local L = ns.L
 
 ---@alias LoadResult
 ---| 0  # ok
@@ -32,7 +33,7 @@ function ns.Validator.Validate(ignoreItemError, config)
 
     local function validateRootShape()
         if type(config) ~= "table" or #config == 0 then
-            return 2, "Configuration must be non-empty table."
+            return 2, L.VERR_EMPTY_CONFIG
         end
         local dictCount, dictionaryError = 0, false
         for k in pairs(config) do
@@ -51,7 +52,7 @@ function ns.Validator.Validate(ignoreItemError, config)
             end
         end
         if dictionaryError then
-            return 2, "Your configuration must be a LUA sequence, not a key-value object."
+            return 2, L.VERR_NOT_SEQUENCE
         end
         return 0
     end
@@ -61,7 +62,7 @@ function ns.Validator.Validate(ignoreItemError, config)
     ---@return LoadResult, string?, ('buffs'|'enchants'|'items')?
     local function validateRowShape(row, rowData)
         if type(rowData) ~= "table" then
-            return 2, string.format("Buff at index %d is not a table.", row)
+            return 2, string.format(L.VERR_NOT_TABLE, row)
         end
         for k, _ in pairs(rowData) do
             if
@@ -74,30 +75,20 @@ function ns.Validator.Validate(ignoreItemError, config)
                 and k ~= "clickable"
                 and k ~= "items"
             then
-                return 2,
-                    string.format(
-                        "Buff at index %d has unknown key '%s'.\nSupported keys are 'name', 'buffs', 'items', 'enchants', 'hidden', 'clickable', 'warning' and 'slot'.",
-                        row,
-                        k
-                    )
+                return 2, string.format(L.VERR_UNKNOWN_KEY, row, k)
             end
         end
         if type(rowData.name) ~= "string" or #rowData.name == 0 then
-            return 2, string.format("Buff at index %d must have non-empty 'name' property of type string.", row)
+            return 2, string.format(L.VERR_NAME_REQUIRED, row)
         end
         if rowData.warning and (type(rowData.warning) ~= "number" or rowData.warning < 0) then
-            return 2,
-                string.format("Buff at index %d has invalid 'warning' property. Must be non-negative number.", row)
+            return 2, string.format(L.VERR_WARNING_INVALID, row)
         end
         if rowData.clickable ~= nil and type(rowData.clickable) ~= "boolean" then
-            return 2, string.format("Buff at index %d has invalid 'clickable' property. Must be boolean.", row)
+            return 2, string.format(L.VERR_CLICKABLE_INVALID, row)
         end
         if type(rowData.buffs) ~= "table" and type(rowData.enchants) ~= "table" and type(rowData.items) ~= "table" then
-            return 2,
-                string.format(
-                    "Buff at index %d must have a 'buffs', 'enchants' or 'items' property of type table.",
-                    row
-                )
+            return 2, string.format(L.VERR_NEED_LIST, row)
         end
         ---@type integer, ('buffs'|'enchants'|'items')?
         local found, iterateKey = 0, nil
@@ -108,11 +99,7 @@ function ns.Validator.Validate(ignoreItemError, config)
             end
         end
         if found > 1 then
-            return 2,
-                string.format(
-                    "Buff at index %d has both 'buffs', 'items' and/or 'enchants' defined.\nBuffs, items and enchants are mutually exclusive.",
-                    row
-                )
+            return 2, string.format(L.VERR_MUTUALLY_EXCLUSIVE, row)
         end
         return 0, nil, iterateKey
     end
@@ -126,52 +113,24 @@ function ns.Validator.Validate(ignoreItemError, config)
         if rowData.slot ~= nil then
             if rowData.slot == "mainhand" then
                 if foundMhEnchant > 0 then
-                    return 2,
-                        string.format(
-                            "Enchant at index %d (%s) is set as mainhand.\nEnchant 'mainhand' was already defined at index %d.",
-                            row,
-                            rowData.name,
-                            foundMhEnchant
-                        )
+                    return 2, string.format(L.VERR_MH_DUP, row, rowData.name, foundMhEnchant)
                 end
                 foundMhEnchant = row
                 resolvedRow.enchantSlot = utils.ENCHANT_SLOT_MAINHAND
             elseif rowData.slot == "offhand" then
                 if foundOhEnchant > 0 then
-                    return 2,
-                        string.format(
-                            "Enchant at index %d (%s) is set as offhand.\nEnchant 'offhand' was already defined at index %d.",
-                            row,
-                            rowData.name,
-                            foundOhEnchant
-                        )
+                    return 2, string.format(L.VERR_OH_DUP, row, rowData.name, foundOhEnchant)
                 end
                 foundOhEnchant = row
                 resolvedRow.enchantSlot = utils.ENCHANT_SLOT_OFFHAND
             else
-                return 2,
-                    string.format(
-                        "Enchant at index %d (%s) has invalid enchant slot selector '%s'.\nMust be 'mainhand' or 'offhand'.",
-                        row,
-                        rowData.name,
-                        asStr(rowData.slot)
-                    )
+                return 2, string.format(L.VERR_SLOT_INVALID, row, rowData.name, asStr(rowData.slot))
             end
             if iterateKey ~= "enchants" then
-                return 2,
-                    string.format(
-                        "Enchant at index %d (%s) is defined as an enchant (via 'slot'), but does not have 'enchants' list.",
-                        row,
-                        rowData.name
-                    )
+                return 2, string.format(L.VERR_SLOT_NO_ENCHANTS, row, rowData.name)
             end
         elseif rowData.enchants then
-            return 2,
-                string.format(
-                    "Buff at index %d (%s) is defined as an enchant (via 'enchants'), but does not have a 'slot' property.",
-                    row,
-                    rowData.name
-                )
+            return 2, string.format(L.VERR_ENCHANTS_NO_SLOT, row, rowData.name)
         end
         return 0
     end
@@ -186,14 +145,7 @@ function ns.Validator.Validate(ignoreItemError, config)
     ---@return LoadResult, string?
     local function processEnchant(row, rowData, i, data, resolvedBuff, dupItemCheck, dupSpellCheck)
         if type(data) ~= "number" then
-            return 2,
-                string.format(
-                    "Buff at index %d (%s) has invalid enchant item '%s' at index %d.",
-                    row,
-                    rowData.name,
-                    asStr(data),
-                    i
-                )
+            return 2, string.format(L.VERR_ENCHANT_ITEM_INVALID, row, rowData.name, asStr(data), i)
         end
         ---@type ResolvedEnchant?, ResolvedEnchant?
         local enchantItem, enchantSpell = ns.mappedEnchantItems[data], ns.mappedEnchantSpells[data]
@@ -202,25 +154,11 @@ function ns.Validator.Validate(ignoreItemError, config)
             if not foundItem then
                 itemError = true
                 if not ignoreItemError then
-                    return 1,
-                        string.format(
-                            "Buff at index %d (%s) has invalid item '%s' at index %d.",
-                            row,
-                            rowData.name,
-                            asStr(data),
-                            i
-                        )
+                    return 1, string.format(L.VERR_ITEM_INVALID, row, rowData.name, asStr(data), i)
                 end
             else
                 if dupItemCheck[foundItem.itemID] then
-                    return 2,
-                        string.format(
-                            "Buff at index %d (%s) has duplicate enchant item '%d' at index %d.",
-                            row,
-                            rowData.name,
-                            foundItem.itemID,
-                            i
-                        )
+                    return 2, string.format(L.VERR_ENCHANT_ITEM_DUP, row, rowData.name, foundItem.itemID, i)
                 end
                 dupItemCheck[foundItem.itemID] = true
                 resolvedBuff.item = foundItem
@@ -230,38 +168,17 @@ function ns.Validator.Validate(ignoreItemError, config)
         elseif enchantSpell then
             local foundSpell = utils.ValidateSpell(data)
             if not foundSpell then
-                return 2,
-                    string.format(
-                        "Buff at index %d (%s) has invalid spell '%s' at index %d.",
-                        row,
-                        rowData.name,
-                        asStr(data),
-                        i
-                    )
+                return 2, string.format(L.VERR_ENCHANT_SPELL_INVALID, row, rowData.name, asStr(data), i)
             end
             if dupSpellCheck[foundSpell.spellID] then
-                return 2,
-                    string.format(
-                        "Buff at index %d (%s) has duplicate enchant spell '%d' at index %d.",
-                        row,
-                        rowData.name,
-                        foundSpell.spellID,
-                        i
-                    )
+                return 2, string.format(L.VERR_ENCHANT_SPELL_DUP, row, rowData.name, foundSpell.spellID, i)
             end
             dupSpellCheck[foundSpell.spellID] = true
             resolvedBuff.spell = foundSpell
             resolvedBuff.enchant = enchantSpell
             return 0
         end
-        return 2,
-            string.format(
-                "Buff at index %d (%s) contains item/spell '%s' at index %d which does not map to a known enchant, poison or weapon imbue.",
-                row,
-                rowData.name,
-                asStr(data),
-                i
-            )
+        return 2, string.format(L.VERR_NOT_ENCHANT, row, rowData.name, asStr(data), i)
     end
 
     ---@param row integer
@@ -273,93 +190,40 @@ function ns.Validator.Validate(ignoreItemError, config)
     local function processItemObject(row, rowData, i, data, resolvedBuff)
         resolvedBuff.item = {}
         if not data.buff then
-            return 2,
-                string.format(
-                    "Buff at index %d (%s) is missing property 'buff' in item object at index %d.",
-                    row,
-                    rowData.name,
-                    i
-                )
+            return 2, string.format(L.VERR_ITEMOBJ_NO_BUFF, row, rowData.name, i)
         end
         local spell = utils.ValidateSpell(data.buff)
         if not spell then
-            return 2,
-                string.format(
-                    "Buff at index %d (%s) has invalid spell '%s' in item object at index %d.",
-                    row,
-                    rowData.name,
-                    asStr(data.buff),
-                    i
-                )
+            return 2, string.format(L.VERR_ITEMOBJ_SPELL_INVALID, row, rowData.name, asStr(data.buff), i)
         end
         if spellIdsFoundAtRow[spell.spellID] then
             return 2,
-                string.format(
-                    "Buff at index %d (%s) has duplicate spell '%d' already defined at index %d.",
-                    row,
-                    rowData.name,
-                    spell.spellID,
-                    spellIdsFoundAtRow[spell.spellID]
-                )
+                string.format(L.VERR_SPELL_DUP, row, rowData.name, spell.spellID, spellIdsFoundAtRow[spell.spellID])
         end
         spellIdsFoundAtRow[spell.spellID] = row
         resolvedBuff.spell = spell
 
         if not data.ids or type(data.ids) ~= "table" or #data.ids == 0 then
-            return 2,
-                string.format(
-                    "Buff at index %d (%s) has missing or invalid 'ids' property in item object at index %d. Must be a non-empty list of item IDs.",
-                    row,
-                    rowData.name,
-                    i
-                )
+            return 2, string.format(L.VERR_ITEMOBJ_IDS_INVALID, row, rowData.name, i)
         end
         local seenIds = {}
         for idx, itemId in ipairs(data.ids) do
             if seenIds[itemId] then
-                return 2,
-                    string.format(
-                        "Buff at index %d (%s) has duplicate item ID '%d' in item object at index %d.",
-                        row,
-                        rowData.name,
-                        itemId,
-                        i
-                    )
+                return 2, string.format(L.VERR_ITEMOBJ_ID_DUP, row, rowData.name, itemId, i)
             end
             seenIds[itemId] = true
             local item = utils.ValidateItem(itemId)
             if not item then
                 if not ignoreItemError then
-                    return 1,
-                        string.format(
-                            "Buff at index %d (%s) has invalid item '%s' at index %d in item object at index %d.",
-                            row,
-                            rowData.name,
-                            asStr(itemId),
-                            idx,
-                            i
-                        )
+                    return 1, string.format(L.VERR_ITEMOBJ_ITEM_INVALID, row, rowData.name, asStr(itemId), idx, i)
                 end
             else
                 if ns.mappedEnchantItems[item.itemID] ~= nil then
-                    return 2,
-                        string.format(
-                            "Buff at index %d (%s) has enchant item '%d' in item object at index %d. Enchants/poisons should go in an 'enchants' object.",
-                            row,
-                            rowData.name,
-                            item.itemID,
-                            i
-                        )
+                    return 2, string.format(L.VERR_ITEMOBJ_ENCHANT, row, rowData.name, item.itemID, i)
                 end
                 if itemIdsFoundAtRow[item.itemID] then
                     return 2,
-                        string.format(
-                            "Buff at index %d (%s) has duplicate item '%d' already defined at index %d.",
-                            row,
-                            rowData.name,
-                            item.itemID,
-                            itemIdsFoundAtRow[item.itemID]
-                        )
+                        string.format(L.VERR_ITEM_DUP, row, rowData.name, item.itemID, itemIdsFoundAtRow[item.itemID])
                 end
                 itemIdsFoundAtRow[item.itemID] = row
                 item.equipmentSlot = ns.mappedItemUseSlots[item.itemID]
@@ -384,50 +248,23 @@ function ns.Validator.Validate(ignoreItemError, config)
     ---@return LoadResult, string?, boolean?
     local function processBareItem(row, rowData, i, data, resolvedRow, resolvedBuff, spellToBuffIdxThisRow)
         if type(data) ~= "number" then
-            return 2,
-                string.format(
-                    "Buff at index %d (%s) has invalid item '%s' at index %d.",
-                    row,
-                    rowData.name,
-                    asStr(data),
-                    i
-                )
+            return 2, string.format(L.VERR_ITEM_INVALID, row, rowData.name, asStr(data), i)
         end
         ---@cast data integer
         local foundItem = utils.ValidateItem(data)
         if not foundItem then
             itemError = true
             if not ignoreItemError then
-                return 1,
-                    string.format(
-                        "Buff at index %d (%s) has invalid item '%s' at index %d.",
-                        row,
-                        rowData.name,
-                        asStr(data),
-                        i
-                    )
+                return 1, string.format(L.VERR_ITEM_INVALID, row, rowData.name, asStr(data), i)
             end
             return 0
         end
         if ns.mappedEnchantItems[foundItem.itemID] ~= nil then
-            return 2,
-                string.format(
-                    "Buff at index %d (%s) has enchant item '%d' at index %d. Enchants/poisons should go in an 'enchants' object.",
-                    row,
-                    rowData.name,
-                    foundItem.itemID,
-                    i
-                )
+            return 2, string.format(L.VERR_ENCHANT_AS_ITEM, row, rowData.name, foundItem.itemID, i)
         end
         if itemIdsFoundAtRow[foundItem.itemID] then
             return 2,
-                string.format(
-                    "Buff at index %d (%s) has duplicate item '%d' already defined at index %d.",
-                    row,
-                    rowData.name,
-                    foundItem.itemID,
-                    itemIdsFoundAtRow[foundItem.itemID]
-                )
+                string.format(L.VERR_ITEM_DUP, row, rowData.name, foundItem.itemID, itemIdsFoundAtRow[foundItem.itemID])
         end
         itemIdsFoundAtRow[foundItem.itemID] = row
         ---@cast foundItem ResolvedItem
@@ -440,14 +277,7 @@ function ns.Validator.Validate(ignoreItemError, config)
             spellId = select(2, C_Item.GetItemSpell(foundItem.itemID))
         end
         if not spellId then
-            return 2,
-                string.format(
-                    "Buff at index %d (%s) has item ('%s') at index %d that does not have an on-use ability.",
-                    row,
-                    rowData.name,
-                    foundItem.name,
-                    i
-                )
+            return 2, string.format(L.VERR_ITEM_NO_ONUSE, row, rowData.name, foundItem.name, i)
         end
         local spell = utils.ValidateSpell(spellId)
 
@@ -457,7 +287,7 @@ function ns.Validator.Validate(ignoreItemError, config)
                 if spellSchoolAbsorbFoundAtRow[potion.school] and spellSchoolAbsorbFoundAtRow[potion.school] ~= row then
                     return 2,
                         string.format(
-                            "Buff at index %d (%s) has protection item '%s' for damage type '%s' already mapped in row %d. You must put all protection items for the same damage type on the same row.",
+                            L.VERR_PROT_SCHOOL,
                             row,
                             rowData.name,
                             foundItem.name,
@@ -480,13 +310,7 @@ function ns.Validator.Validate(ignoreItemError, config)
                 return 0, nil, true
             elseif spellIdsFoundAtRow[spell.spellID] then
                 return 2,
-                    string.format(
-                        "Buff at index %d (%s) has duplicate spell '%d' already defined at index %d.",
-                        row,
-                        rowData.name,
-                        spell.spellID,
-                        spellIdsFoundAtRow[spell.spellID]
-                    )
+                    string.format(L.VERR_SPELL_DUP, row, rowData.name, spell.spellID, spellIdsFoundAtRow[spell.spellID])
             else
                 spellIdsFoundAtRow[spell.spellID] = row
                 spellToBuffIdxThisRow[spell.spellID] = #resolvedRow.buffs + 1
@@ -507,24 +331,11 @@ function ns.Validator.Validate(ignoreItemError, config)
     local function processSpellOnly(row, rowData, i, data, resolvedBuff)
         local spell = utils.ValidateSpell(data)
         if not spell then
-            return 2,
-                string.format(
-                    "Buff at index %d (%s) has invalid spell '%s' at index %d.",
-                    row,
-                    rowData.name,
-                    asStr(data),
-                    i
-                )
+            return 2, string.format(L.VERR_ENCHANT_SPELL_INVALID, row, rowData.name, asStr(data), i)
         end
         if spellIdsFoundAtRow[spell.spellID] then
             return 2,
-                string.format(
-                    "Buff at index %d (%s) has duplicate spell '%d' already defined at index %d.",
-                    row,
-                    rowData.name,
-                    spell.spellID,
-                    spellIdsFoundAtRow[spell.spellID]
-                )
+                string.format(L.VERR_SPELL_DUP, row, rowData.name, spell.spellID, spellIdsFoundAtRow[spell.spellID])
         end
         spellIdsFoundAtRow[spell.spellID] = row
         resolvedBuff.spell = spell
@@ -598,7 +409,7 @@ function ns.Validator.Validate(ignoreItemError, config)
         end
 
         if not next(resolvedRow.buffs) then
-            return 2, nil, string.format("Buff at index %d (%s) has empty '%s' list.", row, rowData.name, iterateKey)
+            return 2, nil, string.format(L.VERR_EMPTY_LIST, row, rowData.name, iterateKey)
         end
         resolvedRows[row] = resolvedRow
     end

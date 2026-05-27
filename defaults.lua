@@ -1,4 +1,5 @@
 local _, ns = ...
+local L = ns.L
 function ConsumableTrackerAddon:BuildDefaultConfig()
     --- Appends every list arg into t1 in place.
     --- @param t1 table
@@ -143,7 +144,7 @@ function ConsumableTrackerAddon:BuildDefaultConfig()
         ---@param ... string
         ---@return table
         local function flask(...)
-            return { name = "Flask", items = pickSets(flaskSets, ...) }
+            return { name = L.ROW_FLASK, items = pickSets(flaskSets, ...) }
         end
         ---@param key string
         ---@return table
@@ -153,7 +154,7 @@ function ConsumableTrackerAddon:BuildDefaultConfig()
         ---@param key string
         ---@return table
         local function zanza(key)
-            return { name = "Blasted Lands/Zanza", items = zanzaSets[key] }
+            return { name = L.ROW_BLASTED_ZANZA, items = zanzaSets[key] }
         end
 
         -- Weapon enhancements.
@@ -170,7 +171,7 @@ function ConsumableTrackerAddon:BuildDefaultConfig()
             if extraEnchants then
                 e = concat(sharpStoneEnchants, extraEnchants)
             end
-            return { name = "Sharpening/Weight Stone", enchants = e, slot = slot }
+            return { name = L.ROW_SHARP_WEIGHT, enchants = e, slot = slot }
         end
 
         local wizardOilEnchants = {
@@ -181,7 +182,7 @@ function ConsumableTrackerAddon:BuildDefaultConfig()
         ---@param slot WeaponSlot
         ---@return table
         local function wizardOil(slot)
-            return { name = "Wizard Oil", enchants = wizardOilEnchants, slot = slot }
+            return { name = L.ROW_WIZARD_OIL, enchants = wizardOilEnchants, slot = slot }
         end
 
         local manaOilEnchants = {
@@ -197,7 +198,7 @@ function ConsumableTrackerAddon:BuildDefaultConfig()
             if extraEnchants then
                 e = concat(manaOilEnchants, extraEnchants)
             end
-            return { name = name or "Mana Oil", enchants = e, slot = slot }
+            return { name = name or L.ROW_MANA_OIL, enchants = e, slot = slot }
         end
 
         -- Rogue poisons (mainhand + offhand).
@@ -218,7 +219,7 @@ function ConsumableTrackerAddon:BuildDefaultConfig()
             elixir("defense"),
             elixir("trolls"),
             {
-                name = "Beer",
+                name = L.ROW_BEER,
                 items = {
                     ns.mappedItems.RUMSEY_RUM,
                     ns.mappedItems.RUMSEY_RUM_BLACK_LABEL,
@@ -226,7 +227,7 @@ function ConsumableTrackerAddon:BuildDefaultConfig()
                 },
             },
             {
-                name = "Food",
+                name = L.ROW_FOOD,
                 items = {
                     ns.mappedItems.CLAMLETTE_SURPRISE,
                     ns.mappedItems.HEAVY_KODO_STEW,
@@ -247,35 +248,35 @@ function ConsumableTrackerAddon:BuildDefaultConfig()
         -- Protection potions.
         local protectionPotions = {
             {
-                name = "Fire Protection",
+                name = L.ROW_FIRE_PROT,
                 items = {
                     ns.mappedItems.FIRE_PROTECTION_POTION,
                     ns.mappedItems.GREATER_FIRE_PROTECTION_POTION,
                 },
             },
             {
-                name = "Shadow Protection",
+                name = L.ROW_SHADOW_PROT,
                 items = {
                     ns.mappedItems.SHADOW_PROTECTION_POTION,
                     ns.mappedItems.GREATER_SHADOW_PROTECTION_POTION,
                 },
             },
             {
-                name = "Nature Protection",
+                name = L.ROW_NATURE_PROT,
                 items = {
                     ns.mappedItems.NATURE_PROTECTION_POTION,
                     ns.mappedItems.GREATER_NATURE_PROTECTION_POTION,
                 },
             },
             {
-                name = "Arcane Protection",
+                name = L.ROW_ARCANE_PROT,
                 items = {
                     -- no regular arcane protection potion exists
                     ns.mappedItems.GREATER_ARCANE_PROTECTION_POTION,
                 },
             },
             {
-                name = "Frost Protection",
+                name = L.ROW_FROST_PROT,
                 items = {
                     ns.mappedItems.FROST_PROTECTION_POTION,
                     ns.mappedItems.GREATER_FROST_PROTECTION_POTION,
@@ -323,14 +324,14 @@ function ConsumableTrackerAddon:BuildDefaultConfig()
             -- Paladin
             rows = concatTables({
                 {
-                    name = "Salvation",
+                    name = L.ROW_SALVATION,
                     buffs = {
                         ns.mappedClassSpells.SALVATION,
                         ns.mappedClassSpells.GREATER_SALVATION,
                     },
                 },
                 {
-                    name = "Aura",
+                    name = L.ROW_AURA,
                     buffs = {
                         ns.mappedClassSpells.AURA_SHADOW_RESISTANCE_3,
                         ns.mappedClassSpells.AURA_RETRIBUTION_5,
@@ -345,13 +346,13 @@ function ConsumableTrackerAddon:BuildDefaultConfig()
             -- Hunter
             rows = {
                 {
-                    name = "Trueshot Aura",
+                    name = L.ROW_TRUESHOT,
                     buffs = {
                         ns.mappedClassSpells.TRUESHOT_AURA_3,
                     },
                 },
                 {
-                    name = "Aspect",
+                    name = L.ROW_ASPECT,
                     buffs = {
                         -- AQ20 book for classic
                         IsSpellKnown(ns.mappedClassSpells.ASPECT_HAWK_7) and ns.mappedClassSpells.ASPECT_HAWK_7
@@ -382,27 +383,27 @@ function ConsumableTrackerAddon:BuildDefaultConfig()
             -- Priest
             rows = concatTables({
                 {
-                    name = "Inner Fire",
+                    name = L.ROW_INNER_FIRE,
                     buffs = {
                         ns.mappedClassSpells.INNER_FIRE_6,
                     },
                 },
                 {
-                    name = "Divine Spirit",
+                    name = L.ROW_DIVINE_SPIRIT,
                     buffs = {
                         ns.mappedClassSpells.DIVINE_SPIRIT_4,
                         ns.mappedClassSpells.PRAYER_SPIRIT_1,
                     },
                 },
                 {
-                    name = "Prayer/PW Fortitude",
+                    name = L.ROW_PRAYER_FORT,
                     buffs = {
                         ns.mappedClassSpells.PW_FORTITUDE_6,
                         ns.mappedClassSpells.PRAYER_FORTITUDE_2,
                     },
                 },
                 {
-                    name = "Shadow Protection",
+                    name = L.ROW_SHADOW_PROT,
                     buffs = {
                         ns.mappedClassSpells.PRAYER_SHADOW_PROTECTION_2,
                         ns.mappedClassSpells.SHADOW_PROTECTION_3,
@@ -414,12 +415,12 @@ function ConsumableTrackerAddon:BuildDefaultConfig()
             -- Shaman (replace mana oil row with mana oil + imbues)
             rows = {
                 {
-                    name = "Lightning Shield",
+                    name = L.ROW_LIGHTNING_SHIELD,
                     buffs = {
                         ns.mappedClassSpells.LIGHTNING_SHIELD_7,
                     },
                 },
-                manaOil("mainhand", "Mana Oil/Imbue", shamanImbues),
+                manaOil("mainhand", L.ROW_MANA_OIL_IMBUE, shamanImbues),
                 flask("healer"),
                 elixir("mageblood"),
                 zanza("caster"),
@@ -428,7 +429,7 @@ function ConsumableTrackerAddon:BuildDefaultConfig()
             -- Mage
             rows = concatTables({
                 {
-                    name = "Armor",
+                    name = L.ROW_ARMOR,
                     buffs = {
                         ns.mappedClassSpells.MAGE_ARMOR_3,
                         ns.mappedClassSpells.ICE_ARMOR_4,
@@ -436,7 +437,7 @@ function ConsumableTrackerAddon:BuildDefaultConfig()
                     },
                 },
                 {
-                    name = "Arcane Intellect",
+                    name = L.ROW_ARCANE_INTELLECT,
                     buffs = {
                         ns.mappedClassSpells.ARCANE_INTELLECT_5,
                         ns.mappedClassSpells.ARCANE_BRILLIANCE_1,
@@ -448,13 +449,13 @@ function ConsumableTrackerAddon:BuildDefaultConfig()
             -- Warlock
             rows = concatTables({
                 {
-                    name = "Demon Armor",
+                    name = L.ROW_DEMON_ARMOR,
                     buffs = {
                         ns.mappedClassSpells.DEMON_ARMOR_5,
                     },
                 },
                 {
-                    name = "Pet/Sacrifice",
+                    name = L.ROW_PET_SACRIFICE,
                     buffs = {
                         ns.mappedClassSpells.BURNING_WISH,
                         ns.mappedClassSpells.FEL_STAMINA,
@@ -470,17 +471,17 @@ function ConsumableTrackerAddon:BuildDefaultConfig()
             -- Druid
             rows = concatTables({
                 {
-                    name = "Mark/Gift of the Wild",
+                    name = L.ROW_MARK_GOTW,
                     buffs = {
                         ns.mappedClassSpells.MARK_WILD_7,
                         ns.mappedClassSpells.GIFT_WILD_2,
                     },
                 },
-                { name = "Thorns", buffs = {
+                { name = L.ROW_THORNS, buffs = {
                     ns.mappedClassSpells.THORNS_6,
                 } },
                 {
-                    name = "Omen of Clarity",
+                    name = L.ROW_OMEN,
                     buffs = {
                         ns.mappedClassSpells.OMEN_CLARITY,
                     },
@@ -608,17 +609,17 @@ function ConsumableTrackerAddon:BuildDefaultConfig()
         ---@param ... string
         ---@return table
         local function flask(...)
-            return { name = "Flask", items = pickSets(flaskSets, ...) }
+            return { name = L.ROW_FLASK, items = pickSets(flaskSets, ...) }
         end
         ---@param ... string
         ---@return table
         local function battle(...)
-            return { name = "Battle Elixir", items = pickSets(battleSets, ...) }
+            return { name = L.ROW_BATTLE_ELIXIR, items = pickSets(battleSets, ...) }
         end
         ---@param ... string
         ---@return table
         local function guardian(...)
-            return { name = "Guardian Elixir", items = pickSets(guardianSets, ...) }
+            return { name = L.ROW_GUARDIAN_ELIXIR, items = pickSets(guardianSets, ...) }
         end
 
         -- Weapon enhancements.
@@ -632,7 +633,7 @@ function ConsumableTrackerAddon:BuildDefaultConfig()
         ---@param slot WeaponSlot
         ---@return table
         local function sharpStone(slot)
-            return { name = "Sharpening/Weight Stone", enchants = sharpStoneEnchants, slot = slot }
+            return { name = L.ROW_SHARP_WEIGHT, enchants = sharpStoneEnchants, slot = slot }
         end
 
         local wizardOilEnchants = {
@@ -642,7 +643,7 @@ function ConsumableTrackerAddon:BuildDefaultConfig()
         ---@param slot WeaponSlot
         ---@return table
         local function wizardOil(slot)
-            return { name = "Wizard Oil", enchants = wizardOilEnchants, slot = slot }
+            return { name = L.ROW_WIZARD_OIL, enchants = wizardOilEnchants, slot = slot }
         end
 
         local manaOilEnchants = {
@@ -652,7 +653,7 @@ function ConsumableTrackerAddon:BuildDefaultConfig()
         ---@param slot WeaponSlot
         ---@return table
         local function manaOil(slot)
-            return { name = "Mana Oil", enchants = manaOilEnchants, slot = slot }
+            return { name = L.ROW_MANA_OIL, enchants = manaOilEnchants, slot = slot }
         end
 
         -- Shaman imbues (mainhand).
@@ -675,42 +676,42 @@ function ConsumableTrackerAddon:BuildDefaultConfig()
         -- Protection potions (uncategorized — not bound by elixir slot).
         local protectionPotions = {
             {
-                name = "Fire Protection",
+                name = L.ROW_FIRE_PROT,
                 items = {
                     ns.mappedItems.GREATER_FIRE_PROTECTION_POTION,
                     ns.mappedItems.MAJOR_FIRE_PROTECTION_POTION,
                 },
             },
             {
-                name = "Shadow Protection",
+                name = L.ROW_SHADOW_PROT,
                 items = {
                     ns.mappedItems.GREATER_SHADOW_PROTECTION_POTION,
                     ns.mappedItems.MAJOR_SHADOW_PROTECTION_POTION,
                 },
             },
             {
-                name = "Nature Protection",
+                name = L.ROW_NATURE_PROT,
                 items = {
                     ns.mappedItems.GREATER_NATURE_PROTECTION_POTION,
                     ns.mappedItems.MAJOR_NATURE_PROTECTION_POTION,
                 },
             },
             {
-                name = "Arcane Protection",
+                name = L.ROW_ARCANE_PROT,
                 items = {
                     ns.mappedItems.GREATER_ARCANE_PROTECTION_POTION,
                     ns.mappedItems.MAJOR_ARCANE_PROTECTION_POTION,
                 },
             },
             {
-                name = "Frost Protection",
+                name = L.ROW_FROST_PROT,
                 items = {
                     ns.mappedItems.GREATER_FROST_PROTECTION_POTION,
                     ns.mappedItems.MAJOR_FROST_PROTECTION_POTION,
                 },
             },
             {
-                name = "Holy Protection",
+                name = L.ROW_HOLY_PROT,
                 items = {
                     ns.mappedItems.GREATER_HOLY_PROTECTION_POTION,
                     ns.mappedItems.MAJOR_HOLY_PROTECTION_POTION,
@@ -755,7 +756,7 @@ function ConsumableTrackerAddon:BuildDefaultConfig()
         ---@param ... string foodSets keys
         ---@return table
         local function food(...)
-            return { name = "Food", items = pickSets(foodSets, ...) }
+            return { name = L.ROW_FOOD, items = pickSets(foodSets, ...) }
         end
 
         local rows = {}
@@ -774,14 +775,14 @@ function ConsumableTrackerAddon:BuildDefaultConfig()
             -- Paladin (Holy/Ret/Prot)
             rows = {
                 {
-                    name = "Salvation",
+                    name = L.ROW_SALVATION,
                     buffs = {
                         ns.mappedClassSpells.GREATER_SALVATION,
                         ns.mappedClassSpells.SALVATION,
                     },
                 },
                 {
-                    name = "Aura",
+                    name = L.ROW_AURA,
                     buffs = {
                         ns.mappedClassSpells.AURA_SHADOW_RESISTANCE_4,
                         ns.mappedClassSpells.AURA_RETRIBUTION_6,
@@ -796,7 +797,7 @@ function ConsumableTrackerAddon:BuildDefaultConfig()
                 battle("healing", "strength", "spell"),
                 guardian("mana", "wisdom", "defense", "fortitude"),
                 {
-                    name = "Mana Oil/Sharpening Stone",
+                    name = L.ROW_MANA_OIL_SHARP,
                     enchants = concat(manaOilEnchants, sharpStoneEnchants),
                     slot = "mainhand",
                 },
@@ -806,13 +807,13 @@ function ConsumableTrackerAddon:BuildDefaultConfig()
             -- Hunter (DPS)
             rows = {
                 {
-                    name = "Trueshot Aura",
+                    name = L.ROW_TRUESHOT,
                     buffs = {
                         ns.mappedClassSpells.TRUESHOT_AURA_4,
                     },
                 },
                 {
-                    name = "Aspect",
+                    name = L.ROW_ASPECT,
                     buffs = {
                         ns.mappedClassSpells.ASPECT_HAWK_8,
                         ns.mappedClassSpells.ASPECT_MONKEY,
@@ -834,12 +835,12 @@ function ConsumableTrackerAddon:BuildDefaultConfig()
                 battle("agility"),
                 guardian("fortitude", "mana"),
                 {
-                    name = "Poison/Stone",
+                    name = L.ROW_POISON_STONE,
                     enchants = concat(roguePoisonEnchants, sharpStoneEnchants),
                     slot = "mainhand",
                 },
                 {
-                    name = "Poison/Stone",
+                    name = L.ROW_POISON_STONE,
                     enchants = concat(roguePoisonEnchants, sharpStoneEnchants),
                     slot = "offhand",
                 },
@@ -849,27 +850,27 @@ function ConsumableTrackerAddon:BuildDefaultConfig()
             -- Priest (Holy/Disc/Shadow)
             rows = {
                 {
-                    name = "Inner Fire",
+                    name = L.ROW_INNER_FIRE,
                     buffs = {
                         ns.mappedClassSpells.INNER_FIRE_7,
                     },
                 },
                 {
-                    name = "Divine Spirit",
+                    name = L.ROW_DIVINE_SPIRIT,
                     buffs = {
                         ns.mappedClassSpells.DIVINE_SPIRIT_5,
                         ns.mappedClassSpells.PRAYER_SPIRIT_2,
                     },
                 },
                 {
-                    name = "Prayer/PW Fortitude",
+                    name = L.ROW_PRAYER_FORT,
                     buffs = {
                         ns.mappedClassSpells.PW_FORTITUDE_7,
                         ns.mappedClassSpells.PRAYER_FORTITUDE_3,
                     },
                 },
                 {
-                    name = "Shadow Protection",
+                    name = L.ROW_SHADOW_PROT,
                     buffs = {
                         ns.mappedClassSpells.PRAYER_SHADOW_PROTECTION_3,
                         ns.mappedClassSpells.SHADOW_PROTECTION_4,
@@ -880,7 +881,7 @@ function ConsumableTrackerAddon:BuildDefaultConfig()
                 battle("healing", "shadow", "spell"),
                 guardian("mana", "wisdom"),
                 {
-                    name = "Wizard/Mana Oil",
+                    name = L.ROW_WIZARD_MANA_OIL,
                     enchants = concat(manaOilEnchants, wizardOilEnchants),
                     slot = "mainhand",
                 },
@@ -890,7 +891,7 @@ function ConsumableTrackerAddon:BuildDefaultConfig()
             -- Shaman (Resto/Ele/Enh)
             rows = {
                 {
-                    name = "Lightning Shield",
+                    name = L.ROW_LIGHTNING_SHIELD,
                     buffs = {
                         ns.mappedClassSpells.LIGHTNING_SHIELD_9,
                     },
@@ -899,18 +900,18 @@ function ConsumableTrackerAddon:BuildDefaultConfig()
                 battle("healing", "spell", "strength"),
                 guardian("mana", "wisdom"),
                 {
-                    name = "Mana Oil/Imbue",
+                    name = L.ROW_MANA_OIL_IMBUE,
                     enchants = concat(manaOilEnchants, shamanImbueEnchants),
                     slot = "mainhand",
                 },
-                { name = "Imbue", enchants = shamanImbueEnchants, slot = "offhand" },
+                { name = L.ROW_IMBUE, enchants = shamanImbueEnchants, slot = "offhand" },
                 food("healing", "mp5", "spell", "strength", "stam"),
             }
         elseif classIndex == 8 then
             -- Mage
             rows = {
                 {
-                    name = "Armor",
+                    name = L.ROW_ARMOR,
                     buffs = {
                         ns.mappedClassSpells.MAGE_ARMOR_4,
                         ns.mappedClassSpells.ICE_ARMOR_5,
@@ -918,7 +919,7 @@ function ConsumableTrackerAddon:BuildDefaultConfig()
                     },
                 },
                 {
-                    name = "Arcane Intellect",
+                    name = L.ROW_ARCANE_INTELLECT,
                     buffs = {
                         ns.mappedClassSpells.ARCANE_INTELLECT_6,
                         ns.mappedClassSpells.ARCANE_BRILLIANCE_2,
@@ -934,13 +935,13 @@ function ConsumableTrackerAddon:BuildDefaultConfig()
             -- Warlock
             rows = {
                 {
-                    name = "Demon Armor",
+                    name = L.ROW_DEMON_ARMOR,
                     buffs = {
                         ns.mappedClassSpells.DEMON_ARMOR_6,
                     },
                 },
                 {
-                    name = "Pet/Sacrifice",
+                    name = L.ROW_PET_SACRIFICE,
                     buffs = {
                         ns.mappedClassSpells.BURNING_WISH,
                         ns.mappedClassSpells.FEL_STAMINA,
@@ -962,17 +963,17 @@ function ConsumableTrackerAddon:BuildDefaultConfig()
             -- Druid (Resto/Boomkin/Feral DPS/Feral Tank)
             rows = {
                 {
-                    name = "Mark/Gift of the Wild",
+                    name = L.ROW_MARK_GOTW,
                     buffs = {
                         ns.mappedClassSpells.MARK_WILD_8,
                         ns.mappedClassSpells.GIFT_WILD_3,
                     },
                 },
-                { name = "Thorns", buffs = {
+                { name = L.ROW_THORNS, buffs = {
                     ns.mappedClassSpells.THORNS_7,
                 } },
                 {
-                    name = "Omen of Clarity",
+                    name = L.ROW_OMEN,
                     buffs = {
                         ns.mappedClassSpells.OMEN_CLARITY,
                     },

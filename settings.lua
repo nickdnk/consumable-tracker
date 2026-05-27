@@ -1,5 +1,6 @@
 ---@type string
 local addonName, ns = ...
+local L = ns.L
 
 ---@type ConsumableTrackerUtils
 local utils = ns.utils
@@ -36,7 +37,7 @@ local function checkConfiguration(inputObject, ignoreItemError)
                 utils.ActiveBarWarningColor.g,
                 utils.ActiveBarWarningColor.b
             )
-            fontString:SetText("Validating items...")
+            fontString:SetText(L.CFG_VALIDATING)
             if retryTimer then
                 retryTimer:Cancel()
             end
@@ -46,13 +47,11 @@ local function checkConfiguration(inputObject, ignoreItemError)
             end)
         else
             fontString:SetTextColor(1, 0, 0)
-            fontString:SetText(configErrorDescription or "Unknown error")
+            fontString:SetText(configErrorDescription or L.CFG_UNKNOWN_ERR)
         end
     else
         fontString:SetTextColor(0, 1, 0)
-        fontString:SetText(
-            "Configuration is valid. Tracking " .. #inputObject .. " buff" .. (#inputObject > 1 and "s" or "") .. "."
-        )
+        fontString:SetText(string.format(#inputObject == 1 and L.CFG_VALID_ONE or L.CFG_VALID_MANY, #inputObject))
         configurationToSave = inputObject
         rowsToLoad = rows
     end
@@ -88,7 +87,7 @@ local function closeSettings(save)
     ns.settingsClosedAt = GetTime()
     if save then
         if InCombatLockdown() then
-            mainConfigPanel.resultText:SetText("Configuration cannot be saved in combat.")
+            mainConfigPanel.resultText:SetText(L.CFG_SAVE_COMBAT)
             mainConfigPanel.resultText:SetTextColor(
                 utils.ActiveBarWarningColor.r,
                 utils.ActiveBarWarningColor.g,
@@ -219,7 +218,7 @@ function ConsumableTrackerAddon:OpenSettings()
     local configurationLabel = mainConfigPanel:CreateFontString(nil, "OVERLAY")
     configurationLabel:SetFont(utils.NotoSans, 10)
     configurationLabel:SetPoint("BOTTOMLEFT", scrollContainer, "TOPLEFT", 1, 1)
-    configurationLabel:SetText("Configuration")
+    configurationLabel:SetText(L.CONFIG_TITLE)
     configurationLabel:SetTextColor(0.7, 0.7, 0.7)
 
     mainConfigPanel.undoEditBox = scrollContainer
@@ -231,7 +230,7 @@ function ConsumableTrackerAddon:OpenSettings()
 
     local saveBtn = CreateFrame("Button", nil, footer, "UIPanelButtonTemplate")
     saveBtn:SetSize(50, 26)
-    saveBtn:SetText("Save")
+    saveBtn:SetText(L.BTN_SAVE)
     saveBtn:SetPoint("BOTTOMRIGHT", footer, "BOTTOMRIGHT", -0, 20)
     saveBtn:SetEnabled(false)
     saveBtn:SetScript("OnClick", function()
@@ -255,7 +254,7 @@ function ConsumableTrackerAddon:OpenSettings()
         isWaiting = false
         local loadedObject, error = utils.ParseLuaInput(text)
         if error or not loadedObject then
-            resultText:SetText(error or "Unknown parse error")
+            resultText:SetText(error or L.CFG_PARSE_ERR)
             resultText:SetTextColor(1, 0, 0)
         else
             checkConfiguration(loadedObject, true)
@@ -265,7 +264,7 @@ function ConsumableTrackerAddon:OpenSettings()
     scrollContainer.SetTextChangedHandler(function(text)
         if not isWaiting then
             isWaiting = true
-            resultText:SetText("Waiting for config...")
+            resultText:SetText(L.CFG_WAITING)
             resultText:SetTextColor(0.7, 0.7, 0.7)
             saveBtn:SetEnabled(false)
         end

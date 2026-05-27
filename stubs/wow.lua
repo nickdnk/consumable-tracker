@@ -352,7 +352,41 @@ ACCEPT = "Accept"
 ---@type string
 CANCEL = "Cancel"
 
-LibStub = nil ---@type any
+-- Minimal AceLocale-3.0 + LibStub stub so the locale files + ns.L work under busted. The
+-- default-locale table stores English; missing keys fall back to the key (as in-game).
+local _aceLocaleStore = {}
+local _aceLocale = {
+    NewLocale = function(_, addon, _locale, isDefault)
+        if not isDefault then
+            return nil -- tests only register/use the default (enUS) locale
+        end
+        _aceLocaleStore[addon] = _aceLocaleStore[addon]
+            or setmetatable({}, {
+                __index = function(_, key)
+                    return key
+                end,
+            })
+        return _aceLocaleStore[addon]
+    end,
+    GetLocale = function(_, addon)
+        return _aceLocaleStore[addon]
+            or setmetatable({}, {
+                __index = function(_, key)
+                    return key
+                end,
+            })
+    end,
+}
+
+---@param name string
+---@return any
+function LibStub(name)
+    if name == "AceLocale-3.0" then
+        return _aceLocale
+    end
+    return nil
+end
+
 min = math.min
 max = math.max
 format = string.format
