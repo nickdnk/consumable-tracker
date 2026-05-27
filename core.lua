@@ -2571,16 +2571,16 @@ function ConsumableTrackerAddon:ShowManageConfigsDialog()
     local AceGUI = LibStub("AceGUI-3.0")
     local frame = AceGUI:Create("Frame")
     frame:SetTitle(L.MANAGE_PROFILES)
-    frame:SetLayout("Fill") -- single child (the scroll) fills the window
+    frame:SetLayout("List") -- create section, then header, then the scroll (each full width)
     frame:SetWidth(520)
-    frame:SetHeight(420)
+    frame:SetHeight(440)
     -- Clamp how far the window can be resized (width and height). SetResizeBounds on newer clients,
     -- SetMinResize/SetMaxResize on Classic/TBC.
     local f = frame.frame
     if f.SetResizeBounds then
-        f:SetResizeBounds(480, 280, 700, 700)
+        f:SetResizeBounds(500, 320, 700, 700)
     else
-        f:SetMinResize(480, 280)
+        f:SetMinResize(500, 320)
         f:SetMaxResize(700, 700)
     end
     self.frames.manageWidget = frame
@@ -2598,156 +2598,160 @@ function ConsumableTrackerAddon:ShowManageConfigsDialog()
         end
     end)
 
-    -- Everything scrolls so the list never pushes the window past its bounds.
-    local scroll = AceGUI:Create("ScrollFrame")
-    scroll:SetLayout("List")
-    frame:AddChild(scroll)
-
+    local specMenu = type(GetActiveTalentGroup) == "function"
     local selectedSeed = DEFAULT_PROFILE_SEED
 
     -- `refresh` is what the row callbacks call: it defers the rebuild to the next frame so the
-    -- triggering widget's event finishes before its frame is released/recycled (rebuild releases all
-    -- children, and AceGUI pools them for immediate reuse — releasing one mid-callback is unsafe).
-    local rebuild
-    local function refresh()
-        C_Timer.After(0, rebuild)
+    -- triggering widget's event finishes before its frame is released/recycled (rebuild releases the
+    -- scroll children, and AceGUI pools them for immediate reuse — releasing one mid-callback is unsafe).
+    local rebuildRows
+
+    -- ===== Pinned create section (built once) =====
+    local create = AceGUI:Create("InlineGroup")
+    create:SetTitle(L.NEW_PROFILE)
+    create:SetFullWidth(true)
+    create:SetLayout("Flow")
+    frame:AddChild(create)
+
+    local nameBox = AceGUI:Create("EditBox")
+    nameBox:SetLabel(L.NEW_PROFILE_PROMPT)
+    nameBox:SetWidth(220)
+    nameBox:DisableButton(true)
+    nameBox:SetMaxLetters(64)
+    create:AddChild(nameBox)
+
+    local seedDropdown = AceGUI:Create("Dropdown")
+    seedDropdown:SetLabel(L.SEED_LABEL)
+    seedDropdown:SetWidth(200)
+    seedDropdown:SetList({ copy = L.SEED_COPY, defaults = L.SEED_DEFAULTS, blank = L.SEED_BLANK }, {
+        "copy",
+        "defaults",
+        "blank",
+    })
+    seedDropdown:SetValue(selectedSeed)
+    seedDropdown:SetCallback("OnValueChanged", function(_, _, value)
+        selectedSeed = value
+    end)
+    create:AddChild(seedDropdown)
+
+    local function submitCreate()
+        local name = nameBox:GetText()
+        name = name and name:gsub("^%s+", ""):gsub("%s+$", "") or ""
+        if name ~= "" then
+            PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON)
+            ConsumableTrackerAddon:CreateConfig(name, selectedSeed)
+            nameBox:SetText("")
+            rebuildRows()
+        end
+    end
+    nameBox:SetCallback("OnEnterPressed", submitCreate)
+
+    local createBtn = AceGUI:Create("Button")
+    createBtn:SetText(ACCEPT)
+    createBtn:SetWidth(120)
+    createBtn:SetCallback("OnClick", submitCreate)
+    create:AddChild(createBtn)
+
+    -- ===== Pinned column headers (built once; widths match the row widgets) =====
+    local header = AceGUI:Create("SimpleGroup")
+    header:SetFullWidth(true)
+    header:SetLayout("Flow")
+    local function headerLabel(text, width)
+        local lbl = AceGUI:Create("Label")
+        lbl:SetText(text)
+        lbl:SetWidth(width)
+        lbl:SetColor(1, 0.82, 0)
+        header:AddChild(lbl)
+    end
+    headerLabel(L.SELECT, 90)
+    headerLabel(L.COL_NAME, 160)
+    if specMenu then
+        headerLabel("P", 44)
+        headerLabel("S", 44)
+    end
+    headerLabel(DELETE, 80)
+    headerLabel(L.COL_ORDER, 56)
+    frame:AddChild(header)
+
+    -- ===== Scrollable profile rows =====
+    local scroll = AceGUI:Create("ScrollFrame")
+    scroll:SetLayout("List")
+    scroll:SetFullWidth(true)
+    scroll:SetHeight(220)
+    frame:AddChild(scroll)
+
+    -- Fill the scroll into the space left below the create section + header, and keep it sized on
+    -- resize.
+    local function sizeScroll()
+        if ConsumableTrackerAddon.frames.manageWidget ~= frame then
+            return
+        end
+        local avail = frame.content:GetHeight() - create.frame:GetHeight() - header.frame:GetHeight() - 16
+        scroll:SetHeight(math.max(avail, 80))
+    end
+    f:HookScript("OnSizeChanged", function()
+        sizeScroll()
+    end)
+
+    -- A P/S spec toggle: checked = this profile is bound to that spec. Toggling reassigns (one profile
+    -- per spec, one spec per profile), so the rows are rebuilt to reflect it.
+    local function specToggle(row, spec, label, tooltip, id)
+        local toggle = AceGUI:Create("CheckBox")
+        toggle:SetLabel(label)
+        toggle:SetWidth(44)
+        toggle:SetValue(ConsumableTrackerAddon.db.profile.specProfiles[spec] == id)
+        toggle:SetCallback("OnValueChanged", function()
+            PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON)
+            ConsumableTrackerAddon:AssignSpecProfile(spec, id)
+            rebuildRows()
+        end)
+        toggle:SetCallback("OnEnter", function(widget)
+            GameTooltip:SetOwner(widget.frame, "ANCHOR_RIGHT")
+            GameTooltip:SetText(tooltip)
+            GameTooltip:Show()
+        end)
+        toggle:SetCallback("OnLeave", GameTooltip_Hide)
+        row:AddChild(toggle)
     end
 
-    rebuild = function()
-        -- A deferred refresh can land after this window was released (combat-enter closes it, or the
-        -- user/Escape closed it) — bail so we don't touch a recycled scroll frame.
+    -- Clickable arrow icon (reusing the buff-container reorder textures), with a hover highlight and
+    -- click sound. Desaturated + no-op at the clamp ends; MoveConfig clamps anyway.
+    local function arrow(parent, texture, enabled, delta, id)
+        local icon = AceGUI:Create("Icon")
+        icon:SetImageSize(18, 18)
+        icon:SetWidth(28)
+        icon:SetHeight(20)
+        icon:SetImage(texture)
+        icon.image:SetDesaturated(not enabled)
+        icon.frame:SetHighlightTexture(enabled and "Interface\\Buttons\\ButtonHilight-Square" or nil, "ADD")
+        icon:SetCallback("OnClick", function()
+            if enabled then
+                PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON)
+                ConsumableTrackerAddon:MoveConfig(id, delta)
+                rebuildRows()
+            end
+        end)
+        parent:AddChild(icon)
+    end
+
+    -- Rebuild just the scroll's rows (deferred so a widget's event finishes before its frame is
+    -- released). Bails if the window was closed (combat/Escape) while a refresh was pending.
+    local function buildRows()
         if ConsumableTrackerAddon.frames.manageWidget ~= frame then
             return
         end
         scroll:ReleaseChildren()
-
-        -- Create section.
-        local create = AceGUI:Create("InlineGroup")
-        create:SetTitle(L.NEW_PROFILE)
-        create:SetFullWidth(true)
-        create:SetLayout("Flow")
-
-        local nameBox = AceGUI:Create("EditBox")
-        nameBox:SetLabel(L.NEW_PROFILE_PROMPT)
-        nameBox:SetWidth(200)
-        nameBox:DisableButton(true)
-        nameBox:SetMaxLetters(64)
-        create:AddChild(nameBox)
-
-        local seedDropdown = AceGUI:Create("Dropdown")
-        seedDropdown:SetLabel(L.SEED_LABEL)
-        seedDropdown:SetWidth(200)
-        seedDropdown:SetList({ copy = L.SEED_COPY, defaults = L.SEED_DEFAULTS, blank = L.SEED_BLANK }, {
-            "copy",
-            "defaults",
-            "blank",
-        })
-        seedDropdown:SetValue(selectedSeed)
-        seedDropdown:SetCallback("OnValueChanged", function(_, _, value)
-            selectedSeed = value
-        end)
-        create:AddChild(seedDropdown)
-
-        local function submitCreate()
-            local name = nameBox:GetText()
-            name = name and name:gsub("^%s+", ""):gsub("%s+$", "") or ""
-            if name ~= "" then
-                PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON)
-                ConsumableTrackerAddon:CreateConfig(name, selectedSeed)
-                refresh()
-            end
-        end
-        nameBox:SetCallback("OnEnterPressed", submitCreate)
-
-        local createBtn = AceGUI:Create("Button")
-        createBtn:SetText(ACCEPT)
-        createBtn:SetWidth(120)
-        createBtn:SetCallback("OnClick", submitCreate)
-        create:AddChild(createBtn)
-
-        scroll:AddChild(create)
-
-        -- Existing profiles, in display order. Row: Select | name | [P] [S] | Delete | ↑ ↓ (arrows
-        -- right). Spec columns only where dual spec exists.
         local p = ConsumableTrackerAddon.db.profile
         local count = #p.profiles
         local canDelete = count > 1
-        local specMenu = type(GetActiveTalentGroup) == "function"
-
-        -- A P/S spec toggle: checked = this profile is bound to that spec. Toggling reassigns (one
-        -- profile per spec, one spec per profile), so the whole list is rebuilt to reflect it.
-        local function specToggle(row, spec, label, tooltip, id)
-            local toggle = AceGUI:Create("CheckBox")
-            toggle:SetLabel(label)
-            toggle:SetWidth(44)
-            toggle:SetValue(p.specProfiles[spec] == id)
-            toggle:SetCallback("OnValueChanged", function()
-                PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON)
-                ConsumableTrackerAddon:AssignSpecProfile(spec, id)
-                refresh()
-            end)
-            toggle:SetCallback("OnEnter", function(widget)
-                GameTooltip:SetOwner(widget.frame, "ANCHOR_RIGHT")
-                GameTooltip:SetText(tooltip)
-                GameTooltip:Show()
-            end)
-            toggle:SetCallback("OnLeave", GameTooltip_Hide)
-            row:AddChild(toggle)
-        end
-
-        -- Clickable arrow icon (reusing the buff-container reorder textures), with a hover highlight
-        -- and click sound. Desaturated + no-op at the clamp ends; MoveConfig clamps anyway.
-        local function arrow(parent, texture, enabled, delta, id)
-            local icon = AceGUI:Create("Icon")
-            icon:SetImage(texture)
-            icon:SetImageSize(16, 16)
-            icon:SetWidth(26)
-            icon:SetHeight(18)
-            icon.image:SetDesaturated(not enabled)
-            if enabled then
-                icon.frame:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
-            else
-                icon.frame:SetHighlightTexture(nil)
-            end
-            icon:SetCallback("OnClick", function()
-                if enabled then
-                    PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON)
-                    ConsumableTrackerAddon:MoveConfig(id, delta)
-                    refresh()
-                end
-            end)
-            parent:AddChild(icon)
-        end
-
-        -- Column headers (widths match the row widgets below).
-        local header = AceGUI:Create("SimpleGroup")
-        header:SetFullWidth(true)
-        header:SetLayout("Flow")
-        local function headerLabel(text, width)
-            local lbl = AceGUI:Create("Label")
-            lbl:SetText(text)
-            lbl:SetWidth(width)
-            lbl:SetColor(1, 0.82, 0)
-            header:AddChild(lbl)
-        end
-        headerLabel(L.SELECT, 90)
-        headerLabel(L.COL_NAME, 160)
-        if specMenu then
-            headerLabel("P", 44)
-            headerLabel("S", 44)
-        end
-        headerLabel(DELETE, 80)
-        headerLabel(L.COL_ORDER, 56)
-        scroll:AddChild(header)
-
+        -- Put the AceGUI status bar (bottom strip, left of the close button) to use.
+        frame:SetStatusText(string.format("%s  (%d)", activeEntry().name, count))
         for index, entry in ipairs(p.profiles) do
             local id = entry.id
             local row = AceGUI:Create("SimpleGroup")
             row:SetFullWidth(true)
             row:SetLayout("Flow")
 
-            -- Select: switch active to this profile. Disabled (greyed) for the current one, which also
-            -- shows at a glance which profile is active.
             local select = AceGUI:Create("Button")
             select:SetText(L.SELECT)
             select:SetWidth(90)
@@ -2755,7 +2759,7 @@ function ConsumableTrackerAddon:ShowManageConfigsDialog()
             select:SetCallback("OnClick", function()
                 PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON)
                 ConsumableTrackerAddon:SetActiveConfig(id)
-                refresh()
+                rebuildRows()
             end)
             row:AddChild(select)
 
@@ -2767,7 +2771,7 @@ function ConsumableTrackerAddon:ShowManageConfigsDialog()
                 if value ~= "" and value ~= entry.name then
                     ConsumableTrackerAddon:RenameConfig(id, value)
                 end
-                refresh()
+                rebuildRows()
             end)
             row:AddChild(edit)
 
@@ -2783,24 +2787,27 @@ function ConsumableTrackerAddon:ShowManageConfigsDialog()
             del:SetCallback("OnClick", function()
                 PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON)
                 ConsumableTrackerAddon:DeleteConfig(id)
-                refresh()
+                rebuildRows()
             end)
             row:AddChild(del)
 
-            -- Up/down stacked vertically in the Order column.
             local arrows = AceGUI:Create("SimpleGroup")
             arrows:SetLayout("List")
-            arrows:SetWidth(30)
-            arrows:SetHeight(40)
+            arrows:SetWidth(34)
+            arrows:SetHeight(44)
             arrow(arrows, "Interface\\ChatFrame\\UI-ChatIcon-ScrollUp-Up", index > 1, -1, id)
             arrow(arrows, "Interface\\ChatFrame\\UI-ChatIcon-ScrollDown-Up", index < count, 1, id)
             row:AddChild(arrows)
 
             scroll:AddChild(row)
         end
-        scroll:DoLayout()
     end
-    rebuild()
+    rebuildRows = function()
+        C_Timer.After(0, buildRows)
+    end
+
+    buildRows()
+    C_Timer.After(0, sizeScroll) -- after the initial layout so content/section heights are known
 end
 
 -- Toggle edit mode (header button). Edit mode also drives the show/hide selection: all rows
