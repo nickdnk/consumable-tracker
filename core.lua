@@ -2639,23 +2639,15 @@ function ConsumableTrackerAddon:ShowManageConfigsDialog()
         row:AddChild(toggle)
     end
 
-    -- Small reorder arrow. The hover highlight is the arrow texture itself drawn with ADD blend, so
-    -- it brightens the arrow rather than overlaying a button-shaped glow. Desaturated + no-op at the
-    -- clamp ends.
+    -- Small reorder arrow. The AceGUI Icon's built-in hover highlight is enough; we just desaturate
+    -- + no-op at the clamp ends.
     local function arrow(parent, texture, enabled, delta, id)
         local icon = AceGUI:Create("Icon")
         icon:SetImageSize(16, 16)
         icon:SetWidth(20)
-        icon:SetHeight(18)
+        icon:SetHeight(15)
         icon:SetImage(texture)
         icon.image:SetDesaturated(not enabled)
-        if enabled then
-            icon.frame:SetHighlightTexture(texture)
-            local hl = icon.frame:GetHighlightTexture()
-            if hl then
-                hl:SetBlendMode("ADD")
-            end
-        end
         icon:SetCallback("OnClick", function()
             if enabled then
                 PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON)
@@ -2782,7 +2774,7 @@ function ConsumableTrackerAddon:ShowManageConfigsDialog()
             local arrows = AceGUI:Create("SimpleGroup")
             arrows:SetLayout("List")
             arrows:SetWidth(24)
-            arrows:SetHeight(38)
+            arrows:SetHeight(32)
             arrow(arrows, "Interface\\ChatFrame\\UI-ChatIcon-ScrollUp-Up", index > 1, -1, id)
             arrow(arrows, "Interface\\ChatFrame\\UI-ChatIcon-ScrollDown-Up", index < count, 1, id)
             row:AddChild(arrows)
