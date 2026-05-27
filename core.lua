@@ -1421,18 +1421,6 @@ local function buildMainContainers()
         reanchorMainContainer()
     end)
 
-    local headerLabelFrame = CreateFrame("Frame", nil, headerRow)
-    headerLabelFrame:SetPoint("LEFT", 4, 0)
-    headerLabelFrame:SetPoint("TOP")
-    headerLabelFrame:SetPoint("BOTTOM")
-    headerLabelFrame:SetClipsChildren(true)
-
-    local label = headerLabelFrame:CreateFontString(nil, "OVERLAY")
-    label:SetPoint("LEFT", 0, 0)
-    label:SetFont(utils.NotoSans, 8)
-    label:SetTextColor(1, 1, 1)
-    label:SetText(addonName)
-
     local buttonFrame = CreateFrame("Frame", nil, headerRow)
     buttonFrame:SetWidth(48)
     -- settings, minimize, edit
@@ -1442,28 +1430,27 @@ local function buildMainContainers()
     buttonFrameTexture:SetAllPoints()
     buttonFrameTexture:SetColorTexture(0, 0, 0, 1)
 
-    -- Profile switcher: shows the active profile; click to swap (see ShowProfileMenu).
-    ---@class ProfileButton : Button
+    -- Active-profile label on the left, where the addon title used to be (dropped to save width).
+    -- Display only; switching lives in the config dropdown's Profiles submenu. Bounded by the button
+    -- cluster and clipped, with word-wrap off so a long profile name truncates with an ellipsis —
+    -- the buttons keep their space when the container is narrowed.
+    ---@class ProfileButton : Frame
     ---@field text FontString
-    local profileButton = CreateFrame("Button", nil, headerRow)
-    local profileText = headerRow:CreateFontString(nil, "OVERLAY")
+    local profileButton = CreateFrame("Frame", nil, headerRow)
+    profileButton:SetPoint("LEFT", 4, 0)
+    profileButton:SetPoint("TOP")
+    profileButton:SetPoint("BOTTOM")
+    profileButton:SetPoint("RIGHT", buttonFrame, "LEFT", -4, 0)
+    profileButton:SetClipsChildren(true)
+    profileButton:EnableMouse(false)
+    local profileText = profileButton:CreateFontString(nil, "OVERLAY")
+    profileText:SetPoint("LEFT", 0, 0)
+    profileText:SetPoint("RIGHT", 0, 0)
     profileText:SetFont(utils.NotoSans, 8)
     profileText:SetTextColor(0.6, 0.8, 1)
-    profileText:SetPoint("RIGHT", buttonFrame, "LEFT", -5, 0)
-    -- Button tracks the label's rect, so the whole profile name is clickable regardless
-    -- of its width (no reliance on GetStringWidth, which is 0 before first layout).
-    profileButton:SetAllPoints(profileText)
+    profileText:SetJustifyH("LEFT")
+    profileText:SetWordWrap(false)
     profileButton.text = profileText
-    profileButton:SetScript("OnClick", function()
-        ConsumableTrackerAddon:ShowProfileMenu(profileButton)
-    end)
-    profileButton:SetScript("OnEnter", function()
-        GameTooltip:SetOwner(profileButton, "ANCHOR_TOP")
-        GameTooltip:SetText(L.PROFILE_TITLE, 1, 0.82, 0)
-        GameTooltip:AddLine(L.PROFILE_DESC, 0.8, 0.8, 0.8, true)
-        GameTooltip:Show()
-    end)
-    profileButton:SetScript("OnLeave", GameTooltip_Hide)
 
     local settingsBtn = CreateFrame("Button", nil, buttonFrame)
     settingsBtn:SetSize(15, 15)
@@ -1626,63 +1613,54 @@ local function buildMainContainers()
     }
 end
 
--- Header profile switcher: lists profiles (current checked) + L.NEW_PROFILE.
----@param anchor Frame
-function ConsumableTrackerAddon:ShowProfileMenu(anchor)
-    local menuFrame = CreateFrame("Frame", "ConsumableTrackerProfileMenu", UIParent, "UIDropDownMenuTemplate")
-    ---@param _ any
-    ---@param level integer
-    local function InitMenu(_, level)
-        if level ~= 1 then
-            return
-        end
-        local current = ConsumableTrackerAddon.db:GetCurrentProfile()
-        local me = currentCharKey()
-        local profiles = ConsumableTrackerAddon.db:GetProfiles()
-        table.sort(profiles)
-        for _, profileName in ipairs(profiles) do
-            -- Only this character's own profiles (plus the active one and legacy unowned ones); the
-            -- full list lives in the AceDBOptions panel. Show the display name, not the full key.
-            local stored = ConsumableTrackerAddon.db.profiles[profileName]
-            local owner = stored and stored.owner
-            if profileName == current or owner == nil or owner == me then
-                local info = UIDropDownMenu_CreateInfo()
-                info.text = (stored and stored.displayName) or displayNameFromKey(profileName, me)
-                info.checked = profileName == current
-                info.func = function()
-                    if InCombatLockdown() then
-                        ConsumableTrackerAddon:Print(L.ERR_SWITCH_PROFILE_COMBAT)
-                    elseif profileName ~= current then
-                        ConsumableTrackerAddon.db:SetProfile(profileName)
-                    end
-                    CloseDropDownMenus()
+-- Add the profile list (this character's, current checked) + "create"/"manage" entries at the
+-- given menu level. Shared by the standalone profile menu and the config dropdown's Profiles submenu.
+---@param level integer
+local function addProfileMenuButtons(level)
+    local current = ConsumableTrackerAddon.db:GetCurrentProfile()
+    local me = currentCharKey()
+    local profiles = ConsumableTrackerAddon.db:GetProfiles()
+    table.sort(profiles)
+    for _, profileName in ipairs(profiles) do
+        -- Only this character's own profiles (plus the active one and legacy unowned ones); the
+        -- full list lives in the AceDBOptions panel. Show the display name, not the full key.
+        local stored = ConsumableTrackerAddon.db.profiles[profileName]
+        local owner = stored and stored.owner
+        if profileName == current or owner == nil or owner == me then
+            local info = UIDropDownMenu_CreateInfo()
+            info.text = (stored and stored.displayName) or displayNameFromKey(profileName, me)
+            info.checked = profileName == current
+            info.func = function()
+                if InCombatLockdown() then
+                    ConsumableTrackerAddon:Print(L.ERR_SWITCH_PROFILE_COMBAT)
+                elseif profileName ~= current then
+                    ConsumableTrackerAddon.db:SetProfile(profileName)
                 end
-                UIDropDownMenu_AddButton(info, level)
+                CloseDropDownMenus()
             end
+            UIDropDownMenu_AddButton(info, level)
         end
-
-        local newProfile = UIDropDownMenu_CreateInfo()
-        newProfile.text = L.NEW_PROFILE
-        newProfile.colorCode = "|cff40ff40" -- green, set it apart from the profile list
-        newProfile.notCheckable = true
-        newProfile.func = function()
-            CloseDropDownMenus()
-            ConsumableTrackerAddon:ShowNewProfileDialog()
-        end
-        UIDropDownMenu_AddButton(newProfile, level)
-
-        -- Direct link to the AceDB profiles tab (switch/copy/delete across all characters).
-        local manage = UIDropDownMenu_CreateInfo()
-        manage.text = L.MANAGE_PROFILES
-        manage.notCheckable = true
-        manage.func = function()
-            CloseDropDownMenus()
-            ConsumableTrackerAddon:OpenProfilesSettings()
-        end
-        UIDropDownMenu_AddButton(manage, level)
     end
-    UIDropDownMenu_Initialize(menuFrame, InitMenu, "MENU")
-    ToggleDropDownMenu(1, nil, menuFrame, anchor, 0, 0)
+
+    local newProfile = UIDropDownMenu_CreateInfo()
+    newProfile.text = L.NEW_PROFILE
+    newProfile.colorCode = "|cff40ff40" -- green, set it apart from the profile list
+    newProfile.notCheckable = true
+    newProfile.func = function()
+        CloseDropDownMenus()
+        ConsumableTrackerAddon:ShowNewProfileDialog()
+    end
+    UIDropDownMenu_AddButton(newProfile, level)
+
+    -- Direct link to the AceDB profiles tab (switch/copy/delete across all characters).
+    local manage = UIDropDownMenu_CreateInfo()
+    manage.text = L.MANAGE_PROFILES
+    manage.notCheckable = true
+    manage.func = function()
+        CloseDropDownMenus()
+        ConsumableTrackerAddon:OpenProfilesSettings()
+    end
+    UIDropDownMenu_AddButton(manage, level)
 end
 
 function ConsumableTrackerAddon:ShowSettingsDropdownMenu()
@@ -1691,6 +1669,10 @@ function ConsumableTrackerAddon:ShowSettingsDropdownMenu()
     ---@param _ any
     ---@param level integer
     local function InitMenu(_, level)
+        if level == 2 and UIDROPDOWNMENU_MENU_VALUE == "profiles" then
+            addProfileMenuButtons(level)
+            return
+        end
         if level ~= 1 then
             return
         end
@@ -1700,6 +1682,14 @@ function ConsumableTrackerAddon:ShowSettingsDropdownMenu()
         title.isTitle = true
         title.notCheckable = true
         UIDropDownMenu_AddButton(title, level)
+
+        -- Profiles submenu: expands to this character's profile list (see addProfileMenuButtons).
+        local profiles = UIDropDownMenu_CreateInfo()
+        profiles.text = L.PROFILES
+        profiles.value = "profiles"
+        profiles.hasArrow = true
+        profiles.notCheckable = true
+        UIDropDownMenu_AddButton(profiles, level)
 
         local settings = UIDropDownMenu_CreateInfo()
         settings.text = "Addon Settings"

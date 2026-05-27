@@ -3,8 +3,6 @@ if not L then
     return
 end
 
-L.PROFILE_TITLE = "Aktives Profil"
-L.PROFILE_DESC = "Klicken, um ein Profil zu wechseln oder zu erstellen."
 L.CONFIG_TITLE = "Konfiguration"
 L.CONFIG_DESC = "Öffnet die Einstellungen und den Konfigurationseditor."
 L.COLLAPSE_TITLE = "Einklappen / Ausklappen"
@@ -34,6 +32,7 @@ L.OFFHAND = "Schildhand"
 
 L.NEW_PROFILE = "Neues Profil erstellen"
 L.MANAGE_PROFILES = "Profile verwalten"
+L.PROFILES = "Profile"
 L.NEW_PROFILE_PROMPT = "Name des neuen Profils:"
 L.SEED_LABEL = "Anfangsinhalt:"
 L.SEED_COPY = "Aktuelles Profil kopieren"

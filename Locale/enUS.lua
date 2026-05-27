@@ -7,8 +7,6 @@ if not L then
 end
 
 -- Header / nav
-L.PROFILE_TITLE = "Active profile"
-L.PROFILE_DESC = "Click to switch or create a profile."
 L.CONFIG_TITLE = "Configuration"
 L.CONFIG_DESC = "Open the settings panel and the raw config editor."
 L.COLLAPSE_TITLE = "Collapse / Expand"
@@ -42,6 +40,7 @@ L.OFFHAND = "Off-hand"
 -- New-profile popup
 L.NEW_PROFILE = "Create new profile"
 L.MANAGE_PROFILES = "Manage profiles"
+L.PROFILES = "Profiles"
 L.NEW_PROFILE_PROMPT = "New profile name:"
 L.SEED_LABEL = "Initial contents:"
 L.SEED_COPY = "Copy current profile"

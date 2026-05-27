@@ -111,6 +111,7 @@
 ---@field SetFont fun(self:FontString, font:string, size:number, flags:string?)
 ---@field SetJustifyH fun(self:FontString, just:string)
 ---@field SetJustifyV fun(self:FontString, just:string)
+---@field SetWordWrap fun(self:FontString, wrap:boolean)
 ---@field GetStringWidth fun(self:FontString):number
 ---@field SetShadowOffset fun(self:FontString, x:number, y:number)
 ---@field SetShadowColor fun(self:FontString, r:number, g:number, b:number, a:number?)
@@ -369,6 +370,9 @@ function UIDropDownMenu_Initialize(frame, init, displayMode) end
 function ToggleDropDownMenu(level, value, dropdownFrame, anchorName, x, y) end
 
 function CloseDropDownMenus() end
+
+---@type any
+UIDROPDOWNMENU_MENU_VALUE = nil
 
 ---@param frame Frame
 ---@param width number
