@@ -3111,6 +3111,7 @@ function ConsumableTrackerAddon:OnInitialize()
                         set = function(_, value)
                             ---@cast value 'always'|'raid'|'raid_party'
                             selectedUnappliedSettings.mainVisibility = value
+                            ConsumableTrackerAddon.scheduleSettingsApply()
                         end,
                     },
                     hideInCombat = {
@@ -3123,6 +3124,7 @@ function ConsumableTrackerAddon:OnInitialize()
                         end,
                         set = function(_, value)
                             selectedUnappliedSettings.hideInCombat = value
+                            ConsumableTrackerAddon.scheduleSettingsApply()
                         end,
                     },
                     onlyShowMissing = {
@@ -3135,6 +3137,7 @@ function ConsumableTrackerAddon:OnInitialize()
                         end,
                         set = function(_, value)
                             selectedUnappliedSettings.onlyShowMissingOrWarning = value
+                            ConsumableTrackerAddon.scheduleSettingsApply()
                         end,
                     },
                     lockTracker = {
@@ -3147,6 +3150,7 @@ function ConsumableTrackerAddon:OnInitialize()
                         end,
                         set = function(_, value)
                             selectedUnappliedSettings.lockTracker = value
+                            ConsumableTrackerAddon.scheduleSettingsApply()
                         end,
                     },
                     keybind = {
@@ -3171,6 +3175,7 @@ function ConsumableTrackerAddon:OnInitialize()
                         end,
                         set = function(_, value)
                             selectedUnappliedSettings.showIdOnTooltip = value
+                            ConsumableTrackerAddon.scheduleSettingsApply()
                         end,
                     },
                     sizeAnchorHeader = {
@@ -3199,6 +3204,7 @@ function ConsumableTrackerAddon:OnInitialize()
                         set = function(_, value)
                             ---@cast value integer
                             selectedUnappliedSettings.rowSize = value
+                            ConsumableTrackerAddon.scheduleSettingsApply()
                         end,
                     },
                     itemIconSize = {
@@ -3215,6 +3221,7 @@ function ConsumableTrackerAddon:OnInitialize()
                         set = function(_, value)
                             ---@cast value integer
                             selectedUnappliedSettings.itemIconSize = value
+                            ConsumableTrackerAddon.scheduleSettingsApply()
                         end,
                     },
                     alignment = {
@@ -3233,6 +3240,7 @@ function ConsumableTrackerAddon:OnInitialize()
                         set = function(_, value)
                             ---@cast value integer
                             selectedUnappliedSettings.rightAlign = value > 0 and true or false
+                            ConsumableTrackerAddon.scheduleSettingsApply()
                         end,
                     },
                     mainAnchor = {
@@ -3251,6 +3259,7 @@ function ConsumableTrackerAddon:OnInitialize()
                         set = function(_, value)
                             ---@cast value 'TOPLEFT'|'BOTTOMLEFT'
                             selectedUnappliedSettings.mainAnchor = value
+                            ConsumableTrackerAddon.scheduleSettingsApply()
                         end,
                     },
                     protectionPotionsHeader = {
@@ -3276,6 +3285,7 @@ function ConsumableTrackerAddon:OnInitialize()
                         set = function(_, value)
                             ---@cast value 'min'|'avg'|'max'
                             selectedUnappliedSettings.initialProtectionValue = value
+                            ConsumableTrackerAddon.scheduleSettingsApply()
                         end,
                     },
                     protectionMode = {
@@ -3295,6 +3305,7 @@ function ConsumableTrackerAddon:OnInitialize()
                         set = function(_, value)
                             ---@cast value 'auto'|'amount'|'both'
                             selectedUnappliedSettings.protectionPotionMode = value
+                            ConsumableTrackerAddon.scheduleSettingsApply()
                         end,
                     },
                 },
@@ -3320,6 +3331,7 @@ function ConsumableTrackerAddon:OnInitialize()
                         end,
                         set = function(_, value)
                             selectedUnappliedSettings.warnInChat = value
+                            ConsumableTrackerAddon.scheduleSettingsApply()
                         end,
                     },
                     spacer2 = {
@@ -3341,6 +3353,7 @@ function ConsumableTrackerAddon:OnInitialize()
                         end,
                         set = function(_, value)
                             selectedUnappliedSettings.protectionPortionWarning = value
+                            ConsumableTrackerAddon.scheduleSettingsApply()
                         end,
                     },
                     warningDuration = {
@@ -3357,6 +3370,7 @@ function ConsumableTrackerAddon:OnInitialize()
                         set = function(_, value)
                             if ns.utils.ValidateInteger(value) then
                                 selectedUnappliedSettings.remainingTimeWarning = value
+                                ConsumableTrackerAddon.scheduleSettingsApply()
                             end
                         end,
                     },
@@ -3390,6 +3404,7 @@ function ConsumableTrackerAddon:OnInitialize()
                         end,
                         set = function(_, value)
                             selectedUnappliedSettings.playWarningAudio = value
+                            ConsumableTrackerAddon.scheduleSettingsApply()
                         end,
                     },
                     spacer3 = {
@@ -3424,6 +3439,7 @@ function ConsumableTrackerAddon:OnInitialize()
                         end,
                         set = function(_, value)
                             selectedUnappliedSettings.alarmSound = value
+                            ConsumableTrackerAddon.scheduleSettingsApply()
                             if #value > 0 then
                                 PlaySoundFile(value, selectedUnappliedSettings.alarmChannel)
                             end
@@ -3450,6 +3466,7 @@ function ConsumableTrackerAddon:OnInitialize()
                         end,
                         set = function(_, value)
                             selectedUnappliedSettings.alarmChannel = value
+                            ConsumableTrackerAddon.scheduleSettingsApply()
                             if #selectedUnappliedSettings.alarmSound > 0 then
                                 PlaySoundFile(
                                     selectedUnappliedSettings.alarmSound,
@@ -3533,22 +3550,49 @@ function ConsumableTrackerAddon:OnEnable()
     self:RegisterChatCommand("ct", "SlashCommand")
 end
 
-function ConsumableTrackerAddon:UpdateSettingsOnClose()
-    ns.settingsClosedAt = GetTime()
-    if not InCombatLockdown() then
-        for k, v in pairs(selectedUnappliedSettings) do
-            ConsumableTrackerConfiguration[k] = v
-        end
-        self:LoadConfiguration(nil)
-        reanchorMainContainer() -- if top/bottom anchor was changed, we need to store the correct value
-        determineVisibility()
-    else
-        -- Reset selections as they won't have been applied.
+-- Apply the buffered option selections to the live config and refresh. Returns false (and reverts
+-- the buffer) if in combat, where rebuilding secure frames is blocked.
+local function applySettings()
+    if InCombatLockdown() then
+        -- Can't apply in combat; revert the buffer to the live values so the panel reflects reality.
         for k, v in pairs(ConsumableTrackerConfiguration) do
-            if selectedUnappliedSettings[k] then
+            if selectedUnappliedSettings[k] ~= nil then
                 selectedUnappliedSettings[k] = v
             end
         end
+        return false
+    end
+    for k, v in pairs(selectedUnappliedSettings) do
+        ConsumableTrackerConfiguration[k] = v
+    end
+    ConsumableTrackerAddon:LoadConfiguration(nil)
+    reanchorMainContainer() -- if top/bottom anchor was changed, we need to store the correct value
+    determineVisibility()
+    return true
+end
+
+-- Debounced live-apply: option setters call this so changes show as you drag sliders, without an
+-- apply/OK button, while bursts of rapid changes collapse into a single rebuild ~0.2s after the last.
+local settingsApplyTimer
+local function scheduleSettingsApply()
+    if settingsApplyTimer then
+        settingsApplyTimer:Cancel()
+    end
+    settingsApplyTimer = C_Timer.NewTimer(0.2, function()
+        settingsApplyTimer = nil
+        applySettings()
+    end)
+end
+ConsumableTrackerAddon.scheduleSettingsApply = scheduleSettingsApply
+
+function ConsumableTrackerAddon:UpdateSettingsOnClose()
+    ns.settingsClosedAt = GetTime()
+    -- Flush any pending debounce immediately on close (and report if combat blocked it).
+    if settingsApplyTimer then
+        settingsApplyTimer:Cancel()
+        settingsApplyTimer = nil
+    end
+    if not applySettings() then
         self:Print(L.ERR_UPDATE_COMBAT)
     end
 end
