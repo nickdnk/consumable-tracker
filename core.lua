@@ -576,6 +576,8 @@ local function createBar(index, resolvedRow, barCount, rightAlign)
     ---@return BarButton
     local function createBtn(idx, parent, icon)
         ---@class BarButton
+        ---@field deleteButton Button
+        ---@field editBlocker Frame
         local btn = CreateFrame("Button", nil, parent, "SecureActionButtonTemplate")
         local itemSize = ConsumableTrackerConfiguration.itemIconSize
         btn:SetSize(itemSize, itemSize)
@@ -600,22 +602,44 @@ local function createBar(index, resolvedRow, barCount, rightAlign)
 
         btn.icon = i
 
+        -- Edit-mode click blocker: a mouse-grabbing overlay shown in edit mode so the secure button
+        -- underneath can't be triggered while editing. Non-secure, so it's safe to show/hide in
+        -- combat (unlike changing the button's secure attributes). Sits below the delete button.
+        local blocker = CreateFrame("Frame", nil, btn)
+        blocker:SetAllPoints(btn)
+        blocker:SetFrameStrata("HIGH")
+        blocker:EnableMouse(true)
+        blocker:Hide()
+        btn.editBlocker = blocker
+
+        -- Edit-mode delete button (red X), top-right corner. Hidden outside edit mode; shown and
+        -- wired by attachButtonClicks (which knows the tracked id). See refreshEditMode for toggling.
+        local del = CreateFrame("Button", nil, btn)
+        local delSize = math.max(10, math.floor(itemSize * 0.45))
+        del:SetSize(delSize, delSize)
+        del:SetPoint("TOPRIGHT", btn, "TOPRIGHT", 2, 2)
+        del:SetFrameStrata("DIALOG")
+        del:SetNormalTexture("Interface\\Buttons\\UI-GroupLoot-Pass-Up")
+        del:SetHighlightTexture("Interface\\Buttons\\UI-GroupLoot-Pass-Highlight")
+        del:Hide()
+        btn.deleteButton = del
+
         return btn
     end
 
-    -- Fold-out icon clicks: shift+right removes that single item/spell from the row (the only
-    -- way to prune one entry of a multi-item/multi-spell row); a plain left-click on a
-    -- non-clickable row prints the disabled notice. Hooked (not set) so the secure use action
-    -- on clickable buttons still runs.
+    -- A plain left-click on a non-clickable row prints the disabled notice. Hooked (not set) so the
+    -- secure use action on clickable buttons still runs. Also wires the edit-mode delete button to
+    -- prune this single item/spell from the row.
     ---@param btn BarButton
     ---@param trackedId integer
     local function attachButtonClicks(btn, trackedId)
         btn:HookScript("OnClick", function(_, button)
-            if button == "RightButton" and IsShiftKeyDown() then
-                ConsumableTrackerAddon:RemoveTrackedEntry(index, trackedId)
-            elseif button == "LeftButton" and not resolvedRow.clickable then
+            if button == "LeftButton" and not resolvedRow.clickable then
                 ConsumableTrackerAddon:Print(string.format(L.MSG_CLICKABLE_DISABLED, index))
             end
+        end)
+        btn.deleteButton:SetScript("OnClick", function()
+            ConsumableTrackerAddon:RemoveTrackedEntry(index, trackedId)
         end)
     end
 
@@ -894,6 +918,13 @@ local function setBuffContainerSize()
                 elseif not editModeActive and wrapper.selectionToggle:IsShown() then
                     wrapper.selectionToggle:Hide()
                     wrapper.clickableToggle:Hide()
+                end
+
+                -- Edit mode: reveal each item's delete button and raise its click-blocker so an
+                -- item can't be used while you're trying to delete it.
+                for _, btn in pairs(wrapper.itemContainer.buttons) do
+                    btn.deleteButton:SetShown(editModeActive)
+                    btn.editBlocker:SetShown(editModeActive)
                 end
 
                 wrapper:ClearAllPoints()
@@ -2834,15 +2865,16 @@ local function commitRemoval(config)
     end
 end
 
--- Shift+right-click on a fold-out icon: stop tracking that single item/spell.
+-- Edit-mode delete button on a fold-out icon: stop tracking that single item/spell.
 ---@param rowIndex integer
 ---@param id integer
 function ConsumableTrackerAddon:RemoveTrackedEntry(rowIndex, id)
-    -- Edit mode only (auto-exits on combat), so no combat guard is needed.
+    -- Edit mode only (auto-exits on combat), so no combat guard is needed. Removal can't fail and
+    -- runs synchronously, so we mutate the live config directly (no defensive copy).
     if not editModeActive then
         return
     end
-    local config = ns.Pure.DeepCopy(ConsumableTrackerAddon.db.profile.trackedBuffs)
+    local config = ConsumableTrackerAddon.db.profile.trackedBuffs
     local removedRow = ns.Pure.RemoveTrackedId(config, rowIndex, id)
     commitRemoval(config)
     -- Reopen the same row's fold-out so multiple items can be pruned in a row. Skip if the
@@ -2855,11 +2887,12 @@ end
 -- Shift+right-click on a row's icon: stop tracking that whole row.
 ---@param rowIndex integer
 function ConsumableTrackerAddon:RemoveTrackedRow(rowIndex)
-    -- Edit mode only (auto-exits on combat), so no combat guard is needed.
+    -- Edit mode only (auto-exits on combat), so no combat guard is needed. Removal can't fail and
+    -- runs synchronously, so we mutate the live config directly (no defensive copy).
     if not editModeActive then
         return
     end
-    local config = ns.Pure.DeepCopy(ConsumableTrackerAddon.db.profile.trackedBuffs)
+    local config = ConsumableTrackerAddon.db.profile.trackedBuffs
     ns.Pure.RemoveRow(config, rowIndex)
     commitRemoval(config)
 end
@@ -2869,7 +2902,9 @@ end
 ---@param rowIndex integer
 ---@param delta integer  -- -1 up, +1 down
 function ConsumableTrackerAddon:MoveRow(rowIndex, delta)
-    local config = ns.Pure.DeepCopy(ConsumableTrackerAddon.db.profile.trackedBuffs)
+    -- Mutate the live config directly: MoveRow only swaps in-bounds (no mutation when clamped),
+    -- can't fail, and runs synchronously, so no defensive copy is needed.
+    local config = ConsumableTrackerAddon.db.profile.trackedBuffs
     if ns.Pure.MoveRow(config, rowIndex, delta) == rowIndex then
         return -- clamped at an end; nothing to do
     end

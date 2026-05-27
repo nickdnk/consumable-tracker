@@ -17,7 +17,7 @@ L.EDIT_TITLE = "Edit Mode"
 L.EDIT_INTRO = "Customize what you track:"
 L.EDIT_BULLET_DRAG = "• Drag an item or spell in to add it."
 L.EDIT_BULLET_DROP_ROW = "• Drop onto a row's + to add it to that row."
-L.EDIT_BULLET_REMOVE = "• Shift + right-click an icon to remove it."
+L.EDIT_BULLET_REMOVE = "• Click the red X on an icon to remove it."
 L.EDIT_BULLET_TOGGLE = "• Toggle each row's visibility and clickable state."
 L.EDIT_BULLET_REORDER = "• Reorder rows with the up/down arrows."
 

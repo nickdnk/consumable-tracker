@@ -13,7 +13,7 @@ L.EDIT_TITLE = "Bearbeitungsmodus"
 L.EDIT_INTRO = "Anpassen, was verfolgt wird:"
 L.EDIT_BULLET_DRAG = "• Gegenstand oder Zauber hineinziehen, um ihn hinzuzufügen."
 L.EDIT_BULLET_DROP_ROW = "• Auf das + einer Zeile ablegen, um es dieser Zeile hinzuzufügen."
-L.EDIT_BULLET_REMOVE = "• Umschalt + Rechtsklick auf ein Symbol, um es zu entfernen."
+L.EDIT_BULLET_REMOVE = "• Klicke auf das rote X eines Symbols, um es zu entfernen."
 L.EDIT_BULLET_TOGGLE = "• Sichtbarkeit und Klickbarkeit jeder Zeile umschalten."
 L.EDIT_BULLET_REORDER = "• Zeilen mit den Hoch-/Runter-Pfeilen neu anordnen."
 
