@@ -783,6 +783,8 @@ ns.mappedItems = {
     ["RUNN_TUM_TUBER_SURPRISE"] = 18254,
     ["MIGHTFISH_STEAK"] = 13934,
 
+    ['BOPPING_APPLE'] = 20516,
+
     -- TBC food
     ["BAT_BITES"] = 27636,
     ["BLACKENED_BASILISK"] = 27657,
@@ -1299,4 +1301,5 @@ ns.mappedItemBuffs = {
     [ns.mappedItems.THE_GOLDEN_LINK] = 35272,
     [ns.mappedItems.WINDBLOSSOM_BERRIES] = 18191,
     [ns.mappedItems.BAD_EGG_NOG] = 19705,
+    [ns.mappedItems.BOPPING_APPLE] = 24870,
 }
