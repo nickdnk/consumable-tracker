@@ -25,6 +25,8 @@ Libs\AceLocale-3.0\AceLocale-3.0.xml
 Locale\enUS.lua
 Locale\deDE.lua
 Locale\frFR.lua
+Locale\esES.lua
+Locale\itIT.lua
 
 util.lua
 undoEditBox.lua

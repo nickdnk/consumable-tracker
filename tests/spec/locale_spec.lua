@@ -55,7 +55,7 @@ local SOURCE_FILES = {
     "undoEditBox.lua",
 }
 
-local LOCALES = { "deDE", "frFR" }
+local LOCALES = { "deDE", "frFR", "esES", "itIT" }
 
 describe("locales", function()
     local enUS = definedKeys("Locale/enUS.lua")
