@@ -17,7 +17,7 @@ L.EDIT_BULLET_REORDER = "• Zeilen mit den Hoch-/Runter-Pfeilen neu anordnen."
 
 L.VISIBILITY_TOGGLE_DESC = "Blendet diese Zeile im Tracker aus oder ein."
 L.CLICKABLE_TOGGLE_DESC =
-    "Legt fest, ob die Symbole dieser Zeile zum Benutzen anklickbar sind.\nNützlich, um teure Verbrauchsgüter nicht versehentlich zu benutzen."
+    "Legt fest, ob die Symbole dieser Zeile vom Benutzen anklickbar sind.\nNützlich, um teure Verbrauchsgüter nicht versehentlich zu benutzen."
 L.STATE_VISIBLE = "Sichtbar"
 L.STATE_HIDDEN = "Versteckt"
 L.STATE_CLICKABLE = "Anklickbar"
