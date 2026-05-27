@@ -2639,21 +2639,18 @@ function ConsumableTrackerAddon:ShowManageConfigsDialog()
         row:AddChild(toggle)
     end
 
-    -- Clickable arrow icon (reusing the buff-container reorder textures), with a hover highlight and
-    -- click sound. Desaturated + no-op at the clamp ends; MoveConfig clamps anyway.
-    local function arrow(parent, texture, enabled, delta, id)
+    -- Small reorder arrow. Uses the scrollbar up/down button art, whose matching "-Highlight" glow
+    -- is shaped for the arrow (the square button highlight didn't fit). `base` is the texture stem,
+    -- e.g. "UI-ScrollBar-ScrollUpButton". Desaturated + no-op at the clamp ends.
+    local function arrow(parent, base, enabled, delta, id)
         local icon = AceGUI:Create("Icon")
-        icon:SetImageSize(18, 18)
-        icon:SetWidth(28)
-        icon:SetHeight(20)
-        icon:SetImage(texture)
+        icon:SetImageSize(13, 13)
+        icon:SetWidth(16)
+        icon:SetHeight(14)
+        icon:SetImage("Interface\\Buttons\\" .. base .. "-Up")
         icon.image:SetDesaturated(not enabled)
         if enabled then
-            icon.frame:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square")
-            local hl = icon.frame:GetHighlightTexture()
-            if hl then
-                hl:SetBlendMode("ADD")
-            end
+            icon.frame:SetHighlightTexture("Interface\\Buttons\\" .. base .. "-Highlight")
         end
         icon:SetCallback("OnClick", function()
             if enabled then
@@ -2730,7 +2727,7 @@ function ConsumableTrackerAddon:ShowManageConfigsDialog()
             headerLabel(header, "S", 44)
         end
         headerLabel(header, DELETE, 80)
-        headerLabel(header, L.COL_ORDER, 56)
+        headerLabel(header, L.COL_ORDER, 30)
         scroll:AddChild(header)
 
         for index, entry in ipairs(p.profiles) do
@@ -2780,10 +2777,10 @@ function ConsumableTrackerAddon:ShowManageConfigsDialog()
 
             local arrows = AceGUI:Create("SimpleGroup")
             arrows:SetLayout("List")
-            arrows:SetWidth(34)
-            arrows:SetHeight(44)
-            arrow(arrows, "Interface\\ChatFrame\\UI-ChatIcon-ScrollUp-Up", index > 1, -1, id)
-            arrow(arrows, "Interface\\ChatFrame\\UI-ChatIcon-ScrollDown-Up", index < count, 1, id)
+            arrows:SetWidth(20)
+            arrows:SetHeight(30)
+            arrow(arrows, "UI-ScrollBar-ScrollUpButton", index > 1, -1, id)
+            arrow(arrows, "UI-ScrollBar-ScrollDownButton", index < count, 1, id)
             row:AddChild(arrows)
 
             scroll:AddChild(row)
@@ -2793,16 +2790,6 @@ function ConsumableTrackerAddon:ShowManageConfigsDialog()
     rebuildRows = buildRows
 
     buildRows()
-    -- TEMP DEBUG
-    ConsumableTrackerAddon:Print(
-        string.format(
-            "DEBUG manage: profiles=%d scrollKids=%d contentH=%.0f scrollShown=%s",
-            #self.db.profile.profiles,
-            #scroll.children,
-            scroll.content and scroll.content:GetHeight() or -1,
-            tostring(scroll.frame:IsShown())
-        )
-    )
 end
 
 -- Toggle edit mode (header button). Edit mode also drives the show/hide selection: all rows
