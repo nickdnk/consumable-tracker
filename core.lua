@@ -2578,9 +2578,9 @@ function ConsumableTrackerAddon:ShowManageConfigsDialog()
     -- SetMinResize/SetMaxResize on Classic/TBC.
     local f = frame.frame
     if f.SetResizeBounds then
-        f:SetResizeBounds(500, 320, 700, 700)
+        f:SetResizeBounds(560, 380, 700, 700)
     else
-        f:SetMinResize(500, 320)
+        f:SetMinResize(560, 380)
         f:SetMaxResize(700, 700)
     end
     self.frames.manageWidget = frame
@@ -2643,9 +2643,9 @@ function ConsumableTrackerAddon:ShowManageConfigsDialog()
     -- + no-op at the clamp ends.
     local function arrow(parent, texture, enabled, delta, id)
         local icon = AceGUI:Create("Icon")
-        icon:SetImageSize(16, 16)
-        icon:SetWidth(20)
-        icon:SetHeight(15)
+        icon:SetImageSize(14, 14)
+        icon:SetWidth(16)
+        icon:SetHeight(16)
         icon:SetImage(texture)
         icon.image:SetDesaturated(not enabled)
         icon:SetCallback("OnClick", function()
@@ -2750,8 +2750,8 @@ function ConsumableTrackerAddon:ShowManageConfigsDialog()
                 value = value and value:gsub("^%s+", ""):gsub("%s+$", "") or ""
                 if value ~= "" and value ~= entry.name then
                     ConsumableTrackerAddon:RenameConfig(id, value)
+                    rebuildRows()
                 end
-                rebuildRows()
             end)
             row:AddChild(edit)
 
