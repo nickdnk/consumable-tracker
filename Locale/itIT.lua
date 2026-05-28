@@ -73,6 +73,7 @@ L.HELP_RESET = "Reimposta ai valori predefiniti della classe. Riguarda solo il p
 L.HELP_SHOW = "Mostra la finestra del monitor se è nascosta."
 L.HELP_SETTINGS = "Apri il pannello delle impostazioni dell'addon."
 L.HELP_CONFIG = "Apri l'editor di configurazione avanzato."
+L.HELP_PROFILES = "Apri la gestione dei profili."
 
 L.TOOLTIP_ITEM_ID = "ID oggetto: %d"
 L.TOOLTIP_SPELL_ID = "ID incantesimo: %d"

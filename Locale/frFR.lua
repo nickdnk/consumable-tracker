@@ -72,6 +72,7 @@ L.HELP_RESET = "Réinitialiser au défaut de la classe. Seul le profil actif est
 L.HELP_SHOW = "Afficher la fenêtre du tracker si elle est masquée."
 L.HELP_SETTINGS = "Ouvrir le panneau des réglages de l'addon."
 L.HELP_CONFIG = "Ouvrir l'éditeur de configuration avancé."
+L.HELP_PROFILES = "Ouvrir le gestionnaire de profils."
 
 L.TOOLTIP_ITEM_ID = "ID d'objet : %d"
 L.TOOLTIP_SPELL_ID = "ID de sort : %d"

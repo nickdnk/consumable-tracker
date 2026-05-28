@@ -76,6 +76,7 @@ L.HELP_RESET = "Restablecer a los valores de clase. Solo afecta al perfil activo
 L.HELP_SHOW = "Mostrar la ventana del seguidor si está oculta."
 L.HELP_SETTINGS = "Abrir el panel de ajustes del addon."
 L.HELP_CONFIG = "Abrir el editor de configuración avanzado."
+L.HELP_PROFILES = "Abrir el gestor de perfiles."
 
 L.TOOLTIP_ITEM_ID = "ID de objeto: %d"
 L.TOOLTIP_SPELL_ID = "ID de hechizo: %d"

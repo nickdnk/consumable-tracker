@@ -81,6 +81,7 @@ L.HELP_RESET = "Reset to the class default. Only the active profile is affected.
 L.HELP_SHOW = "Show the tracker window if it is hidden."
 L.HELP_SETTINGS = "Open the addon settings panel."
 L.HELP_CONFIG = "Open the advanced configuration editor."
+L.HELP_PROFILES = "Open the profile manager."
 
 -- Tooltip ID/rank lines
 L.TOOLTIP_ITEM_ID = "Item ID: %d"

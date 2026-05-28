@@ -72,6 +72,7 @@ L.HELP_RESET = "Auf den Klassenstandard zurücksetzen. Betrifft nur das aktive P
 L.HELP_SHOW = "Das Tracker-Fenster anzeigen, falls es ausgeblendet ist."
 L.HELP_SETTINGS = "Die Addon-Einstellungen öffnen."
 L.HELP_CONFIG = "Den erweiterten Konfigurationseditor öffnen."
+L.HELP_PROFILES = "Die Profilverwaltung öffnen."
 
 L.TOOLTIP_ITEM_ID = "Gegenstands-ID: %d"
 L.TOOLTIP_SPELL_ID = "Zauber-ID: %d"
