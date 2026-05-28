@@ -1308,3 +1308,22 @@ ns.mappedItemBuffs = {
     [ns.mappedItems.BAD_EGG_NOG] = 19705,
     [ns.mappedItems.BOPPING_APPLE] = 24870,
 }
+
+-- Spec API lives under C_SpecializationInfo as Get/SetActiveSpecGroup on the clients we target.
+-- The legacy SetSpecialization / SetActiveTalentGroup globals exist as stubs that throw
+-- "API unsupported"; only the C_ namespace variants actually run. Resolved lazily — the table
+-- or its fields may populate after OnInitialize/OnEnable on some clients, so a cached lookup
+-- would freeze a stale `false`.
+ns.specGet = function()
+    return C_SpecializationInfo and C_SpecializationInfo.GetActiveSpecGroup()
+end
+ns.specSet = function(group)
+    if C_SpecializationInfo and C_SpecializationInfo.SetActiveSpecGroup then
+        C_SpecializationInfo.SetActiveSpecGroup(group)
+    end
+end
+function ns.isDualSpecAvailable()
+    return type(C_SpecializationInfo) == "table"
+        and type(C_SpecializationInfo.GetActiveSpecGroup) == "function"
+        and type(C_SpecializationInfo.SetActiveSpecGroup) == "function"
+end

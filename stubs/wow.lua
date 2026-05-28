@@ -104,6 +104,16 @@
 ---@field ClearFocus fun(self:EditBox)
 
 ---@class ScrollFrame : Frame
+---@field scrollChild Frame?
+---@field scrollBar Slider?
+---@field buttons Frame[]?
+---@field buttonHeight number?
+---@field SetScrollChild fun(self:ScrollFrame, child:Frame)
+---@field GetScrollChild fun(self:ScrollFrame):Frame?
+---@field SetVerticalScroll fun(self:ScrollFrame, offset:number)
+---@field GetVerticalScroll fun(self:ScrollFrame):number
+---@field GetVerticalScrollRange fun(self:ScrollFrame):number
+---@field UpdateScrollChildRect fun(self:ScrollFrame)
 
 ---@class Cooldown : Frame
 ---@field SetCooldown fun(self:Cooldown, start:number, duration:number, modrate:number?)
@@ -341,6 +351,34 @@ function GetActiveTalentGroup()
     return 1
 end
 
+---@param spec integer
+function SetActiveTalentGroup(spec) end
+
+-- Newer API name for the same concept (Classic Era HC, Retail). 1 = primary, 2 = secondary.
+---@return integer?
+function GetSpecialization() end
+
+---@param spec integer
+function SetSpecialization(spec) end
+
+---@return integer
+function GetNumSpecializations()
+    return 1
+end
+
+---@return integer
+function GetNumTalentGroups()
+    return 1
+end
+
+---@class C_SpecializationInfo
+---@field GetSpecialization fun():integer?
+---@field SetSpecialization fun(spec:integer)
+---@field GetNumSpecializations fun():integer
+---@field GetActiveSpecGroup fun():integer
+---@field SetActiveSpecGroup fun(group:integer)
+C_SpecializationInfo = nil
+
 -- Blizzard global string (client-localized "Delete"); stubbed so lint/tests resolve it like ACCEPT/CANCEL.
 DELETE = "Delete"
 
@@ -504,8 +542,85 @@ SettingsPanel = nil
 ---@type Frame
 InterfaceOptionsFrame = nil
 
+---@type table?
+ConsumableTrackerProfiles = nil
+
+-- ElvUI exposes itself as `_G.ElvUI = { E, L, V, P, G }`; `unpack(_G.ElvUI)` yields the engine `E`.
+---@type any
+ElvUI = nil
+
+-- HybridScrollFrame helpers (FrameXML/HybridScrollFrame.lua). HybridScrollFrameTemplate provides a
+-- scrollFrame with a fixed pool of `buttons[]` recycled as the user scrolls. Used by Blizzard for
+-- Friends list, Guild roster, Auction House search results, AddOn list, etc.
+
+-- Create a pool of `numButtons` rows from an XML template, anchored vertically inside scrollChild.
+---@param scrollFrame ScrollFrame
+---@param buttonTemplate string
+---@param initialPoint string?
+---@param initialRelative string?
+---@param initialPointX number?
+---@param initialPointY number?
+function HybridScrollFrame_CreateButtons(
+    scrollFrame,
+    buttonTemplate,
+    initialPoint,
+    initialRelative,
+    initialPointX,
+    initialPointY
+)
+end
+
+-- Update the scroll bar's range + thumb size based on the total content height. Call after data
+-- changes (rows added/removed/reordered) so the scrollbar reflects the new content.
+---@param scrollFrame ScrollFrame
+---@param totalHeight number
+---@param displayedHeight number
+function HybridScrollFrame_Update(scrollFrame, totalHeight, displayedHeight) end
+
+-- Internal helper for the OnVerticalScroll script. Snaps the scroll offset to whole `buttonHeight`
+-- steps + invokes `update` so the visible buttons re-fetch their data for the new offset.
+---@param scrollFrame ScrollFrame
+---@param offset number
+---@param buttonHeight number
+---@param update fun()
+function HybridScrollFrame_OnVerticalScroll(scrollFrame, offset, buttonHeight, update) end
+
+-- Current scroll offset measured in buttons (floor(scrollOffset / buttonHeight)). Use in the update
+-- callback to map each visible button index to its data row.
+---@param scrollFrame ScrollFrame
+---@return integer offset
+function HybridScrollFrame_GetOffset(scrollFrame)
+    return 0
+end
+
+-- Programmatically scroll to a specific row index.
+---@param scrollFrame ScrollFrame
+---@param index integer
+function HybridScrollFrame_ScrollToIndex(scrollFrame, index) end
+
+-- Set the height of the scrollbar's invisible scroll area. Internal helper.
+---@param scrollFrame ScrollFrame
+---@param scroll number
+function HybridScrollFrame_SetOffset(scrollFrame, scroll) end
+
+-- Adjust the scrollbar's track length to leave space for top/bottom widgets (rare).
+---@param scrollFrame ScrollFrame
+---@param top number
+---@param bottom number
+function HybridScrollFrame_UpdateScrollBarPadding(scrollFrame, top, bottom) end
+
+-- Hook used by OnLoad of the template; you generally don't call this directly.
+---@param scrollFrame ScrollFrame
+function HybridScrollFrame_OnLoad(scrollFrame) end
+
 ---@param which string
-function StaticPopup_Show(which) end
+---@param text_arg1 any?
+---@param text_arg2 any?
+---@param data any?
+---@return Frame?
+function StaticPopup_Show(which, text_arg1, text_arg2, data)
+    return nil
+end
 
 ---@type table<string, table>
 StaticPopupDialogs = {}

@@ -16,6 +16,8 @@ local MUTED_GREY = { r = 0.55, g = 0.55, b = 0.55 }
 -- Setters write ConsumableTrackerConfiguration directly and call ns.scheduleSettingsApply() — the
 -- existing debounced live-apply flow rebuilds the tracker ~0.2s after the last change.
 
+---@alias ProfileSeed 'copy'|'defaults'|'blank'
+
 local SOUND_FOLDER = "Interface\\AddOns\\ConsumableTracker\\sounds\\"
 local SOUND_VALUES = {
     { value = SOUND_FOLDER .. "alarm_bell.ogg", text = "Alarm Bell" },
@@ -135,11 +137,74 @@ end
 
 ---@param panel CTOptionsPanel
 ---@param text string
+---@return FontString
 local function addSectionHeader(panel, text)
     local f = panel:CreateFontString(nil, "ARTWORK", "GameFontNormal")
     f:SetText(text)
     f:SetTextColor(1, 0.82, 0)
     anchorBelow(panel, f, GAP_BEFORE_SECTION)
+    return f
+end
+
+-- Backdrop card with embedded white header. Wraps a logical group of widgets so each section
+-- reads as a discrete container with a clear label, instead of a free-floating column under a
+-- yellow section header. Content widgets anchor below card.header (or below TOPLEFT + CARD_HEADER_H).
+---@class CTCard : Frame
+---@field header FontString
+---@field subtitle FontString?
+---@field contentY number   @y offset (negative) below the title/subtitle area where content should anchor
+
+local CARD_INSET_X = 10
+local CARD_INSET_Y = 8
+local CARD_HEADER_H = 22 -- vertical space the title reserves before content starts
+local CARD_GAP_Y = 14 -- vertical space between adjacent cards
+
+---@param panel CTOptionsPanel
+---@param title string
+---@param subtitle string?  @muted helper text rendered below the title (nil to omit)
+---@param contentHeight number  @height reserved for widgets BELOW the title+subtitle area
+---@return CTCard
+local function addCard(panel, title, subtitle, contentHeight)
+    local headerH = CARD_HEADER_H
+    local subtitleH = subtitle and 28 or 0 -- room for one wrapped line of muted text
+    local totalH = CARD_INSET_Y + headerH + subtitleH + contentHeight + CARD_INSET_Y
+
+    ---@type CTCard
+    local card = CreateFrame("Frame", nil, panel, "BackdropTemplate")
+    card:SetPoint("TOP", panel.lastAnchor, "BOTTOM", 0, -CARD_GAP_Y)
+    card:SetPoint("LEFT", panel, "LEFT", PANEL_LEFT_MARGIN, 0)
+    card:SetPoint("RIGHT", panel, "RIGHT", -32, 0)
+    card:SetHeight(totalH)
+    if card.SetBackdrop then
+        card:SetBackdrop({
+            bgFile = "Interface\\Tooltips\\UI-Tooltip-Background",
+            edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+            tile = true,
+            tileSize = 16,
+            edgeSize = 12,
+            insets = { left = 3, right = 3, top = 3, bottom = 3 },
+        })
+        card:SetBackdropColor(0, 0, 0, 0.25)
+    end
+    local header = card:CreateFontString(nil, "ARTWORK", "GameFontNormal")
+    header:SetPoint("TOPLEFT", card, "TOPLEFT", CARD_INSET_X, -CARD_INSET_Y)
+    header:SetTextColor(1, 1, 1)
+    header:SetText(title)
+    card.header = header
+
+    if subtitle then
+        local sub = card:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
+        sub:SetPoint("TOPLEFT", header, "BOTTOMLEFT", 0, -2)
+        sub:SetPoint("RIGHT", card, "RIGHT", -CARD_INSET_X, 0)
+        sub:SetJustifyH("LEFT")
+        sub:SetText(subtitle)
+        card.subtitle = sub
+    end
+
+    -- Y offset (negative) inside the card where content widgets should anchor their TOPLEFT.
+    card.contentY = -(CARD_INSET_Y + headerH + subtitleH)
+    panel.lastAnchor = card
+    return card
 end
 
 ---@param panel CTOptionsPanel
@@ -270,12 +335,17 @@ local function addDropdown(panel, key, label, items, tooltip, onChange)
             info.text = it.text
             info.value = it.value
             info.checked = Get(key) == it.value
-            info.func = function(b)
-                Set(key, b.value)
-                UIDropDownMenu_SetText(dd, textForValue(b.value))
+            -- Capture `it.value` directly in the closure rather than reading b.value off the
+            -- clicked button. UIDropDownMenu_AddButton has version-specific quirks around
+            -- propagating boolean `false` values to button.value (some builds coerce false -> nil),
+            -- which broke the rightAlign dropdown (selecting "Left" -> value=nil -> empty text).
+            local capturedValue = it.value
+            info.func = function()
+                Set(key, capturedValue)
+                UIDropDownMenu_SetText(dd, textForValue(capturedValue))
                 CloseDropDownMenus()
                 if onChange then
-                    onChange(b.value)
+                    onChange(capturedValue)
                 end
             end
             UIDropDownMenu_AddButton(info, level)
@@ -317,6 +387,8 @@ end
 local allPanels = {}
 ---@type SettingsCategory?
 local rootCategory
+---@type SettingsCategory?
+local profilesCategory
 ---@type CTOptionsPanel?
 local rootPanel
 
@@ -523,6 +595,470 @@ local function buildAlertsPanel()
     return panel
 end
 
+-- ----- Profiles panel ----------------------------------------------------------------------------
+-- Manage profiles (create / rename / delete / reorder + spec assignment). Lives as a Settings sub-
+-- category so ElvUI auto-skins everything except the dropdown (stock-Bliz styling) for free. The
+-- header dropdown's "Manage profiles" entry + /ct profiles both open this panel.
+
+local PROFILES_ROW_H = 26
+local PROFILES_ROW_GAP = 4
+local PROFILES_COL_SELECT_W = 80
+local PROFILES_COL_NAME_W = 220
+local PROFILES_COL_DELETE_W = 80
+local PROFILES_COL_GAP = 10
+local PROFILES_SPEC_DROPDOWN_W = 180
+-- Profile list viewport width: Select (80) + gap + Name (220) + gap + Delete (80) + gap + Arrow (18)
+-- = 428 of content. Add inner padding + scrollbar room. Keep the backdrop hugging this width
+-- instead of stretching across the whole panel.
+local PROFILES_LIST_W = 470
+
+local function buildProfileRow(scrollChild, index, entry, count, canDelete, isActive, rebuild)
+    local row = CreateFrame("Frame", nil, scrollChild)
+    row:SetSize(scrollChild:GetWidth(), PROFILES_ROW_H)
+    row:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", 0, -((index - 1) * (PROFILES_ROW_H + PROFILES_ROW_GAP)))
+
+    local id = entry.id
+    local rx = 0
+
+    local selectBtn = CreateFrame("Button", nil, row, "UIPanelButtonTemplate")
+    selectBtn:SetSize(PROFILES_COL_SELECT_W, 22)
+    selectBtn:SetPoint("LEFT", row, "LEFT", rx, 0)
+    selectBtn:SetText(L.SELECT)
+    selectBtn:SetEnabled(not isActive)
+    selectBtn:SetScript("OnClick", function()
+        PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON)
+        ConsumableTrackerAddon:SetActiveConfig(id)
+    end)
+    rx = rx + PROFILES_COL_SELECT_W + PROFILES_COL_GAP
+
+    local nameBox = CreateFrame("EditBox", nil, row, "InputBoxTemplate")
+    nameBox:SetSize(PROFILES_COL_NAME_W, 22)
+    nameBox:SetPoint("LEFT", row, "LEFT", rx + 6, 0)
+    nameBox:SetAutoFocus(false)
+    nameBox:SetMaxLetters(64)
+    nameBox:SetText(entry.name)
+    nameBox:SetScript("OnEscapePressed", function(self)
+        self:SetText(entry.name)
+        self:ClearFocus()
+    end)
+    nameBox:SetScript("OnEnterPressed", function(self)
+        local v = self:GetText()
+        v = v and v:gsub("^%s+", ""):gsub("%s+$", "") or ""
+        if v ~= "" and v ~= entry.name then
+            ConsumableTrackerAddon:RenameConfig(id, v)
+            rebuild()
+        end
+        self:ClearFocus()
+    end)
+    rx = rx + PROFILES_COL_NAME_W + PROFILES_COL_GAP
+
+    local delBtn = CreateFrame("Button", nil, row, "UIPanelButtonTemplate")
+    delBtn:SetSize(PROFILES_COL_DELETE_W, 22)
+    delBtn:SetPoint("LEFT", row, "LEFT", rx, 0)
+    delBtn:SetText(DELETE)
+    delBtn:SetEnabled(canDelete)
+    delBtn:SetScript("OnClick", function()
+        PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON)
+        ConsumableTrackerAddon:DeleteConfig(id)
+        rebuild()
+    end)
+    rx = rx + PROFILES_COL_DELETE_W + PROFILES_COL_GAP
+
+    local function makeArrow(yOffset, texture, enabled, delta)
+        local btn = CreateFrame("Button", nil, row)
+        btn:SetSize(16, 12)
+        btn:SetPoint("LEFT", row, "LEFT", rx, yOffset)
+        btn:SetNormalTexture(texture)
+        btn:SetHighlightTexture(texture)
+        btn:GetHighlightTexture():SetBlendMode("ADD")
+        btn:GetNormalTexture():SetDesaturated(not enabled)
+        btn:SetEnabled(enabled)
+        if enabled then
+            btn:SetScript("OnClick", function()
+                PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON)
+                ConsumableTrackerAddon:MoveConfig(id, delta)
+                rebuild()
+            end)
+        end
+    end
+    makeArrow(6, "Interface\\ChatFrame\\UI-ChatIcon-ScrollUp-Up", index > 1, -1)
+    makeArrow(-6, "Interface\\ChatFrame\\UI-ChatIcon-ScrollDown-Up", index < count, 1)
+end
+
+local function buildProfilesPanel()
+    local panel = newPanel(L.PROFILES)
+    addTitle(panel, L.PROFILES)
+
+    -- Forward-declared so spec-dropdown OnClick callbacks (built before this function is assigned)
+    -- can resync both dropdown texts after exclusivity reshuffles map[]. Resolved at call time.
+    local rebuild
+
+    local specMenu = ns.isDualSpecAvailable() -- gate at build time; refresh re-evaluates below
+
+    -- ----- Create section -----
+    local createRow = addCard(panel, L.NEW_PROFILE, nil, 50)
+
+    -- Match the spec-dropdown label style: GameFontNormal in accent yellow above the control.
+    local nameLabel = createRow:CreateFontString(nil, "ARTWORK", "GameFontNormal")
+    nameLabel:SetPoint("TOPLEFT", createRow, "TOPLEFT", CARD_INSET_X, createRow.contentY)
+    nameLabel:SetTextColor(1, 0.82, 0)
+    nameLabel:SetText(L.NEW_PROFILE_PROMPT)
+
+    local nameBox = CreateFrame("EditBox", nil, createRow, "InputBoxTemplate")
+    nameBox:SetPoint("TOPLEFT", nameLabel, "BOTTOMLEFT", 6, -4)
+    nameBox:SetSize(200, 22)
+    nameBox:SetAutoFocus(false)
+    nameBox:SetMaxLetters(64)
+    nameBox:SetScript("OnEscapePressed", nameBox.ClearFocus)
+
+    ---@type ProfileSeed
+    local selectedSeed = "copy"
+    local seedItems = {
+        { value = "copy", text = L.SEED_COPY },
+        { value = "defaults", text = L.SEED_DEFAULTS },
+        { value = "blank", text = L.SEED_BLANK },
+    }
+    local function seedText(v)
+        for _, it in ipairs(seedItems) do
+            if it.value == v then
+                return it.text
+            end
+        end
+        return ""
+    end
+
+    local seedLabel = createRow:CreateFontString(nil, "ARTWORK", "GameFontNormal")
+    seedLabel:SetPoint("TOPLEFT", nameLabel, "TOPLEFT", 220, 0)
+    seedLabel:SetTextColor(1, 0.82, 0)
+    seedLabel:SetText(L.SEED_LABEL)
+
+    local seedDd = CreateFrame("Frame", nextDropdownName(), createRow, "UIDropDownMenuTemplate")
+    seedDd:SetPoint("TOPLEFT", seedLabel, "BOTTOMLEFT", -18, -4)
+    UIDropDownMenu_SetWidth(seedDd, 160)
+    UIDropDownMenu_SetText(seedDd, seedText(selectedSeed))
+    UIDropDownMenu_Initialize(seedDd, function(_, level)
+        for _, it in ipairs(seedItems) do
+            local info = UIDropDownMenu_CreateInfo()
+            info.text = it.text
+            info.checked = selectedSeed == it.value
+            info.func = function()
+                selectedSeed = it.value
+                UIDropDownMenu_SetText(seedDd, it.text)
+                CloseDropDownMenus()
+            end
+            UIDropDownMenu_AddButton(info, level)
+        end
+    end)
+
+    local createBtn = CreateFrame("Button", nil, createRow, "UIPanelButtonTemplate")
+    createBtn:SetSize(100, 22)
+    createBtn:SetPoint("LEFT", seedDd, "RIGHT", -2, 4)
+    createBtn:SetText(L.OPT_CREATE)
+    local function submitCreate()
+        local name = nameBox:GetText()
+        name = name and name:gsub("^%s+", ""):gsub("%s+$", "") or ""
+        if name ~= "" then
+            PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON)
+            ConsumableTrackerAddon:CreateConfig(name, selectedSeed)
+            nameBox:SetText("")
+            nameBox:ClearFocus()
+        end
+    end
+    createBtn:SetScript("OnClick", submitCreate)
+    nameBox:SetScript("OnEnterPressed", submitCreate)
+
+    -- ----- Spec assignment dropdowns -----
+    -- Always renders the card so users can see the feature exists; disabled state with greyed
+    -- labels + non-clickable dropdowns when this character doesn't have dual spec available yet
+    -- (e.g. Classic Era HC pre-purchase, Wrath without the 1000g unlock).
+    local specRow = addCard(panel, L.OPT_SPEC_ASSIGNMENT, L.OPT_SPEC_DESC, 86)
+    ---@type Frame, Frame
+    local primaryDd, secondaryDd
+
+    local function buildSpecDropdown(parent, spec, label, anchorX)
+        local lbl = parent:CreateFontString(nil, "ARTWORK", "GameFontNormal")
+        lbl:SetPoint("TOPLEFT", parent, "TOPLEFT", anchorX + CARD_INSET_X, parent.contentY)
+        lbl:SetTextColor(1, 0.82, 0)
+        lbl:SetText(label)
+
+        local dd = CreateFrame("Frame", nextDropdownName(), parent, "UIDropDownMenuTemplate")
+        dd:SetPoint("TOPLEFT", lbl, "BOTTOMLEFT", -18, -4)
+        UIDropDownMenu_SetWidth(dd, PROFILES_SPEC_DROPDOWN_W)
+        UIDropDownMenu_Initialize(dd, function(_, level)
+            local map = ConsumableTrackerAddon.db.profile.specProfiles
+            local current = map[spec]
+            local none = UIDropDownMenu_CreateInfo()
+            none.text = L.NO_PROFILE
+            none.colorCode = "|cff808080"
+            none.checked = current == nil
+            none.func = function()
+                map[spec] = nil
+                CloseDropDownMenus()
+                rebuild()
+            end
+            UIDropDownMenu_AddButton(none, level)
+            for _, entry in ipairs(ConsumableTrackerAddon.db.profile.profiles) do
+                local info = UIDropDownMenu_CreateInfo()
+                info.text = entry.name
+                info.checked = current == entry.id
+                info.func = function()
+                    for s, id in pairs(map) do
+                        if id == entry.id then
+                            map[s] = nil
+                        end
+                    end
+                    map[spec] = entry.id
+                    CloseDropDownMenus()
+                    -- rebuild() syncs both dropdown texts (in case exclusivity cleared the
+                    -- other one) instead of just this dropdown's via UIDropDownMenu_SetText.
+                    rebuild()
+                end
+                UIDropDownMenu_AddButton(info, level)
+            end
+        end)
+        -- Initial enable-state from current availability; rebuild() re-syncs whenever the panel
+        -- refreshes (catches late init of C_SpecializationInfo / dual spec purchased mid-session).
+        dd.specLabel = lbl
+        return dd
+    end
+
+    -- Left column starts at x=0, right column at half the panel content width.
+    primaryDd = buildSpecDropdown(specRow, 1, L.SPEC_PRIMARY, 0)
+    secondaryDd = buildSpecDropdown(specRow, 2, L.SPEC_SECONDARY, PROFILES_SPEC_DROPDOWN_W + 60)
+
+    -- Per-character toggle: gates the auto-spec-swap behavior in core.lua's SetActiveConfig. Stored
+    -- on the per-char saved var ConsumableTrackerConfiguration; nil treated as "on" so the default
+    -- on new characters matches the implied historical behavior.
+    local autoSwitchCb = CreateFrame("CheckButton", nil, specRow, "UICheckButtonTemplate")
+    autoSwitchCb:SetPoint("TOPLEFT", primaryDd, "BOTTOMLEFT", 18, -14)
+    autoSwitchCb:SetScript("OnClick", function(self)
+        ConsumableTrackerConfiguration.autoSwitchSpecOnProfile = self:GetChecked() and true or false
+    end)
+    local autoSwitchLbl = specRow:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+    autoSwitchLbl:SetPoint("LEFT", autoSwitchCb, "RIGHT", 2, 1)
+    autoSwitchLbl:SetText(L.OPT_AUTO_SWITCH_SPEC)
+    autoSwitchCb:SetHitRectInsets(0, -math.floor(autoSwitchLbl:GetStringWidth() + 4), 0, 0)
+    autoSwitchCb.label = autoSwitchLbl
+
+    -- ----- Copy from another character -----
+    -- AceDB stores each character's whole profile bundle (profiles[], active, specProfiles, nextId)
+    -- under that character's key. db:CopyProfile(srcKey) overwrites the current character's bundle
+    -- with the source's. The existing OnProfileCopied -> ReloadActiveProfile callback rebuilds
+    -- secure frames + fires ns.RefreshOptions so this panel re-renders.
+    local copyRow = addCard(panel, L.OPT_COPY_FROM_CHAR, L.OPT_COPY_FROM_CHAR_DESC, 30)
+
+    ---@type string?
+    local selectedSource = nil
+    local copyDd = CreateFrame("Frame", nextDropdownName(), copyRow, "UIDropDownMenuTemplate")
+    copyDd:SetPoint("TOPLEFT", copyRow, "TOPLEFT", CARD_INSET_X - 18, copyRow.contentY + 4)
+    UIDropDownMenu_SetWidth(copyDd, 220)
+
+    local copyBtn = CreateFrame("Button", nil, copyRow, "UIPanelButtonTemplate")
+    copyBtn:SetSize(100, 22)
+    copyBtn:SetPoint("LEFT", copyDd, "RIGHT", -2, 2)
+    copyBtn:SetText(L.OPT_COPY)
+
+    -- Delete button removes the selected character's profile bundle from the global saved var.
+    -- Behind a popup confirmation since this is irreversible and the data isn't recoverable.
+    local deleteBtn = CreateFrame("Button", nil, copyRow, "UIPanelButtonTemplate")
+    deleteBtn:SetSize(90, 22)
+    deleteBtn:SetPoint("LEFT", copyBtn, "RIGHT", 6, 0)
+    deleteBtn:SetText(DELETE)
+
+    local function listOtherChars()
+        local db = ConsumableTrackerAddon.db
+        local current = db:GetCurrentProfile()
+        local out = {}
+        for _, name in ipairs(db:GetProfiles()) do
+            if name ~= current then
+                out[#out + 1] = name
+            end
+        end
+        table.sort(out)
+        return out
+    end
+
+    UIDropDownMenu_Initialize(copyDd, function(_, level)
+        local others = listOtherChars()
+        if #others == 0 then
+            local info = UIDropDownMenu_CreateInfo()
+            info.text = L.OPT_NO_OTHER_CHARS
+            info.disabled = true
+            info.notCheckable = true
+            UIDropDownMenu_AddButton(info, level)
+            return
+        end
+        for _, name in ipairs(others) do
+            local info = UIDropDownMenu_CreateInfo()
+            info.text = name
+            info.checked = selectedSource == name
+            info.func = function()
+                selectedSource = name
+                UIDropDownMenu_SetText(copyDd, name)
+                copyBtn:SetEnabled(true)
+                deleteBtn:SetEnabled(true)
+                CloseDropDownMenus()
+            end
+            UIDropDownMenu_AddButton(info, level)
+        end
+    end)
+
+    copyBtn:SetEnabled(false)
+    deleteBtn:SetEnabled(false)
+
+    local function clearSelection()
+        selectedSource = nil
+        UIDropDownMenu_SetText(copyDd, "")
+        copyBtn:SetEnabled(false)
+        deleteBtn:SetEnabled(false)
+    end
+
+    copyBtn:SetScript("OnClick", function()
+        if not selectedSource then
+            return
+        end
+        if InCombatLockdown() then
+            ConsumableTrackerAddon:Print(L.ERR_SWITCH_PROFILE_COMBAT)
+            return
+        end
+        PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON)
+        ConsumableTrackerAddon.db:CopyProfile(selectedSource)
+        -- OnProfileCopied callback rebuilds.
+        clearSelection()
+    end)
+
+    -- Shared popup dialog (registered once per Lua session). Stores the target profile name in
+    -- the popup's `data` field so OnAccept reads the right name even after the closure has
+    -- already moved on.
+    StaticPopupDialogs["CONSUMABLE_TRACKER_DELETE_PROFILE"] = StaticPopupDialogs["CONSUMABLE_TRACKER_DELETE_PROFILE"]
+        or {
+            text = L.OPT_DELETE_PROFILE_CONFIRM,
+            button1 = ACCEPT,
+            button2 = CANCEL,
+            OnAccept = function(self, data)
+                if data and data.name then
+                    ConsumableTrackerAddon.db:DeleteProfile(data.name, true)
+                    if data.onDeleted then
+                        data.onDeleted()
+                    end
+                end
+            end,
+            timeout = 0,
+            whileDead = true,
+            hideOnEscape = true,
+            preferredIndex = 3,
+        }
+
+    deleteBtn:SetScript("OnClick", function()
+        if not selectedSource then
+            return
+        end
+        local dialog = StaticPopup_Show("CONSUMABLE_TRACKER_DELETE_PROFILE", selectedSource)
+        if dialog then
+            ---@cast dialog table
+            dialog.data = { name = selectedSource, onDeleted = clearSelection }
+        end
+    end)
+
+    -- ----- Profile list -----
+    -- Same card chrome as the other sections (BackdropTemplate via addCard semantics). Header is
+    -- updated dynamically by rebuild() to "Profiles for X (N)". UIPanelScrollFrameTemplate inside
+    -- gives a native scrollbar. The list isn't large enough to warrant view recycling — rebuild()
+    -- destroys + recreates rows on every change.
+    local listFrame = CreateFrame("Frame", nil, panel, "BackdropTemplate")
+    listFrame:SetPoint("TOP", panel.lastAnchor, "BOTTOM", 0, -CARD_GAP_Y)
+    listFrame:SetPoint("LEFT", panel, "LEFT", PANEL_LEFT_MARGIN, 0)
+    listFrame:SetPoint("BOTTOM", panel, "BOTTOM", 0, 16)
+    listFrame:SetWidth(PROFILES_LIST_W)
+    if listFrame.SetBackdrop then
+        listFrame:SetBackdrop({
+            bgFile = "Interface\\Tooltips\\UI-Tooltip-Background",
+            edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+            tile = true,
+            tileSize = 16,
+            edgeSize = 12,
+            insets = { left = 3, right = 3, top = 3, bottom = 3 },
+        })
+        listFrame:SetBackdropColor(0, 0, 0, 0.25)
+    end
+    local listHeader = listFrame:CreateFontString(nil, "ARTWORK", "GameFontNormal")
+    listHeader:SetPoint("TOPLEFT", listFrame, "TOPLEFT", CARD_INSET_X, -CARD_INSET_Y)
+    listHeader:SetTextColor(1, 1, 1)
+    panel.lastAnchor = listFrame
+
+    local scrollFrame = CreateFrame("ScrollFrame", nil, listFrame, "UIPanelScrollFrameTemplate")
+    scrollFrame:SetPoint("TOPLEFT", listHeader, "BOTTOMLEFT", -4, -6)
+    scrollFrame:SetPoint("BOTTOMRIGHT", listFrame, "BOTTOMRIGHT", -26, 6)
+
+    local scrollChild = CreateFrame("Frame", nil, scrollFrame)
+    scrollChild:SetSize(1, 1)
+    scrollFrame:SetScrollChild(scrollChild)
+    scrollFrame:HookScript("OnSizeChanged", function(_, w)
+        scrollChild:SetWidth(w)
+    end)
+
+    function rebuild()
+        for _, child in ipairs({ scrollChild:GetChildren() }) do
+            child:Hide()
+            child:SetParent(nil)
+            child:ClearAllPoints()
+        end
+        local p = ConsumableTrackerAddon.db.profile
+        local count = #p.profiles
+        local canDelete = count > 1
+        listHeader:SetText(string.format(L.OPT_PROFILES_FOR, UnitName("player") or "?", count))
+        scrollChild:SetHeight(math.max(1, count * (PROFILES_ROW_H + PROFILES_ROW_GAP)))
+        for index, entry in ipairs(p.profiles) do
+            buildProfileRow(scrollChild, index, entry, count, canDelete, entry.id == p.active, rebuild)
+        end
+
+        local available = ns.isDualSpecAvailable()
+        local function setDdText(dd, spec)
+            if not dd then
+                return
+            end
+            local id = p.specProfiles[spec]
+            local text = L.NO_PROFILE
+            for _, e in ipairs(p.profiles) do
+                if e.id == id then
+                    text = e.name
+                    break
+                end
+            end
+            UIDropDownMenu_SetText(dd, text)
+            -- Re-sync enable state on every refresh: catches C_SpecializationInfo populating after
+            -- OnEnable, and the user purchasing dual spec mid-session.
+            if available then
+                UIDropDownMenu_EnableDropDown(dd)
+                if dd.specLabel then
+                    dd.specLabel:SetTextColor(1, 0.82, 0)
+                end
+            else
+                UIDropDownMenu_DisableDropDown(dd)
+                if dd.specLabel then
+                    dd.specLabel:SetTextColor(0.5, 0.5, 0.5)
+                end
+            end
+        end
+        setDdText(primaryDd, 1)
+        setDdText(secondaryDd, 2)
+
+        if autoSwitchCb then
+            autoSwitchCb:SetChecked(ConsumableTrackerConfiguration.autoSwitchSpecOnProfile ~= false)
+            autoSwitchCb:SetEnabled(available)
+            if autoSwitchCb.label then
+                autoSwitchCb.label:SetTextColor(available and 1 or 0.5, available and 1 or 0.5, available and 1 or 0.5)
+            end
+        end
+    end
+
+    -- ns.RefreshOptions (called by ReloadActiveConfig) walks all panels and runs their refreshers,
+    -- so this rebuild fires whenever the active config changes from any surface while the panel is
+    -- visible.
+    addRefresher(panel, rebuild)
+    return panel
+end
+
 -- ----- Public API --------------------------------------------------------------------------------
 
 -- Build all panels and register them with the Settings API. Idempotent guard: callers (slash open)
@@ -537,6 +1073,17 @@ function ns.BuildOptions()
     registerPanel(buildDisplayPanel(), rootCategory)
     registerPanel(buildProtectionPanel(), rootCategory)
     registerPanel(buildAlertsPanel(), rootCategory)
+    profilesCategory = registerPanel(buildProfilesPanel(), rootCategory)
+end
+
+-- Open the Profiles sub-category directly. Used by /ct profiles + the foldout dropdown's
+-- "Manage profiles" entry.
+function ns.OpenProfilesPanel()
+    ns.BuildOptions()
+    if profilesCategory then
+        ---@cast profilesCategory SettingsCategory
+        Settings.OpenToCategory(profilesCategory.ID or profilesCategory:GetID())
+    end
 end
 
 -- Refresh widget states from the live config. Used after a profile/active-config switch so an

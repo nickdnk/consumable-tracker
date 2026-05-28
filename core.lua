@@ -36,6 +36,8 @@ local utils = ns.utils
 ---@field DeleteProfile fun(self: AceDBObject, name: string, silent?: boolean)
 ---@field GetProfiles fun(self: AceDBObject, tbl?: string[]): string[], integer
 ---@field GetCurrentProfile fun(self: AceDBObject): string
+---@field CopyProfile fun(self: AceDBObject, name: string, silent?: boolean)
+---@field ResetProfile fun(self: AceDBObject, noChildren?: boolean, noCallbacks?: boolean)
 ---@field RegisterCallback fun(target: any, event: string, method: string|function)
 
 -- The active profile entry. Falls back to the first profile if `active` doesn't match one (init +
@@ -188,8 +190,6 @@ end
 ---@field resizeButton Button
 ---@field headerRow Frame
 ---@field profileLabel ProfileLabel
----@field manageWidget table? @AceGUI Frame widget for the manage-profiles dialog (nil when closed)
----@field manageRefresh function? @re-renders the manage dialog's rows; set while it's open
 
 -- The per-character config state that gets persisted.
 ---@class ConsumableTrackerConfiguration
@@ -210,6 +210,7 @@ end
 ---@field onlyShowMissingOrWarning boolean
 ---@field mainVisibility 'always'|'raid_party'|'raid'
 ---@field lockTracker boolean
+---@field autoSwitchSpecOnProfile boolean @per-char: when picking a profile bound to another spec, auto-swap the active talent group
 ---@field collapsed boolean
 ---@field trackedBuffs BuffConfig[]? @deprecated legacy single-config buffs; migrated into the active profile
 ---@field version integer
@@ -1653,37 +1654,28 @@ function ConsumableTrackerAddon:AssignSpecProfile(spec, configId)
     map[spec] = configId
 end
 
--- Spec-assignment submenu for one config (level+1 of the config list). Checked = this config is the
--- one bound to that spec.
----@param level integer
----@param configId integer
-local function addSpecMenuButtons(level, configId)
-    local map = ConsumableTrackerAddon.db.profile.specProfiles
-    local labels = { L.SPEC_PRIMARY, L.SPEC_SECONDARY }
-    for spec = 1, 2 do
-        local info = UIDropDownMenu_CreateInfo()
-        info.text = labels[spec]
-        info.checked = map[spec] == configId
-        info.func = function()
-            ConsumableTrackerAddon:AssignSpecProfile(spec, configId)
-            CloseDropDownMenus()
-        end
-        UIDropDownMenu_AddButton(info, level)
-    end
-end
-
--- List this character's configs in display order (active checked) + the manage entry. Each config
--- row expands (where dual spec exists) into its spec-assignment submenu.
+-- List this character's configs in display order (active checked) + the manage entry. Clicking a
+-- config sets it active. Spec bindings live in the manage dialog now, not nested in this menu.
 ---@param level integer
 local function addProfileMenuButtons(level)
     local p = ConsumableTrackerAddon.db.profile
-    local specMenu = type(GetActiveTalentGroup) == "function"
+    local specMap = p.specProfiles or {}
+    local dualSpec = ns.isDualSpecAvailable()
     for _, entry in ipairs(p.profiles) do
         local info = UIDropDownMenu_CreateInfo()
-        info.text = entry.name
+        -- Append a muted (P)/(S) tag for the profile bound to primary/secondary spec, so users can
+        -- see at a glance which profile auto-loads on each spec swap. Skip when dual spec isn't
+        -- available on this character (Classic Era pre-Hardcore, or dual spec not yet purchased).
+        local suffix = ""
+        if dualSpec then
+            if specMap[1] == entry.id then
+                suffix = " " .. utils.EncapsulateStringInColor("(P)", TOGGLE_GREY)
+            elseif specMap[2] == entry.id then
+                suffix = " " .. utils.EncapsulateStringInColor("(S)", TOGGLE_GREY)
+            end
+        end
+        info.text = entry.name .. suffix
         info.checked = entry.id == p.active
-        info.hasArrow = specMenu
-        info.value = specMenu and entry.id or nil
         info.func = function()
             ConsumableTrackerAddon:SetActiveConfig(entry.id)
             CloseDropDownMenus()
@@ -1699,7 +1691,7 @@ local function addProfileMenuButtons(level)
     manage.notCheckable = true
     manage.func = function()
         CloseDropDownMenus()
-        ConsumableTrackerAddon:ShowManageConfigsDialog()
+        ns.OpenProfilesPanel()
     end
     UIDropDownMenu_AddButton(manage, level)
 end
@@ -1712,11 +1704,6 @@ function ConsumableTrackerAddon:ShowSettingsDropdownMenu()
     local function InitMenu(_, level)
         if level == 2 and UIDROPDOWNMENU_MENU_VALUE == "profiles" then
             addProfileMenuButtons(level)
-            return
-        end
-        -- Level 3: a profile's spec-assignment submenu (MENU_VALUE is that profile's key).
-        if level == 3 then
-            addSpecMenuButtons(level, UIDROPDOWNMENU_MENU_VALUE)
             return
         end
         if level ~= 1 then
@@ -2331,6 +2318,7 @@ local function initConfig()
             version = currentConfigVersion,
             mainVisibility = "always",
             lockTracker = false,
+            autoSwitchSpecOnProfile = true,
             minimap = {
                 hide = false,
             },
@@ -2366,18 +2354,16 @@ function ConsumableTrackerAddon:PLAYER_REGEN_DISABLED()
         return
     end
 
-    -- Editing isn't allowed in combat; auto-exit edit mode. All edits (add/remove/reorder and
-    -- visibility) already persisted immediately, so nothing is lost. Both calls touch only
-    -- non-secure frames, so this is safe in combat.
+    -- Editing isn't allowed in combat; auto-exit edit mode.
     if editModeActive then
         editModeActive = false
         setBuffContainerSize()
         ConsumableTrackerAddon.refreshEditMode()
     end
 
-    -- Profiles can't be switched in combat, so close the manage window + config panels (loading a
-    -- profile in combat rebuilds secure frames and breaks things). Both are cheap no-ops if closed.
-    self:CloseManageConfigsDialog()
+    -- Profiles can't be switched in combat, so close the Settings panel + advanced config editor
+    -- (loading a profile in combat rebuilds secure frames and breaks things). Both are cheap
+    -- no-ops if closed; CloseConfigForCombat handles both surfaces.
     self:CloseConfigForCombat()
 
     pollEnchants()
@@ -2549,10 +2535,6 @@ end
 function ConsumableTrackerAddon:ToggleEditMode()
     if InCombatLockdown() then
         self:Print(L.ERR_EDIT_COMBAT)
-        return
-    end
-    if not editModeActive and self:IsManageDialogOpen() then
-        self:Print(L.ERR_PROFILE_DIALOG_OPEN)
         return
     end
     if not editModeActive and self:IsConfigOpen() then
@@ -2882,10 +2864,8 @@ function ConsumableTrackerAddon:ReloadActiveConfig()
     if self.frames and self.frames.profileLabel then
         ConsumableTrackerAddon.refreshProfileLabel()
     end
-    -- Keep the manage window's "current"/Select state in sync when the active config changes elsewhere.
-    if self.frames and self.frames.manageRefresh then
-        self.frames.manageRefresh()
-    end
+    -- Refresh any open Settings panels (the Profiles sub-category needs to re-render row state
+    -- when the active config changes from a different surface, e.g. the foldout dropdown).
     if ns.RefreshOptions then
         ns.RefreshOptions()
     end
@@ -2911,6 +2891,22 @@ function ConsumableTrackerAddon:SetActiveConfig(id)
         return
     end
     p.active = id
+
+    -- If this profile is bound to a spec that isn't the player's current spec, ask the client to
+    -- swap to it BEFORE ReloadActiveConfig (which rebuilds secure frames and can consume the
+    -- hardware-event context some clients require). Lazy-resolved via ns.isDualSpecAvailable so
+    -- late init (C_SpecializationInfo populating after OnEnable) doesn't lock the feature off.
+    -- Gated on the per-character "auto-switch" toggle (nil = default-on for new chars).
+    if ConsumableTrackerConfiguration.autoSwitchSpecOnProfile ~= false and ns.isDualSpecAvailable() then
+        local currentSpec = ns.specGet()
+        for spec, configId in pairs(p.specProfiles or {}) do
+            if configId == id and spec ~= currentSpec then
+                pcall(ns.specSet, spec)
+                break
+            end
+        end
+    end
+
     self:ReloadActiveConfig()
     self:Print(string.format(L.MSG_ACTIVE_PROFILE, getActiveProfile().name))
 end
@@ -3033,6 +3029,41 @@ function ConsumableTrackerAddon:OnInitialize()
     -- another. The in-addon dropdown manages the configs inside the active profile.
     ---@type AceDBObject
     self.db = LibStub("AceDB-3.0"):New("ConsumableTrackerProfiles", { profile = {} })
+
+    -- One-time per-character profile split. Earlier versions ended up with multiple characters
+    -- pointing at the same AceDB profile (typically "Default"), so editing on one would mirror
+    -- on the other. Bind each character to a unique key ("Name - Realm") + copy the previously
+    -- shared contents into the new per-char profile so no data is lost. Run BEFORE registering
+    -- the callbacks below — SetProfile/CopyProfile fire OnProfileChanged/OnProfileCopied which
+    -- would otherwise trigger ReloadActiveProfile -> LoadConfiguration before any frames exist.
+    -- Use the English class token (2nd return of UnitClass) so charKey stays stable across client
+    -- locale changes. Display-case it ("WARRIOR" -> "Warrior") for human-friendly profile names.
+    local _, classToken = UnitClass("player")
+    local className = classToken and (classToken:sub(1, 1) .. classToken:sub(2):lower()) or "?"
+    local charKey = (UnitName("player") or "?") .. " - " .. className .. " - " .. (GetRealmName() or "?")
+    if self.db:GetCurrentProfile() ~= charKey then
+        local previous = self.db:GetCurrentProfile()
+        self.db:SetProfile(charKey)
+        if previous and previous ~= charKey then
+            self.db:CopyProfile(previous, true)
+            -- Drop the source profile if no other character is still bound to it. This cleans up
+            -- the leftover shared profile (e.g. "Default") once every alt has run the migration.
+            local sv = _G.ConsumableTrackerProfiles
+            local referenced = false
+            if sv and sv.profileKeys then
+                for k, v in pairs(sv.profileKeys) do
+                    if v == previous and k ~= charKey then
+                        referenced = true
+                        break
+                    end
+                end
+            end
+            if not referenced then
+                self.db:DeleteProfile(previous, true)
+            end
+        end
+    end
+
     self.db.RegisterCallback(self, "OnProfileChanged", "ReloadActiveProfile")
     self.db.RegisterCallback(self, "OnProfileCopied", "ReloadActiveProfile")
     self.db.RegisterCallback(self, "OnProfileReset", "ReloadActiveProfile")
@@ -3147,16 +3178,22 @@ function ConsumableTrackerAddon:OnEnable()
     pcall(self.RegisterEvent, self, "ACTIVE_TALENT_GROUP_CHANGED")
     self:RegisterChatCommand("consumabletracker", "SlashCommand")
     self:RegisterChatCommand("ct", "SlashCommand")
+
+    -- Resolve the spec API once. The setter/getter names differ across clients (Classic Era HC,
+    -- TBC/Wrath, Retail) but they all share a (spec:integer) signature where 1 = primary, 2 =
+    -- secondary. Whichever resolves first wins; subsequent code calls ns.specSet / ns.specGet
+    -- without caring which client it's on. ns.dualSpecAvailable is true only when both getter +
+    -- setter resolved AND the player actually has more than one talent group available.
 end
 
 -- The active talent group (spec) changed: switch to the config bound to it, if one is assigned and
 -- still exists. SetActiveConfig defers its secure rebuild in combat (see init).
 function ConsumableTrackerAddon:ACTIVE_TALENT_GROUP_CHANGED()
-    if type(GetActiveTalentGroup) ~= "function" then
+    if not ns.specGet then
         return
     end
     local p = self.db.profile
-    local id = p.specProfiles[GetActiveTalentGroup()]
+    local id = p.specProfiles[ns.specGet()]
     if id and id ~= p.active and entryById(id) then
         self:SetActiveConfig(id)
     end
@@ -3218,7 +3255,7 @@ function ConsumableTrackerAddon:SlashCommand(msg)
     elseif msg == "config" then
         ConsumableTrackerAddon:OpenSettings()
     elseif msg == "profiles" then
-        ConsumableTrackerAddon:ShowManageConfigsDialog()
+        ns.OpenProfilesPanel()
     else
         self:PrintHelp()
     end

@@ -8,6 +8,7 @@
 ## LoadSavedVariablesFirst 1
 ## SavedVariablesPerCharacter: ConsumableTrackerWindowPosition,ConsumableTrackerConfiguration,ConsumableTrackerAddonProtections
 ## SavedVariables: ConsumableTrackerProfiles
+## OptionalDeps: ElvUI
 
 Libs\LibStub\LibStub.lua
 Libs\CallbackHandler-1.0\CallbackHandler-1.0.xml
@@ -31,7 +32,6 @@ undoEditBox.lua
 pure.lua
 validator.lua
 core.lua
-manageProfiles.lua
 options.lua
 protections.lua
 settings.lua

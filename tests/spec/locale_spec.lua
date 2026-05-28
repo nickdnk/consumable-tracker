@@ -46,7 +46,6 @@ end
 -- Source files that consume the locale (TOC modules, minus the locale files themselves).
 local SOURCE_FILES = {
     "core.lua",
-    "manageProfiles.lua",
     "options.lua",
     "pure.lua",
     "validator.lua",
