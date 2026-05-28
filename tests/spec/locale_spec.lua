@@ -47,6 +47,7 @@ end
 local SOURCE_FILES = {
     "core.lua",
     "manageProfiles.lua",
+    "options.lua",
     "pure.lua",
     "validator.lua",
     "defaults.lua",

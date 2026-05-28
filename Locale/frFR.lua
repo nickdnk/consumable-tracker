@@ -1,3 +1,8 @@
+local _, ns = ...
+ns = ns or {}
+ns.translators = ns.translators or {}
+ns.translators[#ns.translators + 1] = { langKey = "LANG_FRENCH", names = "Lynel", realm = "Nek'Rosh" }
+
 local L = LibStub("AceLocale-3.0"):NewLocale("ConsumableTracker", "frFR")
 if not L then
     return
@@ -55,7 +60,6 @@ L.ERR_COLLAPSE_COMBAT = "Impossible de réduire en combat."
 L.ERR_EDIT_COMBAT = "Impossible de basculer en mode édition en combat."
 L.ERR_CONFIG_OPEN_EDIT = "Fermez la fenêtre de configuration avant d'entrer en mode édition."
 L.ERR_PROFILE_DIALOG_OPEN = "Fermez d'abord la fenêtre des profils."
-L.ERR_UPDATE_COMBAT = "Impossible de mettre à jour la configuration en combat."
 L.ERR_RESET_COMBAT = "Impossible de réinitialiser la configuration en combat."
 L.ERR_SHOWHIDE_COMBAT = "Impossible d'afficher ou masquer en combat."
 L.ERR_PROFILE_EXISTS = "Un profil nommé '%s' existe déjà."
@@ -100,8 +104,22 @@ L.CFG_VALID_ONE = "Configuration valide. %d buff suivi."
 L.CFG_VALID_MANY = "Configuration valide. %d buffs suivis."
 L.CFG_SAVE_COMBAT = "La configuration ne peut pas être enregistrée en combat."
 
-L.OPT_GENERAL = "Réglages généraux"
-L.OPT_HDR_VISDISPLAY = "Visibilité et affichage"
+L.OPT_GENERAL = "Général"
+L.VAL_PROTMODE_AUTO = "Automatique"
+L.VAL_PROTMODE_AMOUNT = "Quantité"
+L.VAL_PROTMODE_BOTH = "Les deux"
+L.VAL_CHAN_MASTER = "Master"
+L.VAL_CHAN_SFX = "Effets sonores"
+L.VAL_CHAN_MUSIC = "Musique"
+L.VAL_CHAN_AMBIENCE = "Ambiance"
+L.VAL_CHAN_DIALOG = "Dialogue"
+L.OPT_VERSION = "Version :"
+L.OPT_AUTHORS = "Auteurs :"
+L.OPT_TRANSLATIONS_HEADER = "Traductions fournies par"
+L.LANG_FRENCH = "Français"
+L.LANG_GERMAN = "Allemand"
+L.OPT_ABOUT_DESC =
+    "ConsumableTracker surveille vos buffs actifs, consommables et enchantements d'arme et vous avertit lorsqu'ils manquent ou sont sur le point d'expirer. Activez le mode édition pour glisser des objets ou des sorts sur le tracker ; utilisez les sous-catégories à gauche pour configurer l'apparence et les alertes."
 L.OPT_VISIBILITY_NAME = "Visibilité"
 L.OPT_VISIBILITY_DESC =
     "Quand afficher l'addon. S'il est masqué, les alertes ne se déclenchent pas non plus.\n\nTapez '/ct show' pour réafficher l'addon sans être en groupe.\n\nTapez '/ct settings' pour ouvrir les réglages."
@@ -115,8 +133,6 @@ L.OPT_HIDEACTIVE_DESC =
     "Masque les barres des buffs que vous avez déjà et qui sont au-dessus de leur seuil d'alerte. Ces barres ne s'affichent ni ne se masquent pendant le combat ; elles s'actualisent à la sortie du combat."
 L.OPT_LOCK_NAME = "Verrouiller la fenêtre"
 L.OPT_LOCK_DESC = "Empêche de déplacer ou redimensionner la fenêtre."
-L.OPT_KEYBIND_NAME = "Raccourci clavier pour réduire"
-L.OPT_KEYBIND_DESC = "Définit un raccourci pour réduire/développer le conteneur de buffs. Impossible en combat."
 L.OPT_SHOWIDS_NAME = "Afficher les ID et le rang du sort dans l'infobulle"
 L.OPT_SHOWIDS_DESC = "Ajoute à l'infobulle de survol les ID d'objets et de sorts, ainsi que le rang du sort."
 L.OPT_HDR_SIZE = "Taille et ancrages"
@@ -154,7 +170,6 @@ L.OPT_PROTWARN_DESC =
 L.OPT_DURWARN_NAME = "Seuil d'alerte de durée"
 L.OPT_DURWARN_DESC =
     "Le seuil, en secondes restantes, à partir duquel une ligne devient jaune et émet éventuellement un son ou une alerte texte. 0 pour désactiver. Écrasable pour chaque buff individuellement via la propriété 'warning' dans la configuration avancée."
-L.OPT_WARNCOLOR_NAME = "Couleur d'alerte"
 L.OPT_SOUNDS = "Sons"
 L.OPT_PLAYSOUND_NAME = "Jouer le son d'alerte"
 L.OPT_PLAYSOUND_DESC = "Joue un son quand un buff franchit son seuil d'alerte."

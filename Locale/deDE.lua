@@ -1,3 +1,11 @@
+-- Register the German translator credit before the locale guard so it accumulates regardless of
+-- the active client locale. The L key in langKey is resolved against the *active* locale at display
+-- time, so the language name renders in whatever language the user is currently running.
+local _, ns = ...
+ns = ns or {}
+ns.translators = ns.translators or {}
+ns.translators[#ns.translators + 1] = { langKey = "LANG_GERMAN", names = "Snihi & Sethis", realm = "Nek'Rosh" }
+
 local L = LibStub("AceLocale-3.0"):NewLocale("ConsumableTracker", "deDE")
 if not L then
     return
@@ -55,7 +63,6 @@ L.ERR_COLLAPSE_COMBAT = "Einklappen ist im Kampf nicht möglich."
 L.ERR_EDIT_COMBAT = "Bearbeitungsmodus kann im Kampf nicht umgeschaltet werden."
 L.ERR_CONFIG_OPEN_EDIT = "Schließe das Konfigurationsfenster, bevor du den Bearbeitungsmodus aktivierst."
 L.ERR_PROFILE_DIALOG_OPEN = "Schließe zuerst das Profilfenster."
-L.ERR_UPDATE_COMBAT = "Konfiguration kann im Kampf nicht aktualisiert werden."
 L.ERR_RESET_COMBAT = "Konfiguration kann im Kampf nicht zurückgesetzt werden."
 L.ERR_SHOWHIDE_COMBAT = "Ein-/Ausblenden ist im Kampf nicht möglich."
 L.ERR_PROFILE_EXISTS = "Ein Profil namens '%s' existiert bereits."
@@ -100,8 +107,22 @@ L.CFG_VALID_ONE = "Konfiguration ist gültig. Verfolge %d Buff."
 L.CFG_VALID_MANY = "Konfiguration ist gültig. Verfolge %d Buffs."
 L.CFG_SAVE_COMBAT = "Konfiguration kann im Kampf nicht gespeichert werden."
 
-L.OPT_GENERAL = "Allgemeine Einstellungen"
-L.OPT_HDR_VISDISPLAY = "Sichtbarkeit & Anzeige"
+L.OPT_GENERAL = "Allgemein"
+L.VAL_PROTMODE_AUTO = "Automatisch"
+L.VAL_PROTMODE_AMOUNT = "Menge"
+L.VAL_PROTMODE_BOTH = "Beides"
+L.VAL_CHAN_MASTER = "Master"
+L.VAL_CHAN_SFX = "Soundeffekte"
+L.VAL_CHAN_MUSIC = "Musik"
+L.VAL_CHAN_AMBIENCE = "Umgebung"
+L.VAL_CHAN_DIALOG = "Dialog"
+L.OPT_VERSION = "Version:"
+L.OPT_AUTHORS = "Autoren:"
+L.OPT_TRANSLATIONS_HEADER = "Übersetzungen von"
+L.LANG_FRENCH = "Französisch"
+L.LANG_GERMAN = "Deutsch"
+L.OPT_ABOUT_DESC =
+    "ConsumableTracker überwacht aktive Buffs, Verbrauchsgegenstände und Waffenverzauberungen und warnt, wenn sie fehlen oder bald ablaufen. Im Bearbeitungsmodus kannst du Gegenstände oder Zauber auf den Tracker ziehen; nutze die Unterkategorien links, um Aussehen und Warnungen einzustellen."
 L.OPT_VISIBILITY_NAME = "Sichtbarkeit"
 L.OPT_VISIBILITY_DESC =
     "Wann das Addon angezeigt wird. Ist das Addon ausgeblendet, werden auch keine Warnungen ausgelöst.\n\nGib '/ct show' ein, um das Addon ohne Gruppe wieder anzuzeigen.\n\nGib '/ct settings' ein, um die Einstellungen zu öffnen."
@@ -115,8 +136,6 @@ L.OPT_HIDEACTIVE_DESC =
     "Blendet Leisten für Buffs aus, die du bereits hast und die über ihrer Warnschwelle liegen. Diese Leisten werden im Kampf nicht ein- oder ausgeblendet; sie werden nach dem Kampf aktualisiert."
 L.OPT_LOCK_NAME = "Fenster sperren"
 L.OPT_LOCK_DESC = "Verhindert das Verschieben oder Verändern der Fenstergröße."
-L.OPT_KEYBIND_NAME = "Tastenbelegung zum Einklappen"
-L.OPT_KEYBIND_DESC = "Legt eine Taste zum Ein-/Ausklappen des Buff-Behälters fest. Dies ist im Kampf nicht möglich."
 L.OPT_SHOWIDS_NAME = "IDs & Zauberrang im Tooltip anzeigen"
 L.OPT_SHOWIDS_DESC = "Fügt dem Spiel-Tooltip beim Überfahren Gegenstands- und Zauber-IDs sowie den Zauberrang hinzu."
 L.OPT_HDR_SIZE = "Größe & Verankerung"
@@ -154,7 +173,6 @@ L.OPT_PROTWARN_DESC =
 L.OPT_DURWARN_NAME = "Warnschwelle für Dauer"
 L.OPT_DURWARN_DESC =
     "Die Schwelle in verbleibenden Sekunden, ab der eine Zeile gelb gefärbt und optional ein Ton oder eine Textwarnung ausgegeben wird. 0 deaktiviert dies. Pro Buff über die Eigenschaft 'warning' in der Konfiguration überschreibbar."
-L.OPT_WARNCOLOR_NAME = "Warnfarbe"
 L.OPT_SOUNDS = "Töne"
 L.OPT_PLAYSOUND_NAME = "Warnton abspielen"
 L.OPT_PLAYSOUND_DESC = "Spielt einen Ton, wenn ein Buff seine Warnschwelle überschreitet."

@@ -51,6 +51,15 @@
 ---@field SetBackdropColor fun(self:Frame, r:number, g:number, b:number, a:number?)
 ---@field SetBackdropBorderColor fun(self:Frame, r:number, g:number, b:number, a:number?)
 ---@field SetShown fun(self:Frame, shown:boolean)
+---@field SetHitRectInsets fun(self:Frame, left:number, right:number, top:number, bottom:number)
+---@field SetMovable fun(self:Frame, movable:boolean)
+---@field SetClampedToScreen fun(self:Frame, clamp:boolean)
+---@field SetToplevel fun(self:Frame, top:boolean)
+---@field SetPropagateKeyboardInput fun(self:Frame, propagate:boolean)
+---@field EnableKeyboard fun(self:Frame, enable:boolean)
+---@field RegisterForDrag fun(self:Frame, ...)
+---@field StartMoving fun(self:Frame)
+---@field StopMovingOrSizing fun(self:Frame)
 
 ---@class Button : Frame
 ---@field SetText fun(self:Button, text:string)
@@ -65,12 +74,29 @@
 ---@class CheckButton : Button
 ---@field SetChecked fun(self:CheckButton, checked:boolean)
 ---@field GetChecked fun(self:CheckButton):boolean
+---@field text FontString  @label region added by UICheckButtonTemplate
 
 ---@class StatusBar : Frame
 ---@field SetMinMaxValues fun(self:StatusBar, min:number, max:number)
 ---@field SetValue fun(self:StatusBar, value:number)
 ---@field SetStatusBarTexture fun(self:StatusBar, texture:string|Texture)
 ---@field SetStatusBarColor fun(self:StatusBar, r:number, g:number, b:number, a:number?)
+
+--- Slider widget. The three FontString fields (Low/High/Text) are added by OptionsSliderTemplate;
+--- they are nil on a bare Slider.
+---@class Slider : Frame
+---@field SetMinMaxValues fun(self:Slider, min:number, max:number)
+---@field GetMinMaxValues fun(self:Slider):number, number
+---@field SetValue fun(self:Slider, value:number)
+---@field GetValue fun(self:Slider):number
+---@field SetValueStep fun(self:Slider, step:number)
+---@field GetValueStep fun(self:Slider):number
+---@field SetObeyStepOnDrag fun(self:Slider, obey:boolean)
+---@field SetOrientation fun(self:Slider, orientation:'HORIZONTAL'|'VERTICAL')
+---@field GetOrientation fun(self:Slider):'HORIZONTAL'|'VERTICAL'
+---@field Low FontString?   @below-left min label (OptionsSliderTemplate)
+---@field High FontString?  @below-right max label (OptionsSliderTemplate)
+---@field Text FontString?  @above-center title label (OptionsSliderTemplate)
 
 ---@class EditBox : Frame
 ---@field SetText fun(self:EditBox, text:string)
@@ -405,6 +431,78 @@ function UIDropDownMenu_SetText(frame, text) end
 ---@param frame Frame
 ---@param value any
 function UIDropDownMenu_SetSelectedValue(frame, value) end
+
+---@param frame Frame
+function UIDropDownMenu_EnableDropDown(frame) end
+
+---@param frame Frame
+function UIDropDownMenu_DisableDropDown(frame) end
+
+---@param frame Frame
+function HideUIPanel(frame) end
+
+-- Legacy InterfaceOptions API. Pre-dates the modern Settings.* canvas registration.
+---@param frame Frame
+function InterfaceOptions_AddCategory(frame) end
+
+-- Bliz quirk: typically needs to be called twice (per warcraft.wiki.gg's well-known note) when the
+-- category was added in the current session.
+---@param panel Frame|string
+function InterfaceOptionsFrame_OpenToCategory(panel) end
+
+-- Modern Settings API category handle. Returned by Settings.RegisterCanvas[Sub]Category.
+---@class SettingsCategory
+---@field ID integer|string                  @raw category id (older versions expose it as a field)
+---@field GetID fun(self:SettingsCategory):integer|string
+---@field GetName fun(self:SettingsCategory):string
+---@field SetParentCategory fun(self:SettingsCategory, parent:SettingsCategory)
+---@field GetParentCategory fun(self:SettingsCategory):SettingsCategory?
+
+-- Modern Settings API (Retail 10.0+, Classic Era 1.15+). Replaces the legacy InterfaceOptions panel.
+---@class Settings
+---@field RegisterCanvasLayoutCategory fun(frame:Frame, name:string):SettingsCategory
+---@field RegisterCanvasLayoutSubcategory fun(parent:SettingsCategory, frame:Frame, name:string):SettingsCategory
+---@field RegisterAddOnCategory fun(category:SettingsCategory)
+---@field OpenToCategory fun(category:SettingsCategory|integer|string, scrollToElementName:string?):boolean, (integer|string)?
+---@field GetCategory fun(categoryID:integer|string):SettingsCategory?
+-- Sentinel SettingsCategory used as the stub return so static analysis doesn't fail on the nominal
+-- non-optional return type (the stub bodies are never actually executed under busted).
+---@type SettingsCategory
+local _settingsCategoryStub = setmetatable({
+    ID = 0,
+    GetID = function()
+        return 0
+    end,
+    GetName = function()
+        return ""
+    end,
+    SetParentCategory = function() end,
+    GetParentCategory = function()
+        return nil
+    end,
+}, {})
+
+Settings = {
+    RegisterCanvasLayoutCategory = function(_frame, _name)
+        return _settingsCategoryStub
+    end,
+    RegisterCanvasLayoutSubcategory = function(_parent, _frame, _name)
+        return _settingsCategoryStub
+    end,
+    RegisterAddOnCategory = function(_category) end,
+    OpenToCategory = function(_category, _scrollTo)
+        return true, nil
+    end,
+    GetCategory = function(_id)
+        return _settingsCategoryStub
+    end,
+}
+
+---@type Frame
+SettingsPanel = nil
+
+---@type Frame
+InterfaceOptionsFrame = nil
 
 ---@param which string
 function StaticPopup_Show(which) end
