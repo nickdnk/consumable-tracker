@@ -96,7 +96,7 @@ local function closeSettings(save)
             return
         end
         if configurationToSave then
-            ns.setActiveBuffs(configurationToSave)
+            ns.setTrackedBuffs(configurationToSave)
         end
         ConsumableTrackerAddon:LoadConfiguration(rowsToLoad)
     end
@@ -226,8 +226,12 @@ function ConsumableTrackerAddon:OpenSettings()
     divider:SetHeight(2)
     divider:SetVertexColor(0.2, 0.2, 0.2, 0.5)
 
-    local scrollContainer =
-        ns.CreateUndoEditBox(mainConfigPanel, divider, mainConfigPanel, utils.PrettyPrintTable(ns.activeBuffs() or {}))
+    local scrollContainer = ns.CreateUndoEditBox(
+        mainConfigPanel,
+        divider,
+        mainConfigPanel,
+        utils.PrettyPrintTable(ns.getTrackedBuffs() or {})
+    )
 
     local configurationLabel = mainConfigPanel:CreateFontString(nil, "OVERLAY")
     configurationLabel:SetFont(utils.NotoSans, 10)

@@ -28,8 +28,7 @@ local utils = ns.utils
 ---@field nextId integer @counter for the next config id
 ---@field profiles CTProfileEntry[] @configs in display order
 ---@field specProfiles table<integer, integer> @talent group (1=primary, 2=secondary) -> config id
----@field configs table<string, BuffConfig[]>? @deprecated name-keyed map; migrated to `profiles`
----@field trackedBuffs BuffConfig[]? @deprecated pre-named-configs single buff list; migrated to `profiles`
+---@field trackedBuffs BuffConfig[]? @deprecated legacy v1 single buff list; folded into a profile by the 1.x migration
 
 ---@class AceDBObject
 ---@field profile CTProfile
@@ -42,10 +41,10 @@ local utils = ns.utils
 ---@field GetCurrentProfile fun(self: AceDBObject): string
 ---@field RegisterCallback fun(target: any, event: string, method: string|function)
 
--- The active config entry. Falls back to the first config (EnsureProfileShape guarantees ≥1 and a
--- valid active id, so this is non-nil in practice).
+-- The active profile entry. Falls back to the first profile if `active` doesn't match one (init +
+-- migration guarantee ≥1 profile, so this is non-nil in practice).
 ---@return CTProfileEntry
-local function activeEntry()
+local function getActiveProfile()
     local p = ConsumableTrackerAddon.db.profile
     for _, e in ipairs(p.profiles) do
         if e.id == p.active then
@@ -55,19 +54,23 @@ local function activeEntry()
     return p.profiles[1]
 end
 
+-- The active profile's configured tracked-buff list (what the user set up to track), NOT the buffs
+-- currently applied to the character.
 ---@return BuffConfig[]
-local function activeBuffs()
-    return activeEntry().buffs
+local function getTrackedBuffs()
+    return getActiveProfile().buffs
 end
 
 ---@param buffs BuffConfig[]
-local function setActiveBuffs(buffs)
-    activeEntry().buffs = buffs
+local function setTrackedBuffs(buffs)
+    getActiveProfile().buffs = buffs
 end
 
--- Exposed for settings.lua (the advanced editor reads/writes the active config's buff list).
-ns.activeBuffs = activeBuffs
-ns.setActiveBuffs = setActiveBuffs
+-- Exposed for settings.lua (the advanced editor reads/writes the active profile's buff list) and
+-- manageProfiles.lua (status bar shows the active profile's name).
+ns.getTrackedBuffs = getTrackedBuffs
+ns.setTrackedBuffs = setTrackedBuffs
+ns.getActiveProfile = getActiveProfile
 
 ---@class ConsumableTrackerAddon : AceAddon-3.0,AceEvent-3.0,AceConsole-3.0
 ---@field addonState ConsumableTrackerState
@@ -78,7 +81,7 @@ ConsumableTrackerAddon = LibStub("AceAddon-3.0"):NewAddon("ConsumableTracker", "
 
 local spacing = 1 -- space between rows
 local durationWidth = 32 -- minimum width of the container holding the time remaining text
-local currentConfigVersion = 8 -- for migration purposes, we update this when changing the saved variables
+local currentConfigVersion = 9 -- for migration purposes, we update this when changing the saved variables
 
 --- This keeps track of the current state of the loaded configuration.
 ---@class ConsumableTrackerState
@@ -189,8 +192,9 @@ end
 ---@field minimizeButtonTexture Texture
 ---@field resizeButton Button
 ---@field headerRow Frame
----@field profileButton ProfileButton
+---@field profileLabel ProfileLabel
 ---@field manageWidget table? @AceGUI Frame widget for the manage-profiles dialog (nil when closed)
+---@field manageRefresh function? @re-renders the manage dialog's rows; set while it's open
 
 ---@class CurrentConfiguration
 ---@field alarmSound string
@@ -1361,14 +1365,14 @@ function ConsumableTrackerAddon:updateState(row, state)
 end
 
 -- Update the header profile button label to the active profile name.
-local function refreshProfileButton()
-    local btn = ConsumableTrackerAddon.frames and ConsumableTrackerAddon.frames.profileButton
+local function refreshProfileLabel()
+    local btn = ConsumableTrackerAddon.frames and ConsumableTrackerAddon.frames.profileLabel
     if not btn then
         return
     end
-    btn.text:SetText(activeEntry().name)
+    btn.text:SetText(getActiveProfile().name)
 end
-ConsumableTrackerAddon.refreshProfileButton = refreshProfileButton
+ConsumableTrackerAddon.refreshProfileLabel = refreshProfileLabel
 
 local function reanchorMainContainer()
     local mainConsumablesContainer = ConsumableTrackerAddon.frames.mainConsumablesContainer
@@ -1457,23 +1461,23 @@ local function buildMainContainers()
     -- Display only; switching lives in the config dropdown's Profiles submenu. Bounded by the button
     -- cluster and clipped, with word-wrap off so a long profile name truncates with an ellipsis —
     -- the buttons keep their space when the container is narrowed.
-    ---@class ProfileButton : Frame
+    ---@class ProfileLabel : Frame
     ---@field text FontString
-    local profileButton = CreateFrame("Frame", nil, headerRow)
-    profileButton:SetPoint("LEFT", 4, 0)
-    profileButton:SetPoint("TOP")
-    profileButton:SetPoint("BOTTOM")
-    profileButton:SetPoint("RIGHT", buttonFrame, "LEFT", -4, 0)
-    profileButton:SetClipsChildren(true)
-    profileButton:EnableMouse(false)
-    local profileText = profileButton:CreateFontString(nil, "OVERLAY")
+    local profileLabel = CreateFrame("Frame", nil, headerRow)
+    profileLabel:SetPoint("LEFT", 4, 0)
+    profileLabel:SetPoint("TOP")
+    profileLabel:SetPoint("BOTTOM")
+    profileLabel:SetPoint("RIGHT", buttonFrame, "LEFT", -4, 0)
+    profileLabel:SetClipsChildren(true)
+    profileLabel:EnableMouse(false)
+    local profileText = profileLabel:CreateFontString(nil, "OVERLAY")
     profileText:SetPoint("LEFT", 0, 0)
     profileText:SetPoint("RIGHT", 0, 0)
     profileText:SetFont(utils.NotoSans, 8)
     profileText:SetTextColor(0.6, 0.8, 1)
     profileText:SetJustifyH("LEFT")
     profileText:SetWordWrap(false)
-    profileButton.text = profileText
+    profileLabel.text = profileText
 
     local settingsBtn = CreateFrame("Button", nil, buttonFrame)
     settingsBtn:SetSize(15, 15)
@@ -1632,7 +1636,7 @@ local function buildMainContainers()
         editButtonTexture = editTexture,
         editGlow = editGlow,
         editGlowAnim = editGlowAnim,
-        profileButton = profileButton,
+        profileLabel = profileLabel,
     }
 end
 
@@ -2212,7 +2216,7 @@ local MAX_INIT_RETRIES = 5
 ---@return string? errorDescription
 local function init(ignoreItemError, retriesLeft)
     retriesLeft = retriesLeft or MAX_INIT_RETRIES
-    local loadResult, configuration, errorDescription = ns.Validator.Validate(ignoreItemError, activeBuffs())
+    local loadResult, configuration, errorDescription = ns.Validator.Validate(ignoreItemError, getTrackedBuffs())
 
     if InCombatLockdown() then
         ConsumableTrackerAddon.addonState.initAfterCombatEnds = true
@@ -2248,7 +2252,7 @@ local function initConfig()
         local loadedConfigVersion = (ConsumableTrackerConfiguration.version or 1)
 
         if loadedConfigVersion < 2 then
-            for _, k in ipairs(activeBuffs()) do
+            for _, k in ipairs(getTrackedBuffs()) do
                 if k.enchant == "mainhand" then
                     k.slot = "mainhand"
                 elseif k.enchant == "offhand" then
@@ -2303,6 +2307,12 @@ local function initConfig()
         if loadedConfigVersion < 8 then
             if ConsumableTrackerConfiguration.lockTracker == nil then
                 ConsumableTrackerConfiguration.lockTracker = false
+            end
+        end
+        if loadedConfigVersion < 9 then
+            -- Fold-out icon min raised to 18; bump anything stored below it.
+            if ConsumableTrackerConfiguration.itemIconSize and ConsumableTrackerConfiguration.itemIconSize < 18 then
+                ConsumableTrackerConfiguration.itemIconSize = 18
             end
         end
         ConsumableTrackerConfiguration.version = currentConfigVersion
@@ -2536,263 +2546,6 @@ local function reopenRowFoldout(rowIndex)
     end
 end
 
----@return boolean
-function ConsumableTrackerAddon:IsManageDialogOpen()
-    return self.frames ~= nil and self.frames.manageWidget ~= nil
-end
-
--- Release the AceGUI manage-profiles dialog if open. Safe to call repeatedly (clears the ref first).
-function ConsumableTrackerAddon:CloseManageConfigsDialog()
-    local widget = self.frames and self.frames.manageWidget
-    if widget then
-        self.frames.manageWidget = nil
-        LibStub("AceGUI-3.0"):Release(widget)
-    end
-end
-
--- Seed used when creating a profile from the manage window: "copy" = current profile's buffs,
--- "defaults" = class defaults, "blank" = empty.
-local DEFAULT_PROFILE_SEED = "copy"
-
--- AceGUI manage-profiles window: a create section (name + seed + create) on top, then a scrollable
--- list of profiles each with rename (edit box, enter to apply) + delete (disabled at one profile).
--- Cross-character copying is separate (AceDBOptions profiles tab). Combat closes it.
-function ConsumableTrackerAddon:ShowManageConfigsDialog()
-    if InCombatLockdown() then
-        self:Print(L.ERR_SWITCH_PROFILE_COMBAT)
-        return
-    end
-    if self.frames.manageWidget then
-        return
-    end
-    if self:IsEditModeActive() then
-        self:ToggleEditMode()
-    end
-    local AceGUI = LibStub("AceGUI-3.0")
-    local frame = AceGUI:Create("Frame")
-    frame:SetTitle(L.MANAGE_PROFILES)
-    frame:SetLayout("Fill") -- the scroll fills the window; create + header + rows live inside it
-    frame:SetWidth(520)
-    frame:SetHeight(440)
-    -- Clamp how far the window can be resized (width and height). SetResizeBounds on newer clients,
-    -- SetMinResize/SetMaxResize on Classic/TBC.
-    local f = frame.frame
-    if f.SetResizeBounds then
-        f:SetResizeBounds(560, 380, 700, 700)
-    else
-        f:SetMinResize(560, 380)
-        f:SetMaxResize(700, 700)
-    end
-    self.frames.manageWidget = frame
-    frame:SetCallback("OnClose", function()
-        ConsumableTrackerAddon:CloseManageConfigsDialog()
-    end)
-    -- ESC closes the window (consume ESC, let other keys through for the edit boxes).
-    f:EnableKeyboard(true)
-    f:SetScript("OnKeyDown", function(self, key)
-        if key == "ESCAPE" then
-            self:SetPropagateKeyboardInput(false)
-            ConsumableTrackerAddon:CloseManageConfigsDialog()
-        else
-            self:SetPropagateKeyboardInput(true)
-        end
-    end)
-
-    local specMenu = type(GetActiveTalentGroup) == "function"
-    local selectedSeed = DEFAULT_PROFILE_SEED
-    -- Row callbacks call rebuildRows() to re-render after a change. Forward-declared so the create
-    -- section's callbacks can reference it.
-    local rebuildRows
-
-    -- The ScrollFrame must be the Fill child of the frame to lay out its contents; everything
-    -- (create section, header, rows) goes inside it.
-    local scroll = AceGUI:Create("ScrollFrame")
-    scroll:SetLayout("List")
-    frame:AddChild(scroll)
-
-    local function headerLabel(parent, text, width)
-        local lbl = AceGUI:Create("Label")
-        lbl:SetText(text)
-        lbl:SetWidth(width)
-        lbl:SetColor(1, 0.82, 0)
-        parent:AddChild(lbl)
-    end
-
-    -- A P/S spec toggle: checked = this profile is bound to that spec. Toggling reassigns (one profile
-    -- per spec, one spec per profile), so the rows are rebuilt to reflect it.
-    local function specToggle(row, spec, label, tooltip, id)
-        local toggle = AceGUI:Create("CheckBox")
-        toggle:SetLabel(label)
-        toggle:SetWidth(44)
-        toggle:SetValue(ConsumableTrackerAddon.db.profile.specProfiles[spec] == id)
-        toggle:SetCallback("OnValueChanged", function()
-            PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON)
-            ConsumableTrackerAddon:AssignSpecProfile(spec, id)
-            rebuildRows()
-        end)
-        toggle:SetCallback("OnEnter", function(widget)
-            GameTooltip:SetOwner(widget.frame, "ANCHOR_RIGHT")
-            GameTooltip:SetText(tooltip)
-            GameTooltip:Show()
-        end)
-        toggle:SetCallback("OnLeave", GameTooltip_Hide)
-        row:AddChild(toggle)
-    end
-
-    -- Small reorder arrow. AceGUI's Icon anchors its image to the top and reserves a label strip,
-    -- which leaves dead space in the hitbox; we recenter the image and drop the label so the clickable
-    -- box matches the texture. Built-in hover highlight; desaturated + no-op at the clamp ends.
-    local function arrow(parent, texture, enabled, delta, id)
-        local icon = AceGUI:Create("Icon")
-        icon:SetImageSize(16, 16)
-        icon:SetWidth(16)
-        icon:SetHeight(16)
-        icon:SetImage(texture)
-        icon.label:SetText("")
-        icon.label:SetHeight(0)
-        icon.image:ClearAllPoints()
-        icon.image:SetPoint("CENTER")
-        icon.image:SetDesaturated(not enabled)
-        icon:SetCallback("OnClick", function()
-            if enabled then
-                PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON)
-                ConsumableTrackerAddon:MoveConfig(id, delta)
-                rebuildRows()
-            end
-        end)
-        parent:AddChild(icon)
-    end
-
-    -- Re-render the scroll: create section, column headers, then a row per profile.
-    local function buildRows()
-        scroll:ReleaseChildren()
-        local p = ConsumableTrackerAddon.db.profile
-        local count = #p.profiles
-        local canDelete = count > 1
-        -- Put the AceGUI status bar (bottom strip, left of the close button) to use.
-        frame:SetStatusText(string.format(L.CURRENT_PROFILE, activeEntry().name) .. string.format("  (%d)", count))
-
-        -- Create section.
-        local create = AceGUI:Create("InlineGroup")
-        create:SetTitle(L.NEW_PROFILE)
-        create:SetFullWidth(true)
-        create:SetLayout("Flow")
-        scroll:AddChild(create)
-
-        local nameBox = AceGUI:Create("EditBox")
-        nameBox:SetLabel(L.NEW_PROFILE_PROMPT)
-        nameBox:SetWidth(220)
-        nameBox:DisableButton(true)
-        nameBox:SetMaxLetters(64)
-        create:AddChild(nameBox)
-
-        local seedDropdown = AceGUI:Create("Dropdown")
-        seedDropdown:SetLabel(L.SEED_LABEL)
-        seedDropdown:SetWidth(200)
-        seedDropdown:SetList({ copy = L.SEED_COPY, defaults = L.SEED_DEFAULTS, blank = L.SEED_BLANK }, {
-            "copy",
-            "defaults",
-            "blank",
-        })
-        seedDropdown:SetValue(selectedSeed)
-        seedDropdown:SetCallback("OnValueChanged", function(_, _, value)
-            selectedSeed = value
-        end)
-        create:AddChild(seedDropdown)
-
-        local function submitCreate()
-            local name = nameBox:GetText()
-            name = name and name:gsub("^%s+", ""):gsub("%s+$", "") or ""
-            if name ~= "" then
-                PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON)
-                ConsumableTrackerAddon:CreateConfig(name, selectedSeed)
-                rebuildRows()
-            end
-        end
-        nameBox:SetCallback("OnEnterPressed", submitCreate)
-
-        local createBtn = AceGUI:Create("Button")
-        createBtn:SetText(ACCEPT)
-        createBtn:SetWidth(120)
-        createBtn:SetCallback("OnClick", submitCreate)
-        create:AddChild(createBtn)
-
-        -- Column headers (widths match the row widgets).
-        local header = AceGUI:Create("SimpleGroup")
-        header:SetFullWidth(true)
-        header:SetLayout("Flow")
-        headerLabel(header, L.SELECT, 90)
-        headerLabel(header, L.COL_NAME, 160)
-        if specMenu then
-            headerLabel(header, "P", 44)
-            headerLabel(header, "S", 44)
-        end
-        headerLabel(header, DELETE, 80)
-        headerLabel(header, L.COL_ORDER, 36)
-        scroll:AddChild(header)
-
-        for index, entry in ipairs(p.profiles) do
-            local id = entry.id
-            local row = AceGUI:Create("SimpleGroup")
-            row:SetFullWidth(true)
-            row:SetLayout("Flow")
-
-            local select = AceGUI:Create("Button")
-            select:SetText(L.SELECT)
-            select:SetWidth(90)
-            select:SetDisabled(id == p.active)
-            select:SetCallback("OnClick", function()
-                PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON)
-                ConsumableTrackerAddon:SetActiveConfig(id)
-                rebuildRows()
-            end)
-            row:AddChild(select)
-
-            local edit = AceGUI:Create("EditBox")
-            edit:SetText(entry.name)
-            edit:SetWidth(160)
-            edit:SetCallback("OnEnterPressed", function(_, _, value)
-                value = value and value:gsub("^%s+", ""):gsub("%s+$", "") or ""
-                if value ~= "" and value ~= entry.name then
-                    ConsumableTrackerAddon:RenameConfig(id, value)
-                    rebuildRows()
-                end
-            end)
-            row:AddChild(edit)
-
-            if specMenu then
-                specToggle(row, 1, "P", L.SPEC_MAKE_PRIMARY, id)
-                specToggle(row, 2, "S", L.SPEC_MAKE_SECONDARY, id)
-            end
-
-            local del = AceGUI:Create("Button")
-            del:SetText(DELETE)
-            del:SetWidth(80)
-            del:SetDisabled(not canDelete)
-            del:SetCallback("OnClick", function()
-                PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON)
-                ConsumableTrackerAddon:DeleteConfig(id)
-                rebuildRows()
-            end)
-            row:AddChild(del)
-
-            local arrows = AceGUI:Create("SimpleGroup")
-            arrows:SetLayout("List")
-            arrows:SetWidth(20)
-            arrows:SetHeight(34)
-            arrow(arrows, "Interface\\ChatFrame\\UI-ChatIcon-ScrollUp-Up", index > 1, -1, id)
-            arrow(arrows, "Interface\\ChatFrame\\UI-ChatIcon-ScrollDown-Up", index < count, 1, id)
-            row:AddChild(arrows)
-
-            scroll:AddChild(row)
-        end
-        scroll:DoLayout()
-    end
-    rebuildRows = buildRows
-
-    buildRows()
-end
-
 -- Toggle edit mode (header button). Edit mode also drives the show/hide selection: all rows
 -- are shown with their checkboxes while active. Selection changes persist immediately (see
 -- the checkbox OnClick), as do add/remove/reorder, so there is nothing to flush on exit.
@@ -2825,7 +2578,7 @@ end
 function ConsumableTrackerAddon:ToggleRowClickable(rowIndex)
     -- No combat guard needed: only reachable in edit mode (which auto-exits on combat), and
     -- init() defers the rebuild until after combat anyway.
-    local rowConfig = activeBuffs()[rowIndex]
+    local rowConfig = getTrackedBuffs()[rowIndex]
     if not rowConfig then
         return
     end
@@ -2844,7 +2597,7 @@ end
 ---@param rowIndex integer
 function ConsumableTrackerAddon:ToggleRowHidden(rowIndex)
     -- No combat guard needed: edit mode only (auto-exits on combat) and init() defers anyway.
-    local rowConfig = activeBuffs()[rowIndex]
+    local rowConfig = getTrackedBuffs()[rowIndex]
     if not rowConfig then
         return
     end
@@ -2914,7 +2667,7 @@ local function commitDrop(config, placement, rowIndex, label)
         ConsumableTrackerAddon:Print("Could not add '" .. label .. "': " .. (errorDescription or L.MSG_INVALID_CONFIG))
         return
     end
-    setActiveBuffs(config)
+    setTrackedBuffs(config)
     init(true)
     if placement == "merged" then
         ConsumableTrackerAddon:Print(string.format(L.MSG_ADDED_TO_ROW, label, rowIndex))
@@ -2935,7 +2688,7 @@ function ConsumableTrackerAddon:AddRowFromCursor()
         return
     end
 
-    local config = ns.Pure.DeepCopy(activeBuffs())
+    local config = ns.Pure.DeepCopy(getTrackedBuffs())
     local placement, rowIndex
     if cursorType == "item" then
         placement, rowIndex = ns.Pure.PlaceDroppedItem(config, id, label, resolveItemBuff, resolveItemSchool)
@@ -2962,7 +2715,7 @@ function ConsumableTrackerAddon:AddEnchantFromCursor(slot)
         return
     end
 
-    local config = ns.Pure.DeepCopy(activeBuffs())
+    local config = ns.Pure.DeepCopy(getTrackedBuffs())
     local placement, rowIndex = ns.Pure.PlaceDroppedEnchant(config, id, slot, label)
 
     ClearCursor()
@@ -2984,7 +2737,7 @@ function ConsumableTrackerAddon:AddCursorToRow(rowIndex)
         return
     end
 
-    local config = ns.Pure.DeepCopy(activeBuffs())
+    local config = ns.Pure.DeepCopy(getTrackedBuffs())
     local row = config[rowIndex]
     if not row then
         return
@@ -3014,7 +2767,7 @@ end
 -- (smaller) config, so we skip validation; an emptied config clears all bars.
 ---@param config BuffConfig[]
 local function commitRemoval(config)
-    setActiveBuffs(config)
+    setTrackedBuffs(config)
     if #config == 0 then
         ConsumableTrackerAddon:LoadConfiguration({})
     else
@@ -3031,7 +2784,7 @@ function ConsumableTrackerAddon:RemoveTrackedEntry(rowIndex, id)
     if not editModeActive then
         return
     end
-    local config = activeBuffs()
+    local config = getTrackedBuffs()
     local removedRow = ns.Pure.RemoveTrackedId(config, rowIndex, id)
     commitRemoval(config)
     -- Reopen the same row's fold-out so multiple items can be pruned in a row. Skip if the
@@ -3049,7 +2802,7 @@ function ConsumableTrackerAddon:RemoveTrackedRow(rowIndex)
     if not editModeActive then
         return
     end
-    local config = activeBuffs()
+    local config = getTrackedBuffs()
     ns.Pure.RemoveRow(config, rowIndex)
     commitRemoval(config)
 end
@@ -3061,7 +2814,7 @@ end
 function ConsumableTrackerAddon:MoveRow(rowIndex, delta)
     -- Mutate the live config directly: MoveRow only swaps in-bounds (no mutation when clamped),
     -- can't fail, and runs synchronously, so no defensive copy is needed.
-    local config = activeBuffs()
+    local config = getTrackedBuffs()
     if ns.Pure.MoveRow(config, rowIndex, delta) == rowIndex then
         return -- clamped at an end; nothing to do
     end
@@ -3098,64 +2851,17 @@ function ConsumableTrackerAddon:UNIT_AURA(_, target, data)
     attemptToUpdateVisibleRows()
 end
 
--- Make a freshly-seen AceDB profile valid: a `configs` map with at least one config, an `active`
--- name that exists, and a `specProfiles` map. Migrates a legacy single `trackedBuffs` list (v1, or a
--- profile predating named configs) into a "Default" config.
+-- Initialize a freshly-created AceDB profile to a valid shape: one default profile, selected, with an
+-- empty spec map.
 function ConsumableTrackerAddon:EnsureProfileShape()
     local p = self.db.profile
-    if type(p.profiles) ~= "table" then
-        p.profiles = {}
-        p.nextId = 1
-        if type(p.configs) == "table" and next(p.configs) then
-            -- Migrate the recent name-keyed map. Sorted once here only to give a stable initial order.
-            local oldActive = p.active -- was a name
-            local names = {}
-            for n in pairs(p.configs) do
-                names[#names + 1] = n
-            end
-            table.sort(names)
-            for _, n in ipairs(names) do
-                p.profiles[#p.profiles + 1] = { id = p.nextId, name = n, buffs = p.configs[n] }
-                if n == oldActive then
-                    p.active = p.nextId
-                end
-                p.nextId = p.nextId + 1
-            end
-            p.configs = nil
-            p.specProfiles = {} -- old map was keyed by name; ids differ, so drop stale bindings
-        else
-            -- v1 single list (or fresh character).
-            p.profiles[1] = {
-                id = 1,
-                name = L.DEFAULT_PROFILE,
-                buffs = p.trackedBuffs or self:BuildDefaultConfig(),
-            }
-            p.nextId = 2
-            p.active = 1
-            p.trackedBuffs = nil
-        end
+    if type(p.profiles) == "table" then
+        return
     end
-    if type(p.nextId) ~= "number" then
-        local mx = 0
-        for _, e in ipairs(p.profiles) do
-            mx = math.max(mx, e.id)
-        end
-        p.nextId = mx + 1
-    end
-    -- Ensure active points at an existing config.
-    local found = false
-    for _, e in ipairs(p.profiles) do
-        if e.id == p.active then
-            found = true
-            break
-        end
-    end
-    if not found and p.profiles[1] then
-        p.active = p.profiles[1].id
-    end
-    if type(p.specProfiles) ~= "table" then
-        p.specProfiles = {}
-    end
+    p.profiles = { { id = 1, name = L.DEFAULT_PROFILE, buffs = self:BuildDefaultConfig() } }
+    p.nextId = 2
+    p.active = 1
+    p.specProfiles = {}
 end
 
 -- Find a config entry / its array index by id.
@@ -3176,8 +2882,12 @@ function ConsumableTrackerAddon:ReloadActiveConfig()
     else
         init(true)
     end
-    if self.frames and self.frames.profileButton then
-        ConsumableTrackerAddon.refreshProfileButton()
+    if self.frames and self.frames.profileLabel then
+        ConsumableTrackerAddon.refreshProfileLabel()
+    end
+    -- Keep the manage window's "current"/Select state in sync when the active config changes elsewhere.
+    if self.frames and self.frames.manageRefresh then
+        self.frames.manageRefresh()
     end
     LibStub("AceConfigRegistry-3.0"):NotifyChange("ConsumableTracker")
 end
@@ -3187,7 +2897,7 @@ end
 function ConsumableTrackerAddon:ReloadActiveProfile()
     self:EnsureProfileShape()
     self:ReloadActiveConfig()
-    self:Print(string.format(L.MSG_ACTIVE_PROFILE, activeEntry().name))
+    self:Print(string.format(L.MSG_ACTIVE_PROFILE, getActiveProfile().name))
 end
 
 -- Switch the active config by id (in-addon dropdown). Profiles can't switch in combat (secure rebuild).
@@ -3203,13 +2913,13 @@ function ConsumableTrackerAddon:SetActiveConfig(id)
     end
     p.active = id
     self:ReloadActiveConfig()
-    self:Print(string.format(L.MSG_ACTIVE_PROFILE, activeEntry().name))
+    self:Print(string.format(L.MSG_ACTIVE_PROFILE, getActiveProfile().name))
 end
 
 -- Create a config and switch to it. seed: "copy" = current config's buffs, "blank" = empty, anything
 -- else = class defaults. Errors on a duplicate name.
 ---@param name string
----@param seed string
+---@param seed ProfileSeed
 function ConsumableTrackerAddon:CreateConfig(name, seed)
     local p = self.db.profile
     for _, e in ipairs(p.profiles) do
@@ -3220,7 +2930,7 @@ function ConsumableTrackerAddon:CreateConfig(name, seed)
     end
     local buffs
     if seed == "copy" then
-        buffs = ns.Pure.DeepCopy(activeBuffs())
+        buffs = ns.Pure.DeepCopy(getTrackedBuffs())
     elseif seed == "blank" then
         buffs = {}
     else
@@ -3252,8 +2962,8 @@ function ConsumableTrackerAddon:RenameConfig(id, newName)
         end
     end
     target.name = newName
-    if self.frames and self.frames.profileButton then
-        ConsumableTrackerAddon.refreshProfileButton()
+    if self.frames and self.frames.profileLabel then
+        ConsumableTrackerAddon.refreshProfileLabel()
     end
 end
 
@@ -3299,8 +3009,8 @@ end
 
 -- A profile was deleted via AceDBOptions (no active-config change here): refresh chrome + dialog.
 function ConsumableTrackerAddon:OnProfileListChanged()
-    if self.frames and self.frames.profileButton then
-        ConsumableTrackerAddon.refreshProfileButton()
+    if self.frames and self.frames.profileLabel then
+        ConsumableTrackerAddon.refreshProfileLabel()
     end
     LibStub("AceConfigRegistry-3.0"):NotifyChange("ConsumableTracker")
 end
@@ -3325,13 +3035,23 @@ function ConsumableTrackerAddon:OnInitialize()
     -- Deleting a non-active profile fires no "changed" event, so refresh the dropdown/options here.
     self.db.RegisterCallback(self, "OnProfileDeleted", "OnProfileListChanged")
 
-    -- One-time migration: fold this character's legacy single config (v1 per-char global) into the
-    -- profile so EnsureProfileShape can wrap it in a "Default" config.
-    if ConsumableTrackerConfiguration and ConsumableTrackerConfiguration.trackedBuffs then
-        self.db.profile.trackedBuffs = ConsumableTrackerConfiguration.trackedBuffs
+    -- One-time 1.x migration: fold this character's legacy v1 config (the per-char
+    -- ConsumableTrackerConfiguration single buff list) into the AceDB profile as its first profile.
+    -- Runs before EnsureProfileShape so a genuinely new character (no legacy data) falls through to a
+    -- fresh default profile instead.
+    local prof = self.db.profile
+    if
+        ConsumableTrackerConfiguration
+        and ConsumableTrackerConfiguration.trackedBuffs
+        and type(prof.profiles) ~= "table"
+    then
+        prof.profiles = { { id = 1, name = L.DEFAULT_PROFILE, buffs = ConsumableTrackerConfiguration.trackedBuffs } }
+        prof.nextId = 2
+        prof.active = 1
+        prof.specProfiles = {}
         ConsumableTrackerConfiguration.trackedBuffs = nil
     end
-    -- Shape the initial profile into { configs, active, specProfiles } (no OnProfileChanged on load).
+    -- Initialize a fresh profile if none exists yet (no OnProfileChanged on load).
     self:EnsureProfileShape()
 
     -- This loads the config object, it does not create frames, so safe to do in combat and *must* be the first thing we do.
@@ -3526,7 +3246,7 @@ function ConsumableTrackerAddon:OnInitialize()
                     itemIconSize = {
                         order = 20,
                         type = "range",
-                        min = 14,
+                        min = 18,
                         max = 40,
                         step = 1,
                         name = L.OPT_ICONSIZE_NAME,
@@ -3845,7 +3565,7 @@ function ConsumableTrackerAddon:OnInitialize()
     ConsumableTrackerAddon.frames.mainConsumablesContainer:SetWidth(ConsumableTrackerWindowPosition.width or 190)
     determineVisibility()
 
-    refreshProfileButton()
+    refreshProfileLabel()
 end
 
 function ConsumableTrackerAddon:OnEnable()
@@ -3884,6 +3604,7 @@ end
 
 -- Apply the buffered option selections to the live config and refresh. Returns false (and reverts
 -- the buffer) if in combat, where rebuilding secure frames is blocked.
+---@return boolean applied
 local function applySettings()
     if InCombatLockdown() then
         -- Can't apply in combat; revert the buffer to the live values so the panel reflects reality.
@@ -3933,7 +3654,7 @@ end
 function ConsumableTrackerAddon:SlashCommand(msg)
     if msg == "reset" then
         if not InCombatLockdown() then
-            setActiveBuffs(ConsumableTrackerAddon:BuildDefaultConfig())
+            setTrackedBuffs(ConsumableTrackerAddon:BuildDefaultConfig())
             local loadResult = init(true)
             if loadResult == 0 then
                 local className = UnitClass("player")

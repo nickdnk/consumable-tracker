@@ -33,6 +33,7 @@ undoEditBox.lua
 pure.lua
 validator.lua
 core.lua
+manageProfiles.lua
 protections.lua
 settings.lua
 defaults.lua
