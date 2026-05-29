@@ -34,6 +34,34 @@ ns.utils = {
 
 ns.settingsClosedAt = 0
 
+-- Single binding command exposed by Bindings.xml. Get/Set helpers below scan the binding table,
+-- clear the previous mapping, then install the new one (or just clear when called with nil).
+local COLLAPSE_BINDING = "CONSUMABLETRACKER_TOGGLECOLLAPSE"
+
+---@param newKey string?
+function ns.setCollapseKeybind(newKey)
+    for i = 1, GetNumBindings() do
+        local cmd, _, key1 = GetBinding(i)
+        if cmd == COLLAPSE_BINDING and key1 then
+            SetBinding(key1, nil)
+        end
+    end
+    if newKey and newKey ~= "" then
+        SetBinding(newKey, COLLAPSE_BINDING)
+    end
+    SaveBindings(GetCurrentBindingSet())
+end
+
+---@return string?
+function ns.getCollapseKeybind()
+    for i = 1, GetNumBindings() do
+        local cmd, _, key1 = GetBinding(i)
+        if cmd == COLLAPSE_BINDING then
+            return key1
+        end
+    end
+end
+
 -- Lazy + cached ElvUI Skins module resolution. Fetches `E:GetModule("Skins")` once when first
 -- needed; subsequent calls return the cached handle (or nil if ElvUI isn't loaded).
 local cachedSkins

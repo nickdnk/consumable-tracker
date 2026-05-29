@@ -4,7 +4,7 @@ ConsumableTrackerWindowPosition = ConsumableTrackerWindowPosition or { x = 0, y 
 local addonName, ns = ...
 local L = ns.L
 
-BINDING_NAME_CONSUMABLETRACKER_TOGGLECOLLAPSE = "Collapse buff container"
+BINDING_NAME_CONSUMABLETRACKER_TOGGLECOLLAPSE = L.BINDING_TOGGLE_COLLAPSE
 
 ---@type ConsumableTrackerUtils
 local utils = ns.utils
@@ -342,36 +342,6 @@ end
 
 ---@class ItemContainer : Frame
 ---@field buttons BarButton[]
-
-local keybindCommand = "CONSUMABLETRACKER_TOGGLECOLLAPSE"
-
----@param newKey string?
-local function setKeybind(newKey)
-    for i = 1, GetNumBindings() do
-        local cmd, _, key1, _ = GetBinding(i)
-        if cmd == keybindCommand then
-            if key1 then
-                SetBinding(key1, nil)
-            end
-        end
-    end
-
-    if newKey and newKey ~= "" then
-        SetBinding(newKey, keybindCommand)
-    end
-
-    SaveBindings(GetCurrentBindingSet())
-end
-
----@return string?
-local function getKeybind()
-    for i = 1, GetNumBindings() do
-        local cmd, _, key1, _ = GetBinding(i)
-        if cmd == keybindCommand then
-            return key1
-        end
-    end
-end
 
 local function determineVisibility()
     local visible = ns.Pure.ShouldBeVisible(

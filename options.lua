@@ -363,6 +363,79 @@ local function addDropdown(panel, key, label, items, tooltip, onChange)
     return container
 end
 
+-- Capture-style keybind row: label + button showing the current binding. Click the button to
+-- enter "press a key" mode; the next non-modifier keypress is bound. Escape clears the binding.
+-- `getCurrent`/`setBinding` come from ns so the actual SaveBindings call lives near the rest of
+-- the binding plumbing in core.lua.
+---@param panel CTOptionsPanel
+---@param label string
+---@param getCurrent fun():string?
+---@param setBinding fun(key:string?)
+---@param tooltip string?
+local function addKeybind(panel, label, getCurrent, setBinding, tooltip)
+    local title = panel:CreateFontString(nil, "ARTWORK", "GameFontNormal")
+    title:SetText(label)
+    title:SetTextColor(1, 0.82, 0)
+    anchorBelow(panel, title, ns.layout.GAP_BEFORE_CHECKBOX)
+
+    local btn = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
+    btn:SetSize(160, 22)
+    ns.applySkin(btn, { "HandleButton" })
+    anchorBelow(panel, btn, ns.layout.HELP_GAP_DEFAULT)
+
+    local listening = false
+
+    local function refreshLabel()
+        if listening then
+            btn:SetText(L.OPT_KEYBIND_PRESS)
+        else
+            local current = getCurrent()
+            btn:SetText(current and current ~= "" and current or L.OPT_KEYBIND_NONE)
+        end
+    end
+
+    btn:SetScript("OnClick", function(self)
+        listening = true
+        self:EnableKeyboard(true)
+        refreshLabel()
+    end)
+    btn:SetScript("OnKeyDown", function(self, key)
+        if not listening then
+            return
+        end
+        -- Modifiers alone don't commit; wait for the actual key. Esc clears the binding.
+        if key == "LSHIFT" or key == "RSHIFT" or key == "LCTRL" or key == "RCTRL" or key == "LALT" or key == "RALT" then
+            return
+        end
+        if key == "ESCAPE" then
+            setBinding(nil)
+        else
+            local parts = {}
+            if IsAltKeyDown() then
+                parts[#parts + 1] = "ALT"
+            end
+            if IsControlKeyDown() then
+                parts[#parts + 1] = "CTRL"
+            end
+            if IsShiftKeyDown() then
+                parts[#parts + 1] = "SHIFT"
+            end
+            parts[#parts + 1] = key
+            setBinding(table.concat(parts, "-"))
+        end
+        listening = false
+        self:EnableKeyboard(false)
+        refreshLabel()
+    end)
+
+    addRefresher(panel, refreshLabel)
+    refreshLabel()
+    if tooltip then
+        addInlineHelp(panel, tooltip, ns.layout.HELP_GAP_DEFAULT)
+    end
+    return btn
+end
+
 -- ----- Panel construction ------------------------------------------------------------------------
 
 -- Module-local list of panels so we can broadcast refresh (e.g. after a profile switch).
@@ -481,6 +554,13 @@ local function buildGeneralPanel()
     addCheckbox(panel, "onlyShowMissingOrWarning", L.OPT_HIDEACTIVE_NAME, L.OPT_HIDEACTIVE_DESC)
     addCheckbox(panel, "lockTracker", L.OPT_LOCK_NAME, L.OPT_LOCK_DESC)
     addCheckbox(panel, "showIdOnTooltip", L.OPT_SHOWIDS_NAME, L.OPT_SHOWIDS_DESC)
+    addKeybind(
+        panel,
+        L.OPT_KEYBIND_TOGGLE_NAME,
+        ns.getCollapseKeybind,
+        ns.setCollapseKeybind,
+        L.OPT_KEYBIND_TOGGLE_DESC
+    )
     return panel
 end
 

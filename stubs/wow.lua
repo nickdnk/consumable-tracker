@@ -262,6 +262,10 @@ end
 function IsControlKeyDown()
     return false
 end
+---@return boolean
+function IsAltKeyDown()
+    return false
+end
 
 ---@param spellId integer
 ---@param petSpell boolean?
