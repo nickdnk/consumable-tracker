@@ -485,15 +485,32 @@ local function createBar(index, resolvedRow, barCount, rightAlign)
     wrapper.bar:SetValue(0)
     wrapper.bar:SetStatusBarColor(utils.ActiveBarColor.r, utils.ActiveBarColor.g, utils.ActiveBarColor.b)
 
+    -- textFrame mirrors durationFrame's setup (no SetClipsChildren) so a parent Hide()/Show()
+    -- cycle from hideInCombat doesn't leave a stale clip rect with bar.text rendering blank.
+    -- The FontString below is bound LEFT+RIGHT to textFrame and SetWordWrap(false), which
+    -- gives self-truncation for long names without needing the parent to clip.
     local textFrame = CreateFrame("Frame", nil, wrapper.bar)
     textFrame:SetHeight(ConsumableTrackerConfiguration.rowSize)
     textFrame:SetPoint("LEFT", wrapper.bar, "LEFT", 0, 0)
-    textFrame:SetClipsChildren(true)
 
     wrapper.bar.text = textFrame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     wrapper.bar.text:SetFont(utils.NotoSans, 8)
-    wrapper.bar.text:SetPoint("LEFT", 4, 0)
+    wrapper.bar.text:SetPoint("LEFT", textFrame, "LEFT", 4, 0)
+    wrapper.bar.text:SetPoint("RIGHT", textFrame, "RIGHT", 0, 0)
+    wrapper.bar.text:SetWordWrap(false)
+    wrapper.bar.text:SetJustifyH("LEFT")
     wrapper.bar.text:SetTextColor(1, 1, 1, 1)
+
+    -- When the bar gets compact enough that only the ellipsis would render, just hide the
+    -- FontString — a lone "." is uglier than no text. Threshold is roughly the width needed
+    -- for two characters of NotoSans 8, which covers "..." plus the 4px LEFT inset.
+    textFrame:SetScript("OnSizeChanged", function(_, width)
+        if width >= 14 then
+            wrapper.bar.text:Show()
+        else
+            wrapper.bar.text:Hide()
+        end
+    end)
 
     -- duration frame is used to cover the title when collapsing the columns
     local durationFrame = CreateFrame("Frame", nil, wrapper.bar)
@@ -1436,12 +1453,15 @@ local function buildMainContainers()
     -- the buttons keep their space when the container is narrowed.
     ---@class ProfileLabel : Frame
     ---@field text FontString
+    -- No SetClipsChildren here: across mainConsumablesContainer Hide()/Show() (hideInCombat)
+    -- the clip rect goes stale and profileText renders blank. SetWordWrap(false) handles
+    -- truncation, and the OnSizeChanged below hides the FontString entirely when the label
+    -- is too narrow for anything but a lone "...".
     local profileLabel = CreateFrame("Frame", nil, headerRow)
     profileLabel:SetPoint("LEFT", 4, 0)
     profileLabel:SetPoint("TOP")
     profileLabel:SetPoint("BOTTOM")
     profileLabel:SetPoint("RIGHT", buttonFrame, "LEFT", -4, 0)
-    profileLabel:SetClipsChildren(true)
     profileLabel:EnableMouse(false)
     local profileText = profileLabel:CreateFontString(nil, "OVERLAY")
     profileText:SetPoint("LEFT", 0, 0)
@@ -1451,6 +1471,14 @@ local function buildMainContainers()
     profileText:SetJustifyH("LEFT")
     profileText:SetWordWrap(false)
     profileLabel.text = profileText
+
+    profileLabel:SetScript("OnSizeChanged", function(_, width)
+        if width >= 14 then
+            profileText:Show()
+        else
+            profileText:Hide()
+        end
+    end)
 
     local settingsBtn = CreateFrame("Button", nil, buttonFrame)
     settingsBtn:SetSize(15, 15)
