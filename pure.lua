@@ -459,6 +459,192 @@ function ns.Pure.PlaceDroppedEnchant(config, id, slot, newName)
     return "added", #config
 end
 
+-- ====================================================================================
+-- Row-edit modal helpers. Pure so they can be tested without WoW API. The grid view in
+-- the modal uses these to flatten a row's raw config into draggable cells, perform
+-- in-group or cross-group block swaps, and pick a stable color per buff group.
+-- ====================================================================================
+
+---@class RowEditCell
+---@field sourceArray (integer|MultiItemBuff)[]   @backing array for in-group slot swap; the entry at sourceIndex IS the cell's id
+---@field sourceIndex integer                     @slot in sourceArray
+---@field parentArray (integer|MultiItemBuff)[]?  @parent (rowConfig.items) for multi-sub cells; nil = same as sourceArray
+---@field parentIndex integer?                    @index into parentArray for multi-sub cells; nil = same as sourceIndex
+---@field groupKey integer?                       @buff spell ID identifying the group (nil = ungrouped)
+
+--- Build a flat ordered list of cells from a row's raw config. Each row carries exactly
+--- one of buffs / enchants / items (mutually exclusive); items entries may be bare
+--- itemIDs or MultiItemBuff tables. Bare items inherit groupKey from the mapping table
+--- so the modal can visually mirror the resolver's runtime auto-merge behavior.
+---@param rowConfig BuffConfig
+---@param mappedItemBuffs table<integer,integer>  @itemID → buff spell ID
+---@return RowEditCell[]
+function ns.Pure.RowEditCells(rowConfig, mappedItemBuffs)
+    local cells = {}
+    if type(rowConfig.buffs) == "table" and #rowConfig.buffs > 0 then
+        for i in ipairs(rowConfig.buffs) do
+            cells[#cells + 1] = { sourceArray = rowConfig.buffs, sourceIndex = i }
+        end
+        return cells
+    end
+    if type(rowConfig.enchants) == "table" and #rowConfig.enchants > 0 then
+        for i in ipairs(rowConfig.enchants) do
+            cells[#cells + 1] = { sourceArray = rowConfig.enchants, sourceIndex = i }
+        end
+        return cells
+    end
+    if type(rowConfig.items) == "table" then
+        for i, value in ipairs(rowConfig.items) do
+            if type(value) == "table" and type(value.ids) == "table" then
+                for j in ipairs(value.ids) do
+                    cells[#cells + 1] = {
+                        sourceArray = value.ids,
+                        sourceIndex = j,
+                        parentArray = rowConfig.items,
+                        parentIndex = i,
+                        groupKey = value.buff,
+                    }
+                end
+            else
+                cells[#cells + 1] = {
+                    sourceArray = rowConfig.items,
+                    sourceIndex = i,
+                    groupKey = mappedItemBuffs[value],
+                }
+            end
+        end
+    end
+    return cells
+end
+
+--- Find the position to insert a new bare itemID into rowConfig.items so it lands adjacent
+--- to any existing entries that share its mapped buff. Returns `#items + 1` (append) when no
+--- existing entry matches. Caller does the actual `table.insert(items, pos, id)`.
+---@param items (integer|MultiItemBuff)[]
+---@param newItemId integer
+---@param mappedItemBuffs table<integer,integer>
+---@return integer
+function ns.Pure.RowEditInsertPosition(items, newItemId, mappedItemBuffs)
+    local newGroup = mappedItemBuffs[newItemId]
+    if not newGroup then
+        return #items + 1
+    end
+    local insertAt = #items + 1
+    for i, entry in ipairs(items) do
+        if ns.Pure.RowEditEntryKey(entry, mappedItemBuffs) == newGroup then
+            insertAt = i + 1
+        end
+    end
+    return insertAt
+end
+
+--- Resolve the id stored at a cell's source slot. Cells always point at bare integer slots
+--- (multi sub-cells use the multi's own `ids[]` as sourceArray, which is `integer[]`).
+---@param cell RowEditCell
+---@return integer
+function ns.Pure.RowEditCellId(cell)
+    local v = cell.sourceArray[cell.sourceIndex]
+    ---@cast v integer
+    return v
+end
+
+--- Group key of a top-level entry in rowConfig.items. Mirrors the cell's groupKey logic
+--- (explicit `.buff` on a multi, or mapped buff for bare integers).
+---@param entry integer|MultiItemBuff
+---@param mappedItemBuffs table<integer,integer>
+---@return integer?
+function ns.Pure.RowEditEntryKey(entry, mappedItemBuffs)
+    if type(entry) == "table" and entry.buff then
+        return entry.buff
+    end
+    return mappedItemBuffs[entry]
+end
+
+--- Swap two cells. Returns true when the parent array was mutated.
+---  - Same sourceArray + same groupKey → in-place slot swap.
+---  - Different group, same parentArray → block swap. A's full group lands at B's
+---    block's leading position; B's group lands at A's. Internal order preserved.
+---  - Otherwise no-op.
+---@param a RowEditCell
+---@param b RowEditCell
+---@param mappedItemBuffs table<integer,integer>
+---@return boolean
+function ns.Pure.RowEditSwap(a, b, mappedItemBuffs)
+    if not a or not b or a == b then
+        return false
+    end
+    if a.sourceArray == b.sourceArray and a.groupKey == b.groupKey then
+        local arr = a.sourceArray
+        arr[a.sourceIndex], arr[b.sourceIndex] = arr[b.sourceIndex], arr[a.sourceIndex]
+        return true
+    end
+    local parentA = a.parentArray or a.sourceArray
+    local parentAIdx = a.parentIndex or a.sourceIndex
+    local parentB = b.parentArray or b.sourceArray
+    local parentBIdx = b.parentIndex or b.sourceIndex
+    if parentA ~= parentB then
+        return false
+    end
+    local function inGroupOf(cell, idx, fallbackIdx, entry)
+        if cell.groupKey then
+            return ns.Pure.RowEditEntryKey(entry, mappedItemBuffs) == cell.groupKey
+        end
+        return idx == fallbackIdx
+    end
+    local aMembers, bMembers = {}, {}
+    local belongsA, belongsB = {}, {}
+    for i, v in ipairs(parentA) do
+        if inGroupOf(a, i, parentAIdx, v) then
+            aMembers[#aMembers + 1] = v
+            belongsA[i] = true
+        end
+        if inGroupOf(b, i, parentBIdx, v) then
+            bMembers[#bMembers + 1] = v
+            belongsB[i] = true
+        end
+    end
+    if #aMembers == 0 or #bMembers == 0 then
+        return false
+    end
+    local out = {}
+    local aEmitted, bEmitted = false, false
+    for i, v in ipairs(parentA) do
+        if belongsA[i] then
+            if not aEmitted then
+                for _, x in ipairs(bMembers) do
+                    out[#out + 1] = x
+                end
+                aEmitted = true
+            end
+        elseif belongsB[i] then
+            if not bEmitted then
+                for _, x in ipairs(aMembers) do
+                    out[#out + 1] = x
+                end
+                bEmitted = true
+            end
+        else
+            out[#out + 1] = v
+        end
+    end
+    for i = 1, math.max(#out, #parentA) do
+        parentA[i] = out[i]
+    end
+    return true
+end
+
+--- Deterministic 0-based palette index for a buff spell ID. Knuth multiplicative hash
+--- modulo paletteSize. Same buff → same index regardless of what else is on the row.
+---@param key any
+---@param paletteSize integer
+---@return integer?
+function ns.Pure.RowEditColorIndex(key, paletteSize)
+    if type(key) ~= "number" or paletteSize <= 0 then
+        return nil
+    end
+    return (key * 2654435761) % paletteSize
+end
+
 --- Decide where a dropped spell belongs and apply it to `config` in place.
 ---  - spell already tracked (a bare-spell `buffs` entry, or the buff produced by a tracked item) → "duplicate"
 ---  - otherwise append a new spell-only row → "added"

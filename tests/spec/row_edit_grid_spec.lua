@@ -1,0 +1,267 @@
+-- Unit tests for the pure row-edit grid helpers in pure.lua.
+
+local ns = {}
+local function loadModule(path)
+    local loader, err = loadfile(path)
+    if not loader then
+        error("could not load " .. path .. ": " .. tostring(err))
+    end
+    return loader("ConsumableTracker", ns)
+end
+
+loadModule("stubs/wow.lua")
+loadModule("Locale/enUS.lua")
+loadModule("util.lua")
+_G.ConsumableTrackerAddon = _G.ConsumableTrackerAddon or {}
+loadModule("protections.lua")
+loadModule("pure.lua")
+local Pure = ns.Pure
+
+describe("Pure.RowEditEntryKey", function()
+    it("returns explicit .buff on a multi-item table", function()
+        assert.equals(123, Pure.RowEditEntryKey({ buff = 123, ids = { 1, 2 } }, {}))
+    end)
+
+    it("falls back to mappedItemBuffs for bare integers", function()
+        assert.equals(456, Pure.RowEditEntryKey(7, { [7] = 456 }))
+    end)
+
+    it("returns nil for bare item not in mapping", function()
+        assert.is_nil(Pure.RowEditEntryKey(99, { [7] = 456 }))
+    end)
+end)
+
+describe("Pure.RowEditCells", function()
+    it("flattens a buffs row", function()
+        local row = { name = "X", buffs = { 100, 200, 300 } }
+        local cells = Pure.RowEditCells(row, {})
+        assert.equals(3, #cells)
+        assert.equals(100, Pure.RowEditCellId(cells[1]))
+        assert.equals(row.buffs, cells[1].sourceArray)
+        assert.equals(1, cells[1].sourceIndex)
+        assert.is_nil(cells[1].groupKey)
+        assert.is_nil(cells[1].parentArray)
+    end)
+
+    it("flattens an enchants row", function()
+        local row = { name = "X", enchants = { 50, 60 } }
+        local cells = Pure.RowEditCells(row, {})
+        assert.equals(2, #cells)
+        assert.equals(60, Pure.RowEditCellId(cells[2]))
+        assert.equals(row.enchants, cells[2].sourceArray)
+        assert.is_nil(cells[2].groupKey)
+    end)
+
+    it("returns buffs when both buffs and items are present (buffs wins)", function()
+        local row = { name = "X", buffs = { 10 }, items = { 20 } }
+        local cells = Pure.RowEditCells(row, {})
+        assert.equals(1, #cells)
+        assert.equals(10, Pure.RowEditCellId(cells[1]))
+    end)
+
+    it("derives groupKey for bare items from mappedItemBuffs", function()
+        local row = { name = "X", items = { 7, 8, 9 } }
+        local cells = Pure.RowEditCells(row, { [7] = 555, [8] = 555, [9] = 999 })
+        assert.equals(555, cells[1].groupKey)
+        assert.equals(555, cells[2].groupKey)
+        assert.equals(999, cells[3].groupKey)
+        assert.equals(row.items, cells[1].sourceArray)
+        assert.equals(1, cells[1].sourceIndex)
+    end)
+
+    it("expands a multi-item entry into one cell per sub-id", function()
+        local multi = { buff = 777, ids = { 11, 22, 33 } }
+        local row = { name = "X", items = { multi } }
+        local cells = Pure.RowEditCells(row, {})
+        assert.equals(3, #cells)
+        for i, c in ipairs(cells) do
+            assert.equals(777, c.groupKey)
+            assert.equals(multi.ids, c.sourceArray)
+            assert.equals(i, c.sourceIndex)
+            assert.equals(row.items, c.parentArray)
+            assert.equals(1, c.parentIndex)
+        end
+        assert.equals(11, Pure.RowEditCellId(cells[1]))
+        assert.equals(33, Pure.RowEditCellId(cells[3]))
+    end)
+
+    it("handles mixed bare + multi in one row", function()
+        local multi = { buff = 888, ids = { 41, 42 } }
+        local row = { name = "X", items = { 7, multi, 9 } }
+        local cells = Pure.RowEditCells(row, { [7] = 100, [9] = 200 })
+        assert.equals(4, #cells)
+        assert.equals(100, cells[1].groupKey)
+        assert.equals(888, cells[2].groupKey)
+        assert.equals(888, cells[3].groupKey)
+        assert.equals(200, cells[4].groupKey)
+        -- bare item parent = source
+        assert.is_nil(cells[1].parentArray)
+        -- multi sub-cells: source is the ids table, parent is the items table
+        assert.equals(multi.ids, cells[2].sourceArray)
+        assert.equals(row.items, cells[2].parentArray)
+        assert.equals(2, cells[2].parentIndex)
+    end)
+
+    it("returns empty for a row with no buffs/enchants/items", function()
+        assert.equals(0, #Pure.RowEditCells({ name = "X" }, {}))
+    end)
+end)
+
+describe("Pure.RowEditSwap", function()
+    it("swaps slots within the same group (buffs)", function()
+        local row = { buffs = { 10, 20, 30 } }
+        local cells = Pure.RowEditCells(row, {})
+        local ok = Pure.RowEditSwap(cells[1], cells[3], {})
+        assert.is_true(ok)
+        assert.same({ 30, 20, 10 }, row.buffs)
+    end)
+
+    it("swaps slots within a multi-item ids[]", function()
+        local multi = { buff = 1, ids = { 11, 22, 33 } }
+        local row = { items = { multi } }
+        local cells = Pure.RowEditCells(row, {})
+        local ok = Pure.RowEditSwap(cells[1], cells[3], {})
+        assert.is_true(ok)
+        assert.same({ 33, 22, 11 }, multi.ids)
+    end)
+
+    it("returns false for nil / identical cells", function()
+        local row = { buffs = { 1 } }
+        local cells = Pure.RowEditCells(row, {})
+        assert.is_false(Pure.RowEditSwap(nil, cells[1], {}))
+        assert.is_false(Pure.RowEditSwap(cells[1], nil, {}))
+        assert.is_false(Pure.RowEditSwap(cells[1], cells[1], {}))
+    end)
+
+    it("block-swaps two single-item groups in items[]", function()
+        local mapping = { [7] = 100, [8] = 200 }
+        local row = { items = { 7, 8 } }
+        local cells = Pure.RowEditCells(row, mapping)
+        local ok = Pure.RowEditSwap(cells[1], cells[2], mapping)
+        assert.is_true(ok)
+        assert.same({ 8, 7 }, row.items)
+    end)
+
+    it("block-swaps a bare item with a multi-item group", function()
+        local mapping = { [9] = 500 }
+        local multi = { buff = 111, ids = { 41, 42 } }
+        -- items = [bare 9 (group 500), multi {41,42} (group 111)]
+        local row = { items = { 9, multi } }
+        local cells = Pure.RowEditCells(row, mapping)
+        -- Drag bare onto multi → bare group lands where multi was, multi where bare was.
+        local ok = Pure.RowEditSwap(cells[1], cells[2], mapping)
+        assert.is_true(ok)
+        assert.equals(multi, row.items[1])
+        assert.equals(9, row.items[2])
+        assert.equals(2, #row.items)
+    end)
+
+    it("preserves group internal order during block swap", function()
+        local mapping = { [1] = 100, [2] = 100, [3] = 100, [4] = 200, [5] = 200 }
+        -- group A (100) = positions 1,2,3 ; group B (200) = positions 4,5
+        local row = { items = { 1, 2, 3, 4, 5 } }
+        local cells = Pure.RowEditCells(row, mapping)
+        -- Drag any A cell onto any B cell. B's block (4,5) lands at A's first slot;
+        -- A's block (1,2,3) lands at B's first slot.
+        local ok = Pure.RowEditSwap(cells[1], cells[5], mapping)
+        assert.is_true(ok)
+        assert.same({ 4, 5, 1, 2, 3 }, row.items)
+    end)
+
+    it("preserves parent array identity (no reassignment)", function()
+        local mapping = { [7] = 100, [8] = 200 }
+        local row = { items = { 7, 8 } }
+        local originalRef = row.items
+        local cells = Pure.RowEditCells(row, mapping)
+        Pure.RowEditSwap(cells[1], cells[2], mapping)
+        assert.equals(originalRef, row.items)
+    end)
+
+    it("no-ops when source and target share parentArray but groups are empty (defensive)", function()
+        -- Construct a cell with a stale groupKey that doesn't match any entry. The function
+        -- should detect zero members and bail rather than mutate.
+        local row = { items = { 7, 8 } }
+        local cells = Pure.RowEditCells(row, {})
+        cells[1].groupKey = 9999 -- fake a key with no matching entries
+        local ok = Pure.RowEditSwap(cells[1], cells[2], {})
+        assert.is_false(ok)
+        assert.same({ 7, 8 }, row.items)
+    end)
+end)
+
+describe("Pure.RowEditInsertPosition", function()
+    it("appends when the new item has no mapped buff", function()
+        local items = { 1, 2, 3 }
+        assert.equals(4, Pure.RowEditInsertPosition(items, 99, { [1] = 100, [2] = 100 }))
+    end)
+
+    it("appends when no existing entry shares the new item's buff", function()
+        local items = { 1, 2 }
+        local mapping = { [1] = 100, [2] = 200, [99] = 300 }
+        assert.equals(3, Pure.RowEditInsertPosition(items, 99, mapping))
+    end)
+
+    it("inserts right after the last bare entry sharing the buff", function()
+        local items = { 1, 2, 3, 4 }
+        -- group A (100) = {1, 3} ; group B (200) = {2, 4}
+        local mapping = { [1] = 100, [2] = 200, [3] = 100, [4] = 200, [99] = 100 }
+        -- new item 99 shares buff 100 → insert after item 3 (last match), at position 4
+        assert.equals(4, Pure.RowEditInsertPosition(items, 99, mapping))
+    end)
+
+    it("inserts after a matching multi-item entry", function()
+        local multi = { buff = 555, ids = { 41, 42 } }
+        local items = { 1, multi, 3 }
+        local mapping = { [1] = 100, [3] = 300, [99] = 555 }
+        -- new item maps to buff 555, multi's buff is 555 → insert after multi (position 3)
+        assert.equals(3, Pure.RowEditInsertPosition(items, 99, mapping))
+    end)
+
+    it("handles items at the start of the array", function()
+        local items = { 1, 2, 3 }
+        local mapping = { [1] = 100, [2] = 200, [3] = 300, [99] = 100 }
+        assert.equals(2, Pure.RowEditInsertPosition(items, 99, mapping))
+    end)
+end)
+
+describe("Pure.RowEditColorIndex", function()
+    it("returns deterministic index for the same buff ID", function()
+        for _, id in ipairs({ 1, 25, 1000, 99999 }) do
+            local a = Pure.RowEditColorIndex(id, 16)
+            local b = Pure.RowEditColorIndex(id, 16)
+            assert.equals(a, b)
+        end
+    end)
+
+    it("respects paletteSize bound", function()
+        for id = 1, 100 do
+            local idx = Pure.RowEditColorIndex(id, 6)
+            assert.is_true(idx >= 0 and idx < 6)
+        end
+    end)
+
+    it("spreads adjacent IDs across the palette", function()
+        -- The multiplicative hash should not assign consecutive IDs to the same index for a
+        -- 16-color palette; check at least 5 distinct colors across 16 sequential IDs.
+        local seen = {}
+        for id = 1, 16 do
+            seen[Pure.RowEditColorIndex(id, 16)] = true
+        end
+        local count = 0
+        for _ in pairs(seen) do
+            count = count + 1
+        end
+        assert.is_true(count >= 5)
+    end)
+
+    it("returns nil for non-numeric keys", function()
+        assert.is_nil(Pure.RowEditColorIndex(nil, 6))
+        assert.is_nil(Pure.RowEditColorIndex("abc", 6))
+        assert.is_nil(Pure.RowEditColorIndex({}, 6))
+    end)
+
+    it("returns nil when paletteSize is non-positive", function()
+        assert.is_nil(Pure.RowEditColorIndex(10, 0))
+        assert.is_nil(Pure.RowEditColorIndex(10, -1))
+    end)
+end)

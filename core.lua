@@ -2872,93 +2872,71 @@ function ConsumableTrackerAddon:ShowRowEditDialog(rowIndex)
     frame.idBox:SetText("")
     frame.clickBox:SetChecked(rowConfig.clickable ~= false)
 
-    -- Build cells from rowConfig in natural array order. Each cell carries its backing array +
-    -- index, so swap is one line regardless of which kind populates the row.
+    -- Decorate the pure cell list with WoW-side display info (icon, name, spell rank).
     local function collectCells()
-        local cells = {}
-        if type(rowConfig.buffs) == "table" and #rowConfig.buffs > 0 then
-            for i, spellId in ipairs(rowConfig.buffs) do
-                local name, _, icon = GetSpellInfo(spellId)
-                cells[#cells + 1] = {
-                    sourceArray = rowConfig.buffs,
-                    sourceIndex = i,
-                    id = spellId,
-                    icon = icon or "Interface\\Icons\\INV_Misc_QuestionMark",
-                    name = name or tostring(spellId),
-                    -- Classic exposes spell rank via GetSpellSubtext (the second GetSpellInfo
-                    -- return is "" on 1.15+). Stored on the cell so the tooltip can render it.
-                    rank = GetSpellSubtext(spellId),
-                }
-            end
-            return cells
-        end
-        if type(rowConfig.enchants) == "table" and #rowConfig.enchants > 0 then
-            for i, encId in ipairs(rowConfig.enchants) do
-                local itemName = GetItemInfo(encId)
+        local cells = ns.Pure.RowEditCells(rowConfig, ns.mappedItemBuffs)
+        for _, cell in ipairs(cells) do
+            local id = ns.Pure.RowEditCellId(cell)
+            if cell.sourceArray == rowConfig.buffs then
+                local name, _, icon = GetSpellInfo(id)
+                cell.icon = icon or "Interface\\Icons\\INV_Misc_QuestionMark"
+                cell.name = name or tostring(id)
+                cell.rank = GetSpellSubtext(id)
+            elseif cell.sourceArray == rowConfig.enchants then
+                local itemName = GetItemInfo(id)
                 ---@type string|integer|nil
-                local icon = GetItemIcon(encId)
+                local icon = GetItemIcon(id)
                 local displayName = itemName
                 if not itemName then
-                    local spellName, _, spellIcon = GetSpellInfo(encId)
+                    local spellName, _, spellIcon = GetSpellInfo(id)
                     displayName = spellName
                     icon = spellIcon
                 end
-                cells[#cells + 1] = {
-                    sourceArray = rowConfig.enchants,
-                    sourceIndex = i,
-                    id = encId,
-                    icon = icon or "Interface\\Icons\\INV_Misc_QuestionMark",
-                    name = displayName or tostring(encId),
-                }
-            end
-            return cells
-        end
-        if type(rowConfig.items) == "table" then
-            -- items is an ordered array of itemIDs; entries may be a MultiItemBuff table, in which
-            -- case we expand the multi-mapping into one cell per sub-id (each cell's swap target
-            -- is the sub-id position within the multi's own ids[] array).
-            for i, value in ipairs(rowConfig.items) do
-                if type(value) == "table" and type(value.ids) == "table" then
-                    for j, subId in ipairs(value.ids) do
-                        local subName = GetItemInfo(subId)
-                        cells[#cells + 1] = {
-                            sourceArray = value.ids,
-                            sourceIndex = j,
-                            id = subId,
-                            icon = GetItemIcon(subId) or "Interface\\Icons\\INV_Misc_QuestionMark",
-                            name = subName or tostring(subId),
-                        }
-                    end
-                else
-                    ---@cast value integer
-                    local itemId = value
-                    local name = GetItemInfo(itemId)
-                    cells[#cells + 1] = {
-                        sourceArray = rowConfig.items,
-                        sourceIndex = i,
-                        id = itemId,
-                        icon = GetItemIcon(itemId) or "Interface\\Icons\\INV_Misc_QuestionMark",
-                        name = name or tostring(itemId),
-                    }
-                end
+                cell.icon = icon or "Interface\\Icons\\INV_Misc_QuestionMark"
+                cell.name = displayName or tostring(id)
+            else
+                local name = GetItemInfo(id)
+                cell.icon = GetItemIcon(id) or "Interface\\Icons\\INV_Misc_QuestionMark"
+                cell.name = name or tostring(id)
             end
         end
         return cells
     end
 
     local function swapCells(a, b)
-        if not a or not b or a == b or a.sourceArray ~= b.sourceArray then
-            return false
-        end
-        local arr = a.sourceArray
-        arr[a.sourceIndex], arr[b.sourceIndex] = arr[b.sourceIndex], arr[a.sourceIndex]
-        return true
+        return ns.Pure.RowEditSwap(a, b, ns.mappedItemBuffs)
     end
 
     local grid = frame.iconGrid
     -- "Currently dragging from" — the source cell descriptor itself. Cleared on drop / cancel.
     -- Local so a stale drag from a previous open can't leak in.
     local dragSrcCell
+
+    -- Color per group is derived deterministically from the groupKey (always an integer buff
+    -- spellID) via Knuth's multiplicative hash. Same buff → same color every time, regardless of
+    -- which other groups happen to coexist on the row or what order they appear in.
+    local GROUP_PALETTE = {
+        { 0.20, 0.55, 1.00 }, -- blue
+        { 1.00, 0.55, 0.20 }, -- orange
+        { 0.30, 0.85, 0.40 }, -- green
+        { 0.90, 0.40, 0.85 }, -- magenta
+        { 1.00, 0.85, 0.20 }, -- yellow
+        { 0.40, 0.85, 0.85 }, -- teal
+        { 1.00, 0.35, 0.35 }, -- red
+        { 0.60, 0.45, 1.00 }, -- purple
+        { 0.95, 0.65, 0.75 }, -- pink
+        { 0.55, 0.75, 0.30 }, -- olive
+        { 0.40, 0.65, 1.00 }, -- sky
+        { 0.85, 0.65, 0.20 }, -- amber
+        { 0.30, 0.90, 0.70 }, -- mint
+        { 1.00, 0.50, 0.70 }, -- rose
+        { 0.65, 0.55, 0.30 }, -- bronze
+        { 0.45, 0.45, 0.95 }, -- indigo
+    }
+    local function colorForGroup(key)
+        local idx = ns.Pure.RowEditColorIndex(key, #GROUP_PALETTE)
+        return idx and GROUP_PALETTE[idx + 1] or nil
+    end
 
     local rebuildIconGrid, lastGridRowCount, lastGridViewportH
     rebuildIconGrid = function()
@@ -2971,6 +2949,16 @@ function ConsumableTrackerAddon:ShowRowEditDialog(rowIndex)
                 btn:SetSize(grid.SIZE, grid.SIZE)
                 btn:EnableMouse(true)
                 btn:RegisterForDrag("LeftButton")
+                -- Two-layer tint per group: a fuller-opacity BACKGROUND halo outside the icon
+                -- makes the group visible at a glance, and an OVERLAY at alpha 0.3 over the icon
+                -- keeps the cell unmistakably part of the group even when the halo is small.
+                btn.groupBg = btn:CreateTexture(nil, "BACKGROUND")
+                btn.groupBg:SetPoint("TOPLEFT", btn, "TOPLEFT", -3, 3)
+                btn.groupBg:SetPoint("BOTTOMRIGHT", btn, "BOTTOMRIGHT", 3, -3)
+                btn.groupBg:Hide()
+                btn.groupTint = btn:CreateTexture(nil, "OVERLAY")
+                btn.groupTint:SetAllPoints(true)
+                btn.groupTint:Hide()
                 btn.tex = btn:CreateTexture(nil, "ARTWORK")
                 btn.tex:SetAllPoints(true)
                 btn.tex:SetTexCoord(0.08, 0.92, 0.08, 0.92)
@@ -2995,9 +2983,9 @@ function ConsumableTrackerAddon:ShowRowEditDialog(rowIndex)
             -- Shift+left-click removes the cell's id from the row. Plain click does nothing —
             -- left-click without shift is reserved for the drag-to-swap gesture.
             btn:SetScript("OnMouseUp", function(self, button)
-                if button == "LeftButton" and IsShiftKeyDown() and self.iconInfo and self.iconInfo.id then
+                if button == "LeftButton" and IsShiftKeyDown() and self.iconInfo then
                     local prevRow = rowConfig
-                    ConsumableTrackerAddon:RemoveTrackedEntry(rowIndex, self.iconInfo.id)
+                    ConsumableTrackerAddon:RemoveTrackedEntry(rowIndex, ns.Pure.RowEditCellId(self.iconInfo))
                     -- If the deletion emptied the row, RemoveTrackedId pruned it from the config
                     -- and whichever row shifted into rowIndex is unrelated. Close the modal
                     -- instead of silently switching to that next row.
@@ -3044,6 +3032,16 @@ function ConsumableTrackerAddon:ShowRowEditDialog(rowIndex)
             btn.iconInfo = info
             btn.tex:SetTexture(info.icon)
             btn.tex:SetAlpha(1)
+            local color = colorForGroup(info.groupKey)
+            if color then
+                btn.groupTint:SetColorTexture(color[1], color[2], color[3], 0.18)
+                btn.groupTint:Show()
+                btn.groupBg:SetColorTexture(color[1], color[2], color[3], 0.55)
+                btn.groupBg:Show()
+            else
+                btn.groupTint:Hide()
+                btn.groupBg:Hide()
+            end
             local row = math.floor((i - 1) / grid.COLS)
             local col = (i - 1) % grid.COLS
             btn:ClearAllPoints()
@@ -3399,7 +3397,15 @@ function ConsumableTrackerAddon:AddIdToRow(rowIndex, key, id, label)
         return
     end
     row[key] = row[key] or {}
-    row[key][#row[key] + 1] = id
+    -- Items go next to any existing entry that maps to the same buff, so the new icon lands
+    -- inside the visual group it belongs to instead of being parked at the end of the row.
+    -- Buffs and enchants always append (no buff-grouping concept there).
+    if key == "items" then
+        local pos = ns.Pure.RowEditInsertPosition(row.items, id, ns.mappedItemBuffs or {})
+        table.insert(row.items, pos, id)
+    else
+        row[key][#row[key] + 1] = id
+    end
     refreshEditMode()
     commitDrop(config, "merged", rowIndex, label)
     reopenRowFoldout(rowIndex)
