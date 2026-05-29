@@ -64,6 +64,8 @@ L.EDIT_ROW_CLICKABLE_DESC =
     "Cuando está activado, se puede hacer clic izquierdo en los iconos del menú desplegable de esta fila para usar el objeto o lanzar el hechizo."
 L.EDIT_ROW_HIDDEN = "Oculto"
 L.EDIT_ROW_HIDDEN_DESC = "Cuando está activado, esta fila se oculta del seguidor incluso si falta su buff."
+L.EDIT_ROW_WARNING = "Aviso personalizado"
+L.EDIT_ROW_WARNING_DESC = "Sustituye el umbral de aviso global para esta fila (10–600 segundos)."
 L.EDIT_ROW_ICONS_HEADER = "Orden de iconos"
 L.EDIT_ROW_ICONS_DESC = "Arrastra un icono sobre otro para reordenarlos."
 L.EDIT_ROW_ADD_BY_ID = "Añadir por ID"
@@ -197,7 +199,7 @@ L.OPT_PROTWARN_DESC =
     "El porcentaje a partir del cual avisar de la expiración de las pociones de protección cuando se muestra la cantidad en lugar de la duración."
 L.OPT_DURWARN_NAME = "Umbral de aviso de duración"
 L.OPT_DURWARN_DESC =
-    "El umbral, en segundos restantes, a partir del cual una fila se vuelve amarilla y opcionalmente emite un sonido o aviso de texto. 0 para desactivar. Se puede anular por buff con la propiedad 'warning' en la configuración."
+    "El umbral, en segundos restantes, a partir del cual una fila se vuelve amarilla y opcionalmente emite un sonido o aviso de texto. 0 para desactivar. Se puede anular por fila desde su ventana de edición."
 L.OPT_SOUNDS = "Sonidos"
 L.OPT_PLAYSOUND_NAME = "Reproducir sonido de aviso"
 L.OPT_PLAYSOUND_DESC = "Reproduce un sonido cuando un buff cruza su umbral de aviso."

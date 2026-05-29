@@ -383,10 +383,16 @@ local function addKeybind(panel, label, getCurrent, setBinding, tooltip)
     ns.applySkin(btn, { "HandleButton" })
     anchorBelow(panel, btn, ns.layout.HELP_GAP_DEFAULT)
 
-    local listening = false
+    -- The catcher is a transient invisible frame parented to UIParent. Shown for the duration
+    -- of a single key capture. The button itself never enables keyboard input, so it can't
+    -- silently swallow keystrokes if the user navigates away mid-listen.
+    local catcher = CreateFrame("Frame", nil, UIParent)
+    catcher:Hide()
+    catcher:EnableKeyboard(true)
+    catcher:SetPropagateKeyboardInput(false)
 
     local function refreshLabel()
-        if listening then
+        if catcher:IsShown() then
             btn:SetText(L.OPT_KEYBIND_PRESS)
         else
             local current = getCurrent()
@@ -394,20 +400,19 @@ local function addKeybind(panel, label, getCurrent, setBinding, tooltip)
         end
     end
 
-    btn:SetScript("OnClick", function(self)
-        listening = true
-        self:EnableKeyboard(true)
+    local function stopListening()
+        catcher:Hide()
         refreshLabel()
-    end)
-    btn:SetScript("OnKeyDown", function(self, key)
-        if not listening then
-            return
-        end
-        -- Modifiers alone don't commit; wait for the actual key. Esc clears the binding.
+    end
+
+    catcher:SetScript("OnKeyDown", function(self, key)
+        -- Modifiers alone don't commit; wait for the actual key. Esc clears the binding AND we
+        -- propagate so the parent panel still closes if the user expected Esc to dismiss it.
         if key == "LSHIFT" or key == "RSHIFT" or key == "LCTRL" or key == "RCTRL" or key == "LALT" or key == "RALT" then
             return
         end
         if key == "ESCAPE" then
+            self:SetPropagateKeyboardInput(true)
             setBinding(nil)
         else
             local parts = {}
@@ -423,10 +428,15 @@ local function addKeybind(panel, label, getCurrent, setBinding, tooltip)
             parts[#parts + 1] = key
             setBinding(table.concat(parts, "-"))
         end
-        listening = false
-        self:EnableKeyboard(false)
+        stopListening()
+    end)
+
+    btn:SetScript("OnClick", function()
+        catcher:Show()
         refreshLabel()
     end)
+    btn:SetScript("OnHide", stopListening)
+    panel:HookScript("OnHide", stopListening)
 
     addRefresher(panel, refreshLabel)
     refreshLabel()

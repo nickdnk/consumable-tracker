@@ -68,6 +68,8 @@ L.EDIT_ROW_CLICKABLE_DESC =
     "Wenn aktiviert, können die Symbole im Ausklappmenü dieser Zeile per Linksklick verwendet werden, um den Gegenstand oder den Zauber zu nutzen."
 L.EDIT_ROW_HIDDEN = "Versteckt"
 L.EDIT_ROW_HIDDEN_DESC = "Wenn aktiviert, wird diese Zeile im Tracker ausgeblendet, auch wenn der Buff fehlt."
+L.EDIT_ROW_WARNING = "Eigene Warnung"
+L.EDIT_ROW_WARNING_DESC = "Überschreibt den globalen Warn-Schwellwert für diese Zeile (10–600 Sekunden)."
 L.EDIT_ROW_ICONS_HEADER = "Symbolreihenfolge"
 L.EDIT_ROW_ICONS_DESC = "Ziehe ein Symbol auf ein anderes, um die Reihenfolge zu ändern."
 L.EDIT_ROW_ADD_BY_ID = "Per ID hinzufügen"
@@ -201,7 +203,7 @@ L.OPT_PROTWARN_DESC =
     "Der Prozentsatz, ab dem vor ablaufenden Schutztränken gewarnt wird, wenn die Menge statt der Dauer angezeigt wird."
 L.OPT_DURWARN_NAME = "Warnschwelle für Dauer"
 L.OPT_DURWARN_DESC =
-    "Die Schwelle in verbleibenden Sekunden, ab der eine Zeile gelb gefärbt und optional ein Ton oder eine Textwarnung ausgegeben wird. 0 deaktiviert dies. Pro Buff über die Eigenschaft 'warning' in der Konfiguration überschreibbar."
+    "Die Schwelle in verbleibenden Sekunden, ab der eine Zeile gelb gefärbt und optional ein Ton oder eine Textwarnung ausgegeben wird. 0 deaktiviert dies. Pro Zeile im Bearbeitungsdialog überschreibbar."
 L.OPT_SOUNDS = "Töne"
 L.OPT_PLAYSOUND_NAME = "Warnton abspielen"
 L.OPT_PLAYSOUND_DESC = "Spielt einen Ton, wenn ein Buff seine Warnschwelle überschreitet."

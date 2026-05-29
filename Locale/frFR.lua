@@ -65,6 +65,8 @@ L.EDIT_ROW_CLICKABLE_DESC =
     "Lorsque activée, les icônes du menu déroulant de cette ligne peuvent être cliquées (clic gauche) pour utiliser l'objet ou lancer le sort."
 L.EDIT_ROW_HIDDEN = "Masqué"
 L.EDIT_ROW_HIDDEN_DESC = "Lorsque activé, cette ligne est masquée du tracker même si son buff est absent."
+L.EDIT_ROW_WARNING = "Alerte personnalisée"
+L.EDIT_ROW_WARNING_DESC = "Remplace le seuil d'alerte global pour cette ligne (10 à 600 secondes)."
 L.EDIT_ROW_ICONS_HEADER = "Ordre des icônes"
 L.EDIT_ROW_ICONS_DESC = "Glissez une icône sur une autre pour les réorganiser."
 L.EDIT_ROW_ADD_BY_ID = "Ajouter par ID"
@@ -197,7 +199,7 @@ L.OPT_PROTWARN_DESC =
     "Le pourcentage à partir duquel alerter de l'expiration des potions de protection lorsque la valeur est affichée au lieu de la durée."
 L.OPT_DURWARN_NAME = "Seuil d'alerte de durée"
 L.OPT_DURWARN_DESC =
-    "Le seuil, en secondes restantes, à partir duquel une ligne devient jaune et émet éventuellement un son ou une alerte texte. 0 pour désactiver. Écrasable pour chaque buff individuellement via la propriété 'warning' dans la configuration avancée."
+    "Le seuil, en secondes restantes, à partir duquel une ligne devient jaune et émet éventuellement un son ou une alerte texte. 0 pour désactiver. Surchargeable par ligne depuis sa fenêtre d'édition."
 L.OPT_SOUNDS = "Sons"
 L.OPT_PLAYSOUND_NAME = "Jouer le son d'alerte"
 L.OPT_PLAYSOUND_DESC = "Joue un son quand un buff franchit son seuil d'alerte."

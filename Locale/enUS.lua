@@ -68,6 +68,8 @@ L.EDIT_ROW_CLICKABLE_DESC =
     "When enabled, the icons in this row's foldout menu can be left-clicked to use the item or cast the spell."
 L.EDIT_ROW_HIDDEN = "Hidden"
 L.EDIT_ROW_HIDDEN_DESC = "When enabled, this row is hidden from the tracker even if its buff is missing."
+L.EDIT_ROW_WARNING = "Custom warning"
+L.EDIT_ROW_WARNING_DESC = "Override the global warning threshold for this row (10–600 seconds)."
 L.EDIT_ROW_ICONS_HEADER = "Icon Order"
 L.EDIT_ROW_ICONS_DESC = "Drag an icon onto another to reorder them."
 L.EDIT_ROW_ADD_BY_ID = "Add by ID"
@@ -204,7 +206,7 @@ L.OPT_PROTWARN_DESC =
     "The percentage at which to warn about expiring protection potions when displaying amount instead of duration."
 L.OPT_DURWARN_NAME = "Duration Warning Threshold"
 L.OPT_DURWARN_DESC =
-    "The threshold at which to color a row yellow and optionally emit a sound or text warning, given in remaining seconds. Set to 0 to disable. This can be overridden per buff by specifying a 'warning' property in the configuration."
+    "The threshold at which to color a row yellow and optionally emit a sound or text warning, given in remaining seconds. Set to 0 to disable. Can be overridden per row from its edit modal."
 L.OPT_SOUNDS = "Sounds"
 L.OPT_PLAYSOUND_NAME = "Play Warning Sound"
 L.OPT_PLAYSOUND_DESC = "Play a sound when a buff crosses its warning threshold."

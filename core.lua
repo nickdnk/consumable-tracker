@@ -2666,6 +2666,37 @@ function ConsumableTrackerAddon:ShowRowEditDialog(rowIndex)
         hideDesc:SetText(L.EDIT_ROW_HIDDEN_DESC)
         frame.hideDesc = hideDesc
 
+        -- Custom warning row: checkbox toggles rowConfig.warning (nil ↔ value). Slider on the
+        -- right of the same row sets the seconds threshold; disabled when checkbox is off.
+        local warnBox = CreateFrame("CheckButton", nil, frame, "UICheckButtonTemplate")
+        local warnLbl = frame:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+        warnLbl:SetPoint("LEFT", warnBox, "RIGHT", 2, 1)
+        warnLbl:SetText(L.EDIT_ROW_WARNING)
+        warnBox:SetHitRectInsets(0, -math.floor(warnLbl:GetStringWidth() + 4), 0, 0)
+        ns.applySkin(warnBox, { "HandleCheckBox" })
+        frame.warnBox = warnBox
+        frame.warnLbl = warnLbl
+
+        local warnSlider = CreateFrame("Slider", "ConsumableTrackerRowEditWarnSlider", frame, "OptionsSliderTemplate")
+        warnSlider:SetMinMaxValues(10, 600)
+        warnSlider:SetValueStep(1)
+        warnSlider:SetObeyStepOnDrag(true)
+        warnSlider:SetWidth(140)
+        if warnSlider.Low then
+            warnSlider.Low:SetText("10")
+        end
+        if warnSlider.High then
+            warnSlider.High:SetText("600")
+        end
+        ns.applySkin(warnSlider, { "HandleSliderFrame" })
+        frame.warnSlider = warnSlider
+
+        local warnDesc = frame:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
+        warnDesc:SetJustifyH("LEFT")
+        warnDesc:SetJustifyV("TOP")
+        warnDesc:SetText(L.EDIT_ROW_WARNING_DESC)
+        frame.warnDesc = warnDesc
+
         -- Scrollable grid of every spell/item/enchant icon that belongs to this row. Max 6 per
         -- row; for multi-item buffs (same effect, different food/etc), each underlying item gets
         -- its own cell. Buttons are recycled across opens via frame.iconGrid.buttons.
@@ -2826,6 +2857,19 @@ function ConsumableTrackerAddon:ShowRowEditDialog(rowIndex)
     frame.idBox:SetText("")
     frame.clickBox:SetChecked(rowConfig.clickable ~= false)
     frame.hideBox:SetChecked(rowConfig.hidden == true)
+    local hasCustomWarn = rowConfig.warning ~= nil
+    frame.warnBox:SetChecked(hasCustomWarn)
+    frame.warnSlider:SetValue(rowConfig.warning or 90)
+    local function setWarnEnabled(on)
+        frame.warnSlider:SetEnabled(on)
+        -- Alpha-dim the slider when disabled so the disabled state reads visibly. The native
+        -- SetEnabled(false) alone leaves it nearly indistinguishable on ElvUI/Bliz both.
+        frame.warnSlider:SetAlpha(on and 1 or 0.4)
+    end
+    setWarnEnabled(hasCustomWarn)
+    if frame.warnSlider.Text then
+        frame.warnSlider.Text:SetText(tostring(math.floor(frame.warnSlider:GetValue())) .. "s")
+    end
 
     -- Decorate the pure cell list with WoW-side display info (icon, name, spell rank).
     local function collectCells()
@@ -3068,6 +3112,14 @@ function ConsumableTrackerAddon:ShowRowEditDialog(rowIndex)
     frame.hideDesc:ClearAllPoints()
     frame.hideDesc:SetPoint("TOPLEFT", frame.hideBox, "BOTTOMLEFT", 0, -ns.layout.HELP_GAP_CHECKBOX)
     frame.hideDesc:SetPoint("RIGHT", frame, "RIGHT", -ns.layout.PANEL_LEFT_MARGIN, 0)
+    frame.warnBox:ClearAllPoints()
+    frame.warnBox:SetPoint("TOPLEFT", frame.clickDesc, "BOTTOMLEFT", 0, -ns.layout.GAP_BEFORE_CHECKBOX)
+    frame.warnSlider:ClearAllPoints()
+    frame.warnSlider:SetPoint("LEFT", frame, "CENTER", 0, 0)
+    frame.warnSlider:SetPoint("TOP", frame.warnBox, "TOP", 0, -4)
+    frame.warnDesc:ClearAllPoints()
+    frame.warnDesc:SetPoint("TOPLEFT", frame.warnBox, "BOTTOMLEFT", 0, -ns.layout.HELP_GAP_CHECKBOX)
+    frame.warnDesc:SetPoint("RIGHT", frame, "RIGHT", -ns.layout.PANEL_LEFT_MARGIN, 0)
 
     -- Icon strip is always present so the dropzone + ID input remain reachable even on empty
     -- rows. The grid wrapper just renders as an empty bordered box when there are no cells.
@@ -3077,9 +3129,9 @@ function ConsumableTrackerAddon:ShowRowEditDialog(rowIndex)
     frame.modalDropZone:Show()
     grid.wrap:ClearAllPoints()
     frame.iconLabel:ClearAllPoints()
-    -- TOP follows whichever desc is lower; LEFT goes back to the frame's left margin (descs are
-    -- in two columns now).
-    frame.iconLabel:SetPoint("TOP", frame.clickDesc, "BOTTOM", 0, -ns.layout.GAP_BEFORE_CHECKBOX)
+    -- TOP follows the warning row's desc (deepest section above the icon strip); LEFT goes back
+    -- to the frame's left margin.
+    frame.iconLabel:SetPoint("TOP", frame.warnDesc, "BOTTOM", 0, -ns.layout.GAP_BEFORE_CHECKBOX)
     frame.iconLabel:SetPoint("LEFT", frame, "LEFT", ns.layout.PANEL_LEFT_MARGIN, 0)
     frame.iconDesc:ClearAllPoints()
     frame.iconDesc:SetPoint("TOP", frame.iconLabel, "BOTTOM", 0, -ns.layout.HELP_GAP_DEFAULT)
@@ -3197,8 +3249,8 @@ function ConsumableTrackerAddon:ShowRowEditDialog(rowIndex)
     -- Frame height heuristic: title strip + each form section (~60) + grid viewport + ID input
     -- + save row. Icon strip is always present now.
     local saveStripH = 50
-    -- name, [minimum], and the shared clickable/hidden row count as 2/3/3 sections respectively.
-    local sections = 2 + (hasMinimum and 1 or 0)
+    -- name, [minimum], the shared clickable/hidden row, and the shared custom-warning row.
+    local sections = 3 + (hasMinimum and 1 or 0)
     -- gridStripH covers: section gap + header line + help gap + desc line + help gap + viewport.
     local gridStripH = ns.layout.GAP_BEFORE_CHECKBOX
         + 20
@@ -3239,6 +3291,11 @@ function ConsumableTrackerAddon:ShowRowEditDialog(rowIndex)
         else
             rowConfig.hidden = nil
         end
+        if frame.warnBox:GetChecked() then
+            rowConfig.warning = math.floor(frame.warnSlider:GetValue())
+        else
+            rowConfig.warning = nil
+        end
         init(true)
     end
     frame.saveBtn:SetText(L.BTN_CLOSE)
@@ -3256,6 +3313,30 @@ function ConsumableTrackerAddon:ShowRowEditDialog(rowIndex)
     frame.minBox:SetScript("OnEditFocusLost", commit)
     frame.clickBox:SetScript("OnClick", commit)
     frame.hideBox:SetScript("OnClick", commit)
+    frame.warnBox:SetScript("OnClick", function()
+        setWarnEnabled(frame.warnBox:GetChecked())
+        commit()
+    end)
+    -- Debounce slider commits: dragging fires OnValueChanged per pixel; each commit calls
+    -- init(true) which rebuilds the tracker rows, flashing them. Coalesce updates into a single
+    -- commit ~0.15s after the user stops moving the slider.
+    local warnCommitTimer
+    frame.warnSlider:SetScript("OnValueChanged", function(self, value)
+        local rounded = math.floor(value + 0.5)
+        if self.Text then
+            self.Text:SetText(tostring(rounded) .. "s")
+        end
+        if not frame.warnBox:GetChecked() then
+            return
+        end
+        if warnCommitTimer then
+            warnCommitTimer:Cancel()
+        end
+        warnCommitTimer = C_Timer.NewTimer(0.15, function()
+            warnCommitTimer = nil
+            commit()
+        end)
+    end)
 
     frame:Show()
 end

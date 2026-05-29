@@ -61,6 +61,8 @@ L.EDIT_ROW_CLICKABLE_DESC =
     "Quando attivo, le icone del menu a comparsa di questa riga possono essere cliccate con il tasto sinistro per usare l'oggetto o lanciare l'incantesimo."
 L.EDIT_ROW_HIDDEN = "Nascosto"
 L.EDIT_ROW_HIDDEN_DESC = "Quando attivo, questa riga è nascosta dal tracker anche se il suo buff è assente."
+L.EDIT_ROW_WARNING = "Avviso personalizzato"
+L.EDIT_ROW_WARNING_DESC = "Sovrascrive la soglia di avviso globale per questa riga (10–600 secondi)."
 L.EDIT_ROW_ICONS_HEADER = "Ordine icone"
 L.EDIT_ROW_ICONS_DESC = "Trascina un'icona su un'altra per riordinarle."
 L.EDIT_ROW_ADD_BY_ID = "Aggiungi tramite ID"
@@ -195,7 +197,7 @@ L.OPT_PROTWARN_DESC =
     "La percentuale a partire dalla quale avvisare della scadenza delle pozioni di protezione quando si mostra la quantità invece della durata."
 L.OPT_DURWARN_NAME = "Soglia di avviso durata"
 L.OPT_DURWARN_DESC =
-    "La soglia, in secondi rimanenti, a partire dalla quale una riga diventa gialla ed emette eventualmente un suono o un avviso testuale. 0 per disattivare. Sovrascrivibile per singolo buff tramite la proprietà 'warning' nella configurazione."
+    "La soglia, in secondi rimanenti, a partire dalla quale una riga diventa gialla ed emette eventualmente un suono o un avviso testuale. 0 per disattivare. Sovrascrivibile per riga dalla sua finestra di modifica."
 L.OPT_SOUNDS = "Suoni"
 L.OPT_PLAYSOUND_NAME = "Riproduci suono di avviso"
 L.OPT_PLAYSOUND_DESC = "Riproduce un suono quando un buff supera la sua soglia di avviso."
