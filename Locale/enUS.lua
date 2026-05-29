@@ -21,12 +21,8 @@ L.EDIT_BULLET_REORDER = "• Reorder rows with the up/down arrows."
 
 -- Per-row toggles
 L.VISIBILITY_TOGGLE_DESC = "Hides or shows this row in the tracker."
-L.CLICKABLE_TOGGLE_DESC =
-    "Makes the icons on this row clickable to use, or not.\nUseful to avoid misclicking expensive consumables."
 L.STATE_VISIBLE = "Visible"
 L.STATE_HIDDEN = "Hidden"
-L.STATE_CLICKABLE = "Clickable"
-L.STATE_NOT_CLICKABLE = "Not clickable"
 
 -- Empty-config hint
 L.EMPTY_CONFIG_HINT = "Configuration is empty. Enable edit mode to drag items or spells into your config."
@@ -61,6 +57,19 @@ L.OPT_DELETE_PROFILE_CONFIRM = "Permanently delete profile '%s'? This cannot be 
 L.OPT_PROFILES_FOR = "Profiles for %s (%d)"
 L.OPT_SPEC_ASSIGNMENT = "Spec assignment"
 L.OPT_AUTO_SWITCH_SPEC = "Auto-switch spec when selecting a profile"
+L.EDIT_ROW_TITLE = "Edit row"
+L.EDIT_ROW_NAME = "Row name"
+L.EDIT_ROW_NAME_DESC = "Shown for this row when no active buff was detected."
+L.EDIT_ROW_MINIMUM = "Minimum count"
+L.EDIT_ROW_MINIMUM_DESC =
+    "When the total stack of this row's items is at or above this value, the row is treated as healthy. Leave at 0 to disable."
+L.EDIT_ROW_CLICKABLE = "Clickable"
+L.EDIT_ROW_CLICKABLE_DESC =
+    "When enabled, the icons in this row's foldout menu can be left-clicked to use the item or cast the spell."
+L.EDIT_ROW_ICONS_HEADER = "Icon Order"
+L.EDIT_ROW_ICONS_DESC = "Drag an icon onto another to reorder them."
+L.EDIT_ROW_ADD_BY_ID = "Add by ID"
+L.EDIT_ROW_SHIFT_DELETE = "Shift+left-click an icon to remove it."
 L.SEED_COPY = "Copy current profile"
 L.SEED_DEFAULTS = "Create from class defaults"
 L.SEED_BLANK = "Blank profile"
@@ -78,7 +87,8 @@ L.MSG_NOW_TRACKING = "Now tracking '%s'."
 L.MSG_ADDED_TO_ROW = "Added '%s' to row %d."
 L.MSG_ALREADY_TRACKED = "'%s' is already tracked (row %d)."
 L.MSG_INVALID_CONFIG = "invalid configuration."
-L.MSG_CLICKABLE_DISABLED = "Clickable disabled for row %d."
+L.MSG_CLICKABLE_DISABLED = "Clickable disabled for '%s'."
+L.MSG_DROP_TYPE_MISMATCH = "Wrong type for this row."
 L.MSG_CONFIG_RESET = "Configuration reset to %s default."
 L.HELP_HEADER = "ConsumableTracker commands:"
 L.HELP_HELP = "List all commands."
@@ -111,6 +121,7 @@ L.WARN_EXPIRING = "%s %s is running out in %s."
 
 -- Settings panel chrome
 L.BTN_SAVE = "Save"
+L.BTN_CLOSE = "Close"
 L.CFG_WAITING = "Waiting for config..."
 L.CFG_VALIDATING = "Validating items..."
 L.CFG_PARSE_ERR = "Unknown parse error"

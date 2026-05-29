@@ -84,26 +84,9 @@ local function addTitle(panel, title)
     panel.lastAnchor = t
 end
 
--- Layout constants. All widgets share a left margin from the panel edge; vertical position chains
--- off the previous widget. Splitting the two anchors (TOP from lastAnchor, LEFT absolute to panel)
--- prevents indent cascades when a previous lastAnchor is itself indented (e.g. inline help text).
-local PANEL_LEFT_MARGIN = 16
--- UIDropDownMenuTemplate inserts ~20px of invisible chrome on its left edge; anchor the dropdown
--- container that many pixels left of the standard margin so the *visible* box lines up with the
--- checkboxes and sliders.
-local UIDROPDOWN_TEMPLATE_PADDING = 20
-
--- Vertical spacing (px between widgets).
-local GAP_BEFORE_SECTION = 32
-local GAP_BEFORE_CHECKBOX = 18
-local GAP_BEFORE_SLIDER = 40
-local GAP_BEFORE_DROPDOWN = 30
-local HELP_GAP_DEFAULT = 6
--- Sliders need more clearance below: the value text sits to the slider's right at the same y, and
--- the slider's hit box extends below its visible bar.
-local HELP_GAP_SLIDER = 16
-
--- Inline-help left indent relative to PANEL_LEFT_MARGIN. All controls (checkbox/slider/dropdown)
+-- Layout constants live in ns.layout (util.lua) so both this panel and the row-edit modal share
+-- the same spacing.
+-- Inline-help left indent relative to ns.layout.PANEL_LEFT_MARGIN. All controls (checkbox/slider/dropdown)
 -- align help text to the control's left edge for consistency across rows.
 local CHECKBOX_HELP_INDENT = 0
 local SLIDER_HELP_INDENT = 0
@@ -114,7 +97,7 @@ local DROPDOWN_HELP_INDENT = 0
 ---@param yGap number
 local function anchorBelow(panel, widget, yGap)
     widget:SetPoint("TOP", panel.lastAnchor, "BOTTOM", 0, -yGap)
-    widget:SetPoint("LEFT", panel, "LEFT", PANEL_LEFT_MARGIN, 0)
+    widget:SetPoint("LEFT", panel, "LEFT", ns.layout.PANEL_LEFT_MARGIN, 0)
     panel.lastAnchor = widget
 end
 
@@ -126,8 +109,8 @@ end
 ---@param yGap number?
 local function addInlineHelp(panel, text, indentX, yGap)
     local f = panel:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
-    f:SetPoint("TOP", panel.lastAnchor, "BOTTOM", 0, -(yGap or HELP_GAP_DEFAULT))
-    f:SetPoint("LEFT", panel, "LEFT", PANEL_LEFT_MARGIN + indentX, 0)
+    f:SetPoint("TOP", panel.lastAnchor, "BOTTOM", 0, -(yGap or ns.layout.HELP_GAP_DEFAULT))
+    f:SetPoint("LEFT", panel, "LEFT", ns.layout.PANEL_LEFT_MARGIN + indentX, 0)
     f:SetPoint("RIGHT", panel, "RIGHT", -32, 0)
     f:SetJustifyH("LEFT")
     f:SetJustifyV("TOP")
@@ -142,7 +125,7 @@ local function addSectionHeader(panel, text)
     local f = panel:CreateFontString(nil, "ARTWORK", "GameFontNormal")
     f:SetText(text)
     f:SetTextColor(1, 0.82, 0)
-    anchorBelow(panel, f, GAP_BEFORE_SECTION)
+    anchorBelow(panel, f, ns.layout.GAP_BEFORE_SECTION)
     return f
 end
 
@@ -172,7 +155,7 @@ local function addCard(panel, title, subtitle, contentHeight)
     ---@type CTCard
     local card = CreateFrame("Frame", nil, panel, "BackdropTemplate")
     card:SetPoint("TOP", panel.lastAnchor, "BOTTOM", 0, -CARD_GAP_Y)
-    card:SetPoint("LEFT", panel, "LEFT", PANEL_LEFT_MARGIN, 0)
+    card:SetPoint("LEFT", panel, "LEFT", ns.layout.PANEL_LEFT_MARGIN, 0)
     card:SetPoint("RIGHT", panel, "RIGHT", -32, 0)
     card:SetHeight(totalH)
     if card.SetBackdrop then
@@ -220,7 +203,7 @@ end
 local function addDescription(panel, text, fontObject)
     local f = panel:CreateFontString(nil, "ARTWORK", fontObject or "GameFontHighlightSmall")
     f:SetPoint("TOP", panel.lastAnchor, "BOTTOM", 0, -10)
-    f:SetPoint("LEFT", panel, "LEFT", PANEL_LEFT_MARGIN, 0)
+    f:SetPoint("LEFT", panel, "LEFT", ns.layout.PANEL_LEFT_MARGIN, 0)
     f:SetPoint("RIGHT", panel, "RIGHT", -32, 0)
     f:SetJustifyH("LEFT")
     f:SetJustifyV("TOP")
@@ -234,7 +217,7 @@ end
 ---@param tooltip string?
 local function addCheckbox(panel, key, label, tooltip)
     local cb = CreateFrame("CheckButton", nil, panel, "UICheckButtonTemplate")
-    anchorBelow(panel, cb, GAP_BEFORE_CHECKBOX)
+    anchorBelow(panel, cb, ns.layout.GAP_BEFORE_CHECKBOX)
     local lbl = panel:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
     lbl:SetPoint("LEFT", cb, "RIGHT", 2, 1)
     lbl:SetText(label)
@@ -260,7 +243,7 @@ end
 ---@param tooltip string?
 local function addSlider(panel, key, label, min, max, step, tooltip)
     local s = CreateFrame("Slider", nil, panel, "OptionsSliderTemplate")
-    anchorBelow(panel, s, GAP_BEFORE_SLIDER)
+    anchorBelow(panel, s, ns.layout.GAP_BEFORE_SLIDER)
     s:SetWidth(220)
     s:SetMinMaxValues(min, max)
     s:SetValueStep(step)
@@ -289,7 +272,7 @@ local function addSlider(panel, key, label, min, max, step, tooltip)
         valueText:SetText(tostring(v))
     end)
     if tooltip then
-        addInlineHelp(panel, tooltip, SLIDER_HELP_INDENT, HELP_GAP_SLIDER)
+        addInlineHelp(panel, tooltip, SLIDER_HELP_INDENT, ns.layout.HELP_GAP_SLIDER)
     end
     return s
 end
@@ -304,16 +287,16 @@ end
 ---@param onChange function?
 local function addDropdown(panel, key, label, items, tooltip, onChange)
     local container = CreateFrame("Frame", nil, panel)
-    -- Shift the container left by UIDROPDOWN_TEMPLATE_PADDING so the dropdown's visible box (which
+    -- Shift the container left by ns.layout.UIDROPDOWN_TEMPLATE_PADDING so the dropdown's visible box (which
     -- starts that many pixels in from the frame's actual LEFT) lines up with the checkboxes/sliders.
-    container:SetPoint("TOP", panel.lastAnchor, "BOTTOM", 0, -GAP_BEFORE_DROPDOWN)
-    container:SetPoint("LEFT", panel, "LEFT", PANEL_LEFT_MARGIN - UIDROPDOWN_TEMPLATE_PADDING, 0)
+    container:SetPoint("TOP", panel.lastAnchor, "BOTTOM", 0, -ns.layout.GAP_BEFORE_DROPDOWN)
+    container:SetPoint("LEFT", panel, "LEFT", ns.layout.PANEL_LEFT_MARGIN - ns.layout.UIDROPDOWN_TEMPLATE_PADDING, 0)
     panel.lastAnchor = container
     container:SetSize(260, 44)
 
     local labelFs = container:CreateFontString(nil, "ARTWORK", "GameFontNormal")
-    -- Pull the label back to PANEL_LEFT_MARGIN by offsetting the same UIDROPDOWN_TEMPLATE_PADDING.
-    labelFs:SetPoint("TOPLEFT", UIDROPDOWN_TEMPLATE_PADDING, 0)
+    -- Pull the label back to ns.layout.PANEL_LEFT_MARGIN by offsetting the same ns.layout.UIDROPDOWN_TEMPLATE_PADDING.
+    labelFs:SetPoint("TOPLEFT", ns.layout.UIDROPDOWN_TEMPLATE_PADDING, 0)
     labelFs:SetText(label)
 
     local dd = CreateFrame("Frame", nextDropdownName(), container, "UIDropDownMenuTemplate")
@@ -734,7 +717,7 @@ local function buildProfilesPanel()
 
     local seedDd = CreateFrame("Frame", nextDropdownName(), createRow, "UIDropDownMenuTemplate")
     seedDd:SetPoint("TOPLEFT", seedLabel, "BOTTOMLEFT", -18, -4)
-    UIDropDownMenu_SetWidth(seedDd, 160)
+    UIDropDownMenu_SetWidth(seedDd, 220)
     UIDropDownMenu_SetText(seedDd, seedText(selectedSeed))
     UIDropDownMenu_Initialize(seedDd, function(_, level)
         for _, it in ipairs(seedItems) do
@@ -967,7 +950,7 @@ local function buildProfilesPanel()
     -- destroys + recreates rows on every change.
     local listFrame = CreateFrame("Frame", nil, panel, "BackdropTemplate")
     listFrame:SetPoint("TOP", panel.lastAnchor, "BOTTOM", 0, -CARD_GAP_Y)
-    listFrame:SetPoint("LEFT", panel, "LEFT", PANEL_LEFT_MARGIN, 0)
+    listFrame:SetPoint("LEFT", panel, "LEFT", ns.layout.PANEL_LEFT_MARGIN, 0)
     listFrame:SetPoint("BOTTOM", panel, "BOTTOM", 0, 16)
     listFrame:SetWidth(PROFILES_LIST_W)
     if listFrame.SetBackdrop then
@@ -1076,9 +1059,19 @@ function ns.BuildOptions()
     profilesCategory = registerPanel(buildProfilesPanel(), rootCategory)
 end
 
+-- Tear down the per-row edit modal entirely. Called when entering another config surface so the
+-- row modal's stale row reference can't get out of sync with the underlying profile. Delegates
+-- to the addon method that all close paths share.
+local function closeRowEditDialog()
+    if ConsumableTrackerAddon.CloseRowEditDialog then
+        ConsumableTrackerAddon:CloseRowEditDialog()
+    end
+end
+
 -- Open the Profiles sub-category directly. Used by /ct profiles + the foldout dropdown's
 -- "Manage profiles" entry.
 function ns.OpenProfilesPanel()
+    closeRowEditDialog()
     ns.BuildOptions()
     if profilesCategory then
         ---@cast profilesCategory SettingsCategory
@@ -1106,6 +1099,7 @@ function ns.ToggleOptions()
         ns.settingsClosedAt = GetTime()
         return
     end
+    closeRowEditDialog()
     ns.BuildOptions()
     -- BuildOptions populates rootCategory; the cast quiets need-check-nil at this call site.
     ---@cast rootCategory SettingsCategory

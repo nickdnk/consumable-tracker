@@ -118,6 +118,7 @@ function ConsumableTrackerAddon:CloseConfigForCombat()
         closeSettings(false)
     end
     ns.CloseOptions()
+    self:CloseRowEditDialog()
 end
 
 function ConsumableTrackerAddon:OpenSettings()

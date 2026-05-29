@@ -34,6 +34,28 @@ ns.utils = {
 
 ns.settingsClosedAt = 0
 
+-- Shared layout constants for native panels (options + row-edit modal). Single source so the
+-- options panel and other native frames pad/space widgets identically.
+---@class CTLayout
+---@field PANEL_LEFT_MARGIN integer        @left inset from the panel/frame edge
+---@field UIDROPDOWN_TEMPLATE_PADDING integer  @invisible chrome on UIDropDownMenuTemplate's left edge
+---@field GAP_BEFORE_SECTION integer       @vertical gap before a section header
+---@field GAP_BEFORE_CHECKBOX integer      @vertical gap before a checkbox (or a new field section)
+---@field GAP_BEFORE_SLIDER integer        @vertical gap before a slider
+---@field GAP_BEFORE_DROPDOWN integer      @vertical gap before a dropdown
+---@field HELP_GAP_DEFAULT integer         @gap between a control and its muted help text
+---@field HELP_GAP_SLIDER integer          @extra clearance below sliders (value text + hit box)
+ns.layout = {
+    PANEL_LEFT_MARGIN = 16,
+    UIDROPDOWN_TEMPLATE_PADDING = 20,
+    GAP_BEFORE_SECTION = 32,
+    GAP_BEFORE_CHECKBOX = 18,
+    GAP_BEFORE_SLIDER = 40,
+    GAP_BEFORE_DROPDOWN = 30,
+    HELP_GAP_DEFAULT = 6,
+    HELP_GAP_SLIDER = 16,
+}
+
 ---@type Color
 ns.utils.EnchantColor = { r = 15 / 255, g = 123 / 255, b = 255 / 255 }
 ---@type Color

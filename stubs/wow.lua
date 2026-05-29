@@ -31,6 +31,9 @@
 ---@field GetParent fun(self:Region):Region
 ---@field SetAlpha fun(self:Region, alpha:number)
 ---@field GetAlpha fun(self:Region):number
+---@field GetEffectiveScale fun(self:Region):number
+---@field GetScale fun(self:Region):number
+---@field SetScale fun(self:Region, scale:number)
 
 ---@class Frame : Region
 ---@field CreateTexture fun(self:Frame, name:string?, layer:string?, template:string?, sublevel:integer?):Texture
@@ -261,10 +264,14 @@ function IsSpellKnown(spellId, petSpell)
     return WowMockFixtures.spellKnown
 end
 
----@param spellId integer
----@return table?
-function GetSpellInfo(spellId)
-    return WowMockFixtures.spells[spellId]
+---@param spellIdOrName integer|string
+---@return string?, string?, integer?, number?, number?, number?, integer?
+function GetSpellInfo(spellIdOrName)
+    local s = WowMockFixtures.spells[spellIdOrName]
+    if not s then
+        return nil
+    end
+    return s.name, nil, s.iconID, 0, 0, 0, type(spellIdOrName) == "number" and spellIdOrName or nil
 end
 
 ---@param spellId integer
@@ -281,6 +288,17 @@ function GetItemInfo(id)
         return nil
     end
     return name, nil, 1, 60, 60, "Consumable", "Food", 20, "", 12345
+end
+
+---@param id integer
+---@return string?
+function GetItemIcon(id)
+    return WowMockFixtures.items[id] and "Interface\\Icons\\Stub" or nil
+end
+
+---@return number, number
+function GetCursorPosition()
+    return 0, 0
 end
 
 ---@return string?, integer?, string?, integer?
@@ -541,6 +559,9 @@ SettingsPanel = nil
 
 ---@type Frame
 InterfaceOptionsFrame = nil
+
+---@type Frame
+GameMenuFrame = nil
 
 ---@type table?
 ConsumableTrackerProfiles = nil
