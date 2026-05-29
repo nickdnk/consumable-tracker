@@ -1118,7 +1118,7 @@ local function buildProfilesPanel()
         setDdText(secondaryDd, 2)
 
         if autoSwitchCb then
-            autoSwitchCb:SetChecked(ConsumableTrackerConfiguration.autoSwitchSpecOnProfile ~= false)
+            autoSwitchCb:SetChecked(ConsumableTrackerConfiguration.autoSwitchSpecOnProfile)
             autoSwitchCb:SetEnabled(available)
             if autoSwitchCb.label then
                 autoSwitchCb.label:SetTextColor(available and 1 or 0.5, available and 1 or 0.5, available and 1 or 0.5)

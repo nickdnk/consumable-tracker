@@ -2270,7 +2270,7 @@ local function initConfig()
             version = currentConfigVersion,
             mainVisibility = "always",
             lockTracker = false,
-            autoSwitchSpecOnProfile = true,
+            autoSwitchSpecOnProfile = false,
             minimap = {
                 hide = false,
             },
@@ -3665,7 +3665,7 @@ function ConsumableTrackerAddon:SetActiveConfig(id)
     -- here with currentSpec matching, skipping this branch and committing the switch). Avoids
     -- the double-rebuild of switching the profile, then immediately switching again on spec
     -- change. Gated on the per-character auto-switch toggle (nil = default-on).
-    if ConsumableTrackerConfiguration.autoSwitchSpecOnProfile ~= false and ns.isDualSpecAvailable() then
+    if ConsumableTrackerConfiguration.autoSwitchSpecOnProfile == true and ns.isDualSpecAvailable() then
         local currentSpec = ns.specGet()
         for spec, configId in pairs(p.specProfiles or {}) do
             if configId == id and spec ~= currentSpec then
