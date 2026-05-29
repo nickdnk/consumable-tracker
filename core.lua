@@ -1410,6 +1410,11 @@ local function buildMainContainers()
         end
         mainConsumablesContainer:StopMovingOrSizing()
         ConsumableTrackerWindowPosition.width = mainConsumablesContainer:GetWidth()
+        -- StartSizing can leave implicit anchors that conflict with the
+        -- configured top/bottom mainAnchor — visible as the bar collapsing toward the middle
+        -- instead of growing down/up. Re-assert mainAnchor here so the next layout pass uses
+        -- the right edge as the pivot.
+        reanchorMainContainer()
     end)
 
     local headerRow = CreateFrame("Frame", nil, mainConsumablesContainer)
