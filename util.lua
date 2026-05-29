@@ -34,6 +34,47 @@ ns.utils = {
 
 ns.settingsClosedAt = 0
 
+-- Lazy + cached ElvUI Skins module resolution. Fetches `E:GetModule("Skins")` once when first
+-- needed; subsequent calls return the cached handle (or nil if ElvUI isn't loaded).
+local cachedSkins
+local skinsResolved = false
+local function resolveSkins()
+    if skinsResolved then
+        return cachedSkins
+    end
+    skinsResolved = true
+    local ok, E = pcall(function()
+        return _G.ElvUI and unpack(_G.ElvUI)
+    end)
+    if ok and E and E.GetModule then
+        local ok2, mod = pcall(E.GetModule, E, "Skins")
+        if ok2 then
+            cachedSkins = mod
+        end
+    end
+    return cachedSkins
+end
+
+-- Call the first available Skins handler in `methodNames` on `widget`. No-op when ElvUI isn't
+-- loaded. Survives ElvUI version drift since each handler is pcall'd.
+---@param widget Region
+---@param methodNames string[]   @e.g. {"HandleFrame"} or {"HandleItemButton","HandleIcon"}
+---@param ... any                @extra args forwarded to the handler
+function ns.applySkin(widget, methodNames, ...)
+    local Skins = resolveSkins()
+    if not Skins then
+        return
+    end
+    local args = { ... }
+    for _, name in ipairs(methodNames) do
+        local handler = Skins[name]
+        if handler then
+            pcall(handler, Skins, widget, unpack(args))
+            return
+        end
+    end
+end
+
 -- Render an AceDB profile key "Name - <classID> - Realm" with the class component translated
 -- back to the client's localized class name. Falls back to the raw key for non-conforming
 -- profile names (e.g. AceDB's "Default").

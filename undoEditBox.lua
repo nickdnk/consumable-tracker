@@ -30,7 +30,10 @@ function ns.CreateUndoEditBox(parent, topAnchor, bottomAnchor, initialText)
         edgeSize = 12,
         insets = { left = borderWidth, right = borderWidth, top = borderWidth, bottom = borderWidth },
     })
-    scrollContainer:SetBackdropColor(0, 0, 0, 0.8)
+    -- Full alpha so the background reads as one solid block. At 0.8 the area outside the
+    -- editbox's own 1.0-alpha backdrop looked translucent on TBC, making only the text region
+    -- appear "fully black".
+    scrollContainer:SetBackdropColor(0, 0, 0, 1)
     scrollContainer:SetClipsChildren(true)
 
     -- you should think we could do this outside creating the frame, but it has to be done before adding the scroll children

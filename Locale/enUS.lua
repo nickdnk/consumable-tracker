@@ -133,7 +133,8 @@ L.CFG_PARSE_ERR = "Unknown parse error"
 L.CFG_UNKNOWN_ERR = "Unknown error"
 L.CFG_VALID_ONE = "Configuration is valid. Tracking %d buff."
 L.CFG_VALID_MANY = "Configuration is valid. Tracking %d buffs."
-L.CFG_SAVE_COMBAT = "Configuration cannot be saved in combat."
+L.CFG_ADV_DESC =
+    "You can manually edit the current profile's configuration. This is for advanced users and is typically not required for basic use."
 
 -- ===== Options panel =====
 L.OPT_GENERAL = "General"

@@ -125,7 +125,8 @@ L.CFG_PARSE_ERR = "Erreur d'analyse inconnue"
 L.CFG_UNKNOWN_ERR = "Erreur inconnue"
 L.CFG_VALID_ONE = "Configuration valide. %d buff suivi."
 L.CFG_VALID_MANY = "Configuration valide. %d buffs suivis."
-L.CFG_SAVE_COMBAT = "La configuration ne peut pas être enregistrée en combat."
+L.CFG_ADV_DESC =
+    "Vous pouvez modifier manuellement la configuration du profil actif. Réservé aux utilisateurs avancés, ce n'est généralement pas nécessaire pour un usage de base."
 
 L.OPT_GENERAL = "Général"
 L.VAL_PROTMODE_AUTO = "Automatique"

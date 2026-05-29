@@ -2580,32 +2580,7 @@ function ConsumableTrackerAddon:ShowRowEditDialog(rowIndex)
     local hasMinimum = (type(rowConfig.items) == "table" and next(rowConfig.items) ~= nil)
         or (type(rowConfig.enchants) == "table" and next(rowConfig.enchants) ~= nil)
 
-    -- Resolve ElvUI's Skins module if present so the modal chrome + inputs + button visually match
-    -- the rest of the user's UI. pcall'd to survive ElvUI version drift / absence.
-    local Skins
-    local resolveOk, E = pcall(function()
-        return _G.ElvUI and unpack(_G.ElvUI)
-    end)
-    if resolveOk and E and E.GetModule then
-        local ok, mod = pcall(E.GetModule, E, "Skins")
-        if ok then
-            Skins = mod
-        end
-    end
-    local function applySkin(widget, methodNames, ...)
-        if not Skins then
-            return
-        end
-        local args = { ... }
-        for _, name in ipairs(methodNames) do
-            local handler = Skins[name]
-            if handler then
-                pcall(handler, Skins, widget, unpack(args))
-                return
-            end
-        end
-    end
-
+    local applySkin = ns.applySkin
     local frame = ConsumableTrackerAddon.frames.rowEditDialog
     if not frame then
         frame = CreateFrame("Frame", "ConsumableTrackerRowEditDialog", UIParent, "BasicFrameTemplateWithInset")

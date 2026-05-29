@@ -70,15 +70,6 @@ local function closeSettings(save)
 
     ns.settingsClosedAt = GetTime()
     if save then
-        if InCombatLockdown() then
-            mainConfigPanel.resultText:SetText(L.CFG_SAVE_COMBAT)
-            mainConfigPanel.resultText:SetTextColor(
-                utils.ActiveBarWarningColor.r,
-                utils.ActiveBarWarningColor.g,
-                utils.ActiveBarWarningColor.b
-            )
-            return
-        end
         if configurationToSave then
             ns.setTrackedBuffs(configurationToSave)
         end
@@ -131,22 +122,19 @@ function ConsumableTrackerAddon:OpenSettings()
         ConsumableTrackerAddon:ToggleEditMode()
     end
 
-    mainConfigPanel = CreateFrame("Frame", nil, UIParent, "BackdropTemplate")
-    mainConfigPanel:EnableMouse(true)
-    mainConfigPanel:SetMovable(true)
-    mainConfigPanel:RegisterForDrag("LeftButton")
-    mainConfigPanel:SetClampedToScreen(true)
-    mainConfigPanel:SetScript("OnDragStart", function(s)
-        s:StartMoving()
-    end)
-    mainConfigPanel:SetScript("OnDragStop", function(s)
-        s:StopMovingOrSizing()
-    end)
-    mainConfigPanel:SetClipsChildren(true)
+    mainConfigPanel = CreateFrame("Frame", "ConsumableTrackerAdvancedConfig", UIParent, "BasicFrameTemplateWithInset")
+    ns.applySkin(mainConfigPanel, { "HandleFrame" })
     mainConfigPanel:SetSize(600, 620)
     mainConfigPanel:SetPoint("CENTER")
     mainConfigPanel:SetFrameStrata("DIALOG")
     mainConfigPanel:SetToplevel(true)
+    mainConfigPanel:SetMovable(true)
+    mainConfigPanel:EnableMouse(true)
+    mainConfigPanel:RegisterForDrag("LeftButton")
+    mainConfigPanel:SetClampedToScreen(true)
+    mainConfigPanel:SetScript("OnDragStart", mainConfigPanel.StartMoving)
+    mainConfigPanel:SetScript("OnDragStop", mainConfigPanel.StopMovingOrSizing)
+    mainConfigPanel:EnableKeyboard(true)
     mainConfigPanel:SetScript("OnKeyDown", function(s, key)
         if key == "ESCAPE" then
             closeSettings(false)
@@ -154,83 +142,63 @@ function ConsumableTrackerAddon:OpenSettings()
                 s:SetPropagateKeyboardInput(false)
             end
         else
-            -- or you can't move when options is open!
             if not InCombatLockdown() then
                 s:SetPropagateKeyboardInput(true)
             end
         end
     end)
+    mainConfigPanel.TitleText:SetText(L.MENU_ADVANCED)
+    -- Built-in close button on the template just Hide()s; route it through closeSettings so the
+    -- session state (debounce timer, pending text, etc.) tears down properly.
+    if mainConfigPanel.CloseButton then
+        mainConfigPanel.CloseButton:SetScript("OnClick", function()
+            closeSettings(false)
+        end)
+    end
 
-    mainConfigPanel:SetBackdrop({
-        bgFile = "Interface\\Buttons\\WHITE8x8",
-        tile = false,
-        insets = { left = 1, right = 1, top = 1, bottom = 1 },
-    })
-    mainConfigPanel:SetBackdropColor(0, 0, 0, 0.9) -- r, g, b, alpha
-    mainConfigPanel:SetBackdropBorderColor(0, 0, 0, 1)
+    -- Muted helper text below the title strip explaining what this modal is for. Left edge
+    -- shifts in by 20px (CreateUndoEditBox's internal indent) so it lines up with the editor's
+    -- text start instead of the modal's left edge.
+    local helperText = mainConfigPanel:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
+    helperText:SetPoint("TOPLEFT", mainConfigPanel, "TOPLEFT", 28, -32)
+    helperText:SetPoint("RIGHT", mainConfigPanel, "RIGHT", -16, 0)
+    helperText:SetJustifyH("LEFT")
+    helperText:SetJustifyV("TOP")
+    helperText:SetText(L.CFG_ADV_DESC)
 
-    -- Header container
-    local headerBG = CreateFrame("Frame", nil, mainConfigPanel, "BackdropTemplate")
-    headerBG:SetPoint("TOPLEFT", 0, -3)
-    headerBG:SetPoint("RIGHT", 0, 0)
-    headerBG:SetFrameLevel(50)
-    headerBG:SetHeight(32)
-
-    local closeBtn = CreateFrame("Button", nil, mainConfigPanel, "UIPanelCloseButton")
-    closeBtn:SetPoint("TOPRIGHT", headerBG, "TOPRIGHT", -2, 1)
-    closeBtn:SetFrameLevel(51)
-    closeBtn:SetScript("OnClick", function()
-        closeSettings(false)
-    end)
-
-    local header = headerBG:CreateFontString(nil, "OVERLAY")
-    header:SetFont(utils.NotoSans, 12)
-    header:SetPoint("TOPLEFT", 10, -5)
-    header:SetText("ConsumableTracker")
-
-    local versionString = headerBG:CreateFontString(nil, "OVERLAY")
-    versionString:SetFont(utils.NotoSans, 8)
-    versionString:SetPoint("TOPLEFT", header, "BOTTOMLEFT", 1, -1)
-    versionString:SetText(
-        string.format("%s by %s", C_AddOns.GetAddOnMetadata(addonName, "Version"), "Nyxito, Nek'Rosh")
-    )
-    versionString:SetTextColor(0.7, 0.7, 0.7)
-
-    local divider = headerBG:CreateTexture(nil, "OVERLAY")
-    divider:SetTexture("Interface\\Buttons\\WHITE8x8")
-    divider:SetPoint("BOTTOMLEFT", headerBG, "BOTTOMLEFT", 2, 0)
-    divider:SetPoint("BOTTOMRIGHT", headerBG, "BOTTOMRIGHT", -2, 0)
-    divider:SetHeight(2)
-    divider:SetVertexColor(0.2, 0.2, 0.2, 0.5)
+    -- Invisible top anchor: TOP follows the helper text (12px buffer cancels CreateUndoEditBox's
+    -- internal -18 to land the editor ~6px below the help line); LEFT/RIGHT pin to the modal so
+    -- the helper text's own left shift doesn't bleed into the editor's position.
+    local topAnchor = CreateFrame("Frame", nil, mainConfigPanel)
+    topAnchor:SetPoint("TOP", helperText, "BOTTOM", 0, 12)
+    topAnchor:SetPoint("LEFT", mainConfigPanel, "LEFT", 0, 0)
+    topAnchor:SetPoint("RIGHT", mainConfigPanel, "RIGHT", 0, 0)
+    topAnchor:SetHeight(1)
 
     local scrollContainer = ns.CreateUndoEditBox(
         mainConfigPanel,
-        divider,
+        topAnchor,
         mainConfigPanel,
         utils.PrettyPrintTable(ns.getTrackedBuffs() or {})
     )
-
-    local configurationLabel = mainConfigPanel:CreateFontString(nil, "OVERLAY")
-    configurationLabel:SetFont(utils.NotoSans, 10)
-    configurationLabel:SetPoint("BOTTOMLEFT", scrollContainer, "TOPLEFT", 1, 1)
-    configurationLabel:SetText(L.CONFIG_TITLE)
-    configurationLabel:SetTextColor(0.7, 0.7, 0.7)
+    ns.applySkin(scrollContainer, { "HandleEditBox", "HandleFrame" })
 
     mainConfigPanel.undoEditBox = scrollContainer
 
     local footer = CreateFrame("Frame", nil, mainConfigPanel)
-    footer:SetPoint("TOPLEFT", scrollContainer, "BOTTOMLEFT", 0, -3)
+    footer:SetPoint("TOPLEFT", scrollContainer, "BOTTOMLEFT", 0, -6)
     footer:SetPoint("RIGHT", scrollContainer, "RIGHT", 0, 0)
-    footer:SetPoint("BOTTOM", mainConfigPanel, "BOTTOM", 0, 0)
+    footer:SetPoint("BOTTOM", mainConfigPanel, "BOTTOM", 0, 14)
 
     local saveBtn = CreateFrame("Button", nil, footer, "UIPanelButtonTemplate")
-    saveBtn:SetSize(50, 26)
+    saveBtn:SetSize(80, 22)
     saveBtn:SetText(L.BTN_SAVE)
-    saveBtn:SetPoint("BOTTOMRIGHT", footer, "BOTTOMRIGHT", -0, 20)
+    saveBtn:SetPoint("BOTTOMRIGHT", footer, "BOTTOMRIGHT", 0, 0)
     saveBtn:SetEnabled(false)
     saveBtn:SetScript("OnClick", function()
         closeSettings(true)
     end)
+    ns.applySkin(saveBtn, { "HandleButton" })
 
     local resultText = footer:CreateFontString(nil, "OVERLAY")
     resultText:SetFont(utils.NotoSans, 9, "")
