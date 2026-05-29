@@ -124,10 +124,12 @@ function ConsumableTrackerAddon:resetState()
             b.selectionToggle:ClearAllPoints()
             b.selectionToggle:SetParent(nil)
 
-            if b.editButton then
-                b.editButton:Hide()
-                b.editButton:ClearAllPoints()
-                b.editButton:SetParent(nil)
+            if b.iconGlow then
+                if b.iconGlowAnim then
+                    b.iconGlowAnim:Stop()
+                end
+                b.iconGlow:Hide()
+                b.iconGlow:ClearAllPoints()
             end
 
             b.absorbBar:Hide()
@@ -327,7 +329,8 @@ end
 ---@field selectionToggle Button
 ---@field reorderUp Button
 ---@field reorderDown Button
----@field editButton Button   @edit-mode only: opens the row edit modal (rename + minimum)
+---@field iconGlow Texture           @edit-mode only: pulsing border on the row icon
+---@field iconGlowAnim AnimationGroup
 ---@field iconHolder Frame
 
 ---@class BuffStatusBar : StatusBar
@@ -569,31 +572,29 @@ local function createBar(index, resolvedRow, barCount, rightAlign)
         end
     )
 
-    -- Edit button (per-row): opens a modal to rename the row, toggle clickable, and set the
-    -- minimum item count. Sits in the slot that used to host the (now-removed) clickable toggle.
+    -- Per-row edit affordance: a pulsing glow texture (same SpellActivationOverlay style as the
+    -- global edit-mode button) shown only in edit mode. The click handler lives on hoverFrame
+    -- (see below) so it doesn't compete with the foldout hover/secure-template handling.
     do
-        local size = ConsumableTrackerConfiguration.rowSize - 1
-        local editOffset = toggleOffset + (ConsumableTrackerConfiguration.rowSize + 2)
-        local btn = CreateFrame("Button", nil, wrapper)
-        btn:SetSize(size, size)
-        if rightAlign then
-            btn:SetPoint("RIGHT", wrapper, "LEFT", -editOffset, 0)
-        else
-            btn:SetPoint("LEFT", wrapper, "RIGHT", editOffset, 0)
-        end
-        btn:SetNormalTexture("Interface\\Buttons\\UI-OptionsButton")
-        btn:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square")
-        btn:Hide()
-        btn:SetScript("OnEnter", function()
-            GameTooltip:SetOwner(btn, "ANCHOR_RIGHT")
-            GameTooltip:SetText(L.EDIT_ROW_TITLE)
-            GameTooltip:Show()
-        end)
-        btn:SetScript("OnLeave", GameTooltip_Hide)
-        btn:SetScript("OnClick", function()
-            ConsumableTrackerAddon:ShowRowEditDialog(index)
-        end)
-        wrapper.editButton = btn
+        local outset = math.max(2, math.floor(ConsumableTrackerConfiguration.rowSize * 0.15))
+        -- OVERLAY sub-level 7 (max) keeps the glow above other OVERLAY layers from nearby rows.
+        local glow = wrapper:CreateTexture(nil, "OVERLAY", nil, 7)
+        glow:SetTexture("Interface\\SpellActivationOverlay\\IconAlert")
+        glow:SetTexCoord(0.00781250, 0.50781250, 0.27734375, 0.52734375)
+        glow:SetBlendMode("ADD")
+        glow:SetPoint("TOPLEFT", wrapper.bar.texture, "TOPLEFT", -outset, outset)
+        glow:SetPoint("BOTTOMRIGHT", wrapper.bar.texture, "BOTTOMRIGHT", outset, -outset)
+        glow:Hide()
+        wrapper.iconGlow = glow
+
+        local anim = glow:CreateAnimationGroup()
+        anim:SetLooping("BOUNCE")
+        local pulse = anim:CreateAnimation("Alpha")
+        pulse:SetFromAlpha(1.0)
+        pulse:SetToAlpha(0.35)
+        pulse:SetDuration(0.6)
+        pulse:SetSmoothing("IN_OUT")
+        wrapper.iconGlowAnim = anim
     end
 
     ---@param idx integer
@@ -629,12 +630,19 @@ local function createBar(index, resolvedRow, barCount, rightAlign)
 
         -- Edit-mode click blocker: a mouse-grabbing overlay shown in edit mode so the secure
         -- button underneath can't be triggered while editing. Non-secure, so it's safe to
-        -- show/hide in combat (unlike changing the button's secure attributes).
+        -- show/hide in combat (unlike changing the button's secure attributes). Left-click on
+        -- the blocker opens the row's edit modal — gives the foldout icons the same edit
+        -- affordance as the row icon itself.
         local blocker = CreateFrame("Frame", nil, btn)
         blocker:SetAllPoints(btn)
         blocker:SetFrameStrata("HIGH")
         blocker:EnableMouse(true)
         blocker:Hide()
+        blocker:SetScript("OnMouseUp", function(_, button)
+            if button == "LeftButton" and editModeActive then
+                ConsumableTrackerAddon:ShowRowEditDialog(index)
+            end
+        end)
         btn.editBlocker = blocker
 
         return btn
@@ -732,7 +740,6 @@ local function createBar(index, resolvedRow, barCount, rightAlign)
     end
     itemContainer:SetAttribute("foldout", false)
     itemContainer.buttons = {}
-    itemContainer:SetFrameStrata("HIGH")
     itemContainer:Hide()
     itemContainer:SetAttribute(
         "_onattributechanged",
@@ -795,10 +802,15 @@ local function createBar(index, resolvedRow, barCount, rightAlign)
     hoverFrame:SetSize(ConsumableTrackerConfiguration.rowSize + 5, ConsumableTrackerConfiguration.rowSize)
     hoverFrame:EnableMouse(true)
 
-    -- Shift+right-click the row's icon to stop tracking the whole row.
+    -- Shift+right-click stops tracking the whole row. Left-click in edit mode opens the row
+    -- edit modal (clicking the row's icon is the edit affordance now that the floating edit
+    -- button was removed; we wire here instead of on a separate overlay so the secure foldout
+    -- hover keeps working).
     hoverFrame:SetScript("OnMouseUp", function(_, button)
         if button == "RightButton" and IsShiftKeyDown() then
             ConsumableTrackerAddon:RemoveTrackedRow(index)
+        elseif button == "LeftButton" and editModeActive then
+            ConsumableTrackerAddon:ShowRowEditDialog(index)
         end
     end)
 
@@ -904,13 +916,15 @@ local function setBuffContainerSize()
 
                 if editModeActive and not wrapper.selectionToggle:IsShown() then
                     wrapper.selectionToggle:Show()
-                    if wrapper.editButton then
-                        wrapper.editButton:Show()
+                    if wrapper.iconGlow then
+                        wrapper.iconGlow:Show()
+                        wrapper.iconGlowAnim:Play()
                     end
                 elseif not editModeActive and wrapper.selectionToggle:IsShown() then
                     wrapper.selectionToggle:Hide()
-                    if wrapper.editButton then
-                        wrapper.editButton:Hide()
+                    if wrapper.iconGlow then
+                        wrapper.iconGlowAnim:Stop()
+                        wrapper.iconGlow:Hide()
                     end
                 end
 
@@ -2544,6 +2558,15 @@ function ConsumableTrackerAddon:ShowRowEditDialog(rowIndex)
     if not rowConfig then
         return
     end
+    -- Clicking the icon overlay for the row whose modal is already open toggles it closed.
+    -- Compare table identity (not index) so a reorder mid-edit doesn't make the toggle target
+    -- the wrong row.
+    local existing = self.frames and self.frames.rowEditDialog
+    ---@cast existing Frame|{activeRow:BuffConfig?}|nil
+    if existing and existing.activeRow == rowConfig then
+        self:CloseRowEditDialog()
+        return
+    end
     -- The minimum-count field applies to any row that holds consumable stacks: regular item rows
     -- and enchant rows (oils/sharpening stones) both count down per use. Spell-only rows have no
     -- count, so the field stays hidden for them.
@@ -2563,6 +2586,20 @@ function ConsumableTrackerAddon:ShowRowEditDialog(rowIndex)
         frame:RegisterForDrag("LeftButton")
         frame:SetScript("OnDragStart", frame.StartMoving)
         frame:SetScript("OnDragStop", frame.StopMovingOrSizing)
+        -- Mouse-down on the modal background clears focus from any input so typing-anywhere
+        -- doesn't keep going into a stale editbox. The input fields capture clicks themselves
+        -- so this only fires when the click lands on empty modal space.
+        frame:SetScript("OnMouseDown", function(self)
+            if self.nameBox then
+                self.nameBox:ClearFocus()
+            end
+            if self.minBox then
+                self.minBox:ClearFocus()
+            end
+            if self.idBox then
+                self.idBox:ClearFocus()
+            end
+        end)
         frame:SetClampedToScreen(true)
         frame:EnableKeyboard(true)
         frame:SetScript("OnKeyDown", function(self, key)
@@ -2593,6 +2630,12 @@ function ConsumableTrackerAddon:ShowRowEditDialog(rowIndex)
         nameBox:SetAutoFocus(false)
         nameBox:SetMaxLetters(64)
         nameBox:SetScript("OnEscapePressed", nameBox.ClearFocus)
+        -- InputBoxTemplate selects all text on focus by default; suppress so clicking the field
+        -- just drops the cursor at end (matches platform-typical text-field behavior).
+        nameBox:SetScript("OnEditFocusGained", function(self)
+            self:HighlightText(0, 0)
+            self:SetCursorPosition(#(self:GetText() or ""))
+        end)
         applySkin(nameBox, { "HandleEditBox" })
         frame.nameBox = nameBox
 
@@ -2617,6 +2660,10 @@ function ConsumableTrackerAddon:ShowRowEditDialog(rowIndex)
         minBox:SetNumeric(true)
         minBox:SetMaxLetters(6)
         minBox:SetScript("OnEscapePressed", minBox.ClearFocus)
+        minBox:SetScript("OnEditFocusGained", function(self)
+            self:HighlightText(0, 0)
+            self:SetCursorPosition(#(self:GetText() or ""))
+        end)
         applySkin(minBox, { "HandleEditBox" })
         frame.minBox = minBox
 
@@ -2752,6 +2799,10 @@ function ConsumableTrackerAddon:ShowRowEditDialog(rowIndex)
         idBox:SetNumeric(true)
         idBox:SetMaxLetters(10)
         idBox:SetScript("OnEscapePressed", idBox.ClearFocus)
+        idBox:SetScript("OnEditFocusGained", function(self)
+            self:HighlightText(0, 0)
+            self:SetCursorPosition(#(self:GetText() or ""))
+        end)
         applySkin(idBox, { "HandleEditBox" })
         frame.idBox = idBox
 
@@ -2826,6 +2877,11 @@ function ConsumableTrackerAddon:ShowRowEditDialog(rowIndex)
         ConsumableTrackerAddon.frames.rowEditDialog = frame
     end
 
+    -- Drop focus from any input field so reopening on a different row doesn't keep a previous
+    -- field "active" (which would also keep its highlight visible).
+    frame.nameBox:ClearFocus()
+    frame.minBox:ClearFocus()
+    frame.idBox:ClearFocus()
     frame.TitleText:SetText(L.EDIT_ROW_TITLE)
     -- Compute the row-type indicator from the live row data. Enchant rows use the enchant blue
     -- and surface the slot they're bound to; buff/item rows use yellow.
@@ -3338,6 +3394,7 @@ function ConsumableTrackerAddon:ShowRowEditDialog(rowIndex)
         end)
     end)
 
+    frame.activeRow = rowConfig
     frame:Show()
 end
 
