@@ -198,7 +198,7 @@ describe("Pure.DetermineIconForNonActiveSpell", function()
         assert.same(GREEN, color)
     end)
 
-    it("minimum not met (0 < count < minimum): below-threshold reads as out (red)", function()
+    it("minimum not met (0 < count < minimum): stays warning color", function()
         ---@type ResolvedRow
         local row = {
             isSelected = true,
@@ -210,7 +210,7 @@ describe("Pure.DetermineIconForNonActiveSpell", function()
             buffs = { itemBuff({ itemID = 1, name = "Bread", icon = 200, count = 3 }) },
         }
         local _, _, color = Pure.DetermineIconForNonActiveSpell(row)
-        assert.same(NO_ITEM, color)
+        assert.same(WARNING, color)
     end)
 
     it("multi-spell row with no items: uses row name + first useable spell icon", function()

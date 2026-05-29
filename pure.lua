@@ -127,14 +127,11 @@ function ns.Pure.DetermineIconForNonActiveSpell(resolvedRow)
         -- Priority order:
         --  1. Tracked count of 0 → red. Wins over hasUseableSpell so an ingredient-backed
         --     buff row with no reagents reads "out".
-        --  2. A `minimum` set and count < minimum → red. Below threshold = under-stocked,
-        --     same severity as fully out.
-        --  3. A `minimum` set and count >= minimum → green (stocked-up).
-        --  4. Useable spell or any tracked count > 0 → yellow (have something).
-        --  5. Otherwise red.
+        --  2. A `minimum` set and count >= minimum → green (stocked-up).
+        --  3. Useable spell or any tracked count > 0 → yellow (have something, possibly
+        --     under-minimum — under-minimum is a warning, not "out").
+        --  4. Otherwise red.
         if count ~= nil and count == 0 then
-            textColor = noItemColor
-        elseif resolvedRow.minimum and count and count < resolvedRow.minimum then
             textColor = noItemColor
         elseif resolvedRow.minimum and count and count >= resolvedRow.minimum then
             textColor = ns.utils.ActiveBarColor
