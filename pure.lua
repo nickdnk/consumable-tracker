@@ -123,8 +123,8 @@ function ns.Pure.DetermineIconForNonActiveSpell(resolvedRow)
     end
     if not textColor then
         local count = resolvedRow.totalItemCount
-        -- 'minimum' (items-only): a stocked-up row (count >= minimum) shows green; otherwise yellow
-        -- when anything is available, red when nothing is.
+        -- 'minimum' (items + enchants): a stocked-up row (count >= minimum) shows green;
+        -- otherwise yellow when anything is available, red when nothing is.
         if resolvedRow.minimum and count and count >= resolvedRow.minimum then
             textColor = ns.utils.ActiveBarColor
         elseif hasUseableSpell or (count ~= nil and count > 0) then

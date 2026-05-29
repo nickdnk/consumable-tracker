@@ -1913,10 +1913,7 @@ local function countItems()
                 state.icon = icon
                 state.textColor = textColor
                 state.desaturateIcon = not hasUseableSpell and data.totalItemCount == 0
-                -- "Green when stocked": when the row defines a minimum and the carried count
-                -- meets it, fill the bar so the user sees they're prepared. Applies to both
-                -- item rows (potions/food) and enchant rows (oils, sharpening stones).
-                state.fullBar = data.minimum ~= nil and (data.totalItemCount or 0) >= data.minimum
+                state.fullBar = false
             end
 
             -- This might be an empty state object if it's a weapon imbue that is currenctly active.
