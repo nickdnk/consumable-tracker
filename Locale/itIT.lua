@@ -59,10 +59,16 @@ L.EDIT_ROW_MINIMUM_DESC =
 L.EDIT_ROW_CLICKABLE = "Cliccabile"
 L.EDIT_ROW_CLICKABLE_DESC =
     "Quando attivo, le icone del menu a comparsa di questa riga possono essere cliccate con il tasto sinistro per usare l'oggetto o lanciare l'incantesimo."
+L.EDIT_ROW_HIDDEN = "Nascosto"
+L.EDIT_ROW_HIDDEN_DESC = "Quando attivo, questa riga è nascosta dal tracker anche se il suo buff è assente."
 L.EDIT_ROW_ICONS_HEADER = "Ordine icone"
 L.EDIT_ROW_ICONS_DESC = "Trascina un'icona su un'altra per riordinarle."
 L.EDIT_ROW_ADD_BY_ID = "Aggiungi tramite ID"
-L.EDIT_ROW_SHIFT_DELETE = "Maiusc+clic sinistro su un'icona per rimuoverla."
+L.EDIT_ROW_SHIFT_DELETE =
+    "Maiusc+clic sinistro su un'icona per rimuoverla. Rimuovi tutte le icone per eliminare la riga."
+L.ROW_TYPE_BUFF = "Buff"
+L.ROW_TYPE_ITEM = "Oggetto"
+L.ROW_TYPE_ENCHANT = "Incantamento"
 L.SEED_COPY = "Copia il profilo attuale"
 L.SEED_DEFAULTS = "Crea dai valori predefiniti della classe"
 L.SEED_BLANK = "Profilo vuoto"

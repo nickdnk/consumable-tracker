@@ -189,6 +189,57 @@ describe("Pure.RowEditSwap", function()
     end)
 end)
 
+describe("Pure.RowEditGroupSizes", function()
+    it("returns empty for cells without groupKey", function()
+        local row = { buffs = { 1, 2, 3 } }
+        local cells = Pure.RowEditCells(row, {})
+        assert.same({}, Pure.RowEditGroupSizes(cells))
+    end)
+
+    it("counts cells per groupKey", function()
+        local row = { items = { 1, 2, 3, 4 } }
+        local mapping = { [1] = 100, [2] = 100, [3] = 200, [4] = 300 }
+        local cells = Pure.RowEditCells(row, mapping)
+        local sizes = Pure.RowEditGroupSizes(cells)
+        assert.equals(2, sizes[100])
+        assert.equals(1, sizes[200])
+        assert.equals(1, sizes[300])
+    end)
+
+    it("counts multi-item sub-cells against their shared buff", function()
+        local multi = { buff = 555, ids = { 11, 22, 33 } }
+        local row = { items = { multi } }
+        local cells = Pure.RowEditCells(row, {})
+        local sizes = Pure.RowEditGroupSizes(cells)
+        assert.equals(3, sizes[555])
+    end)
+
+    it("ignores cells with nil groupKey when counting", function()
+        local mapping = { [1] = 100, [2] = 100 }
+        local row = { items = { 1, 2, 99 } }
+        local cells = Pure.RowEditCells(row, mapping)
+        local sizes = Pure.RowEditGroupSizes(cells)
+        assert.equals(2, sizes[100])
+        assert.is_nil(sizes[99])
+    end)
+
+    it("crosses the 2-member threshold when a second item with the same buff is added", function()
+        -- Before add: 1 bare item with mapped buff 100 → singleton, would not be tinted.
+        local mapping = { [1] = 100, [2] = 100 }
+        local row = { items = { 1 } }
+        local before = Pure.RowEditGroupSizes(Pure.RowEditCells(row, mapping))
+        assert.equals(1, before[100])
+
+        -- Add another item that maps to the same buff via the insert-position helper.
+        local pos = Pure.RowEditInsertPosition(row.items, 2, mapping)
+        table.insert(row.items, pos, 2)
+
+        -- After add: group reaches 2, so the modal would now tint both cells.
+        local after = Pure.RowEditGroupSizes(Pure.RowEditCells(row, mapping))
+        assert.equals(2, after[100])
+    end)
+end)
+
 describe("Pure.RowEditInsertPosition", function()
     it("appends when the new item has no mapped buff", function()
         local items = { 1, 2, 3 }

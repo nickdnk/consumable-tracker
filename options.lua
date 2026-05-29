@@ -229,7 +229,7 @@ local function addCheckbox(panel, key, label, tooltip)
         cb:SetChecked(Get(key) and true or false)
     end)
     if tooltip then
-        addInlineHelp(panel, tooltip, CHECKBOX_HELP_INDENT)
+        addInlineHelp(panel, tooltip, CHECKBOX_HELP_INDENT, ns.layout.HELP_GAP_CHECKBOX)
     end
     return cb
 end

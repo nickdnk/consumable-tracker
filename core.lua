@@ -325,7 +325,6 @@ end
 ---@field rightAlign boolean
 ---@field showProtectionBar boolean
 ---@field selectionToggle Button
----@field rowDropZone Frame
 ---@field reorderUp Button
 ---@field reorderDown Button
 ---@field editButton Button   @edit-mode only: opens the row edit modal (rename + minimum)
@@ -633,7 +632,6 @@ local function createBar(index, resolvedRow, barCount, rightAlign)
     ---@return BarButton
     local function createBtn(idx, parent, icon)
         ---@class BarButton
-        ---@field deleteButton Button
         ---@field editBlocker Frame
         local btn = CreateFrame("Button", nil, parent, "SecureActionButtonTemplate")
         local itemSize = ConsumableTrackerConfiguration.itemIconSize
@@ -659,9 +657,9 @@ local function createBar(index, resolvedRow, barCount, rightAlign)
 
         btn.icon = i
 
-        -- Edit-mode click blocker: a mouse-grabbing overlay shown in edit mode so the secure button
-        -- underneath can't be triggered while editing. Non-secure, so it's safe to show/hide in
-        -- combat (unlike changing the button's secure attributes). Sits below the delete button.
+        -- Edit-mode click blocker: a mouse-grabbing overlay shown in edit mode so the secure
+        -- button underneath can't be triggered while editing. Non-secure, so it's safe to
+        -- show/hide in combat (unlike changing the button's secure attributes).
         local blocker = CreateFrame("Frame", nil, btn)
         blocker:SetAllPoints(btn)
         blocker:SetFrameStrata("HIGH")
@@ -669,36 +667,19 @@ local function createBar(index, resolvedRow, barCount, rightAlign)
         blocker:Hide()
         btn.editBlocker = blocker
 
-        -- Edit-mode delete button (red X), top-right corner. Hidden outside edit mode; shown and
-        -- wired by attachButtonClicks (which knows the tracked id). See refreshEditMode for toggling.
-        local del = CreateFrame("Button", nil, btn)
-        local delSize = math.max(10, math.floor(itemSize * 0.45))
-        del:SetSize(delSize, delSize)
-        del:SetPoint("TOPRIGHT", btn, "TOPRIGHT", 2, 2)
-        del:SetFrameStrata("DIALOG")
-        del:SetNormalTexture("Interface\\Buttons\\UI-GroupLoot-Pass-Up")
-        del:SetHighlightTexture("Interface\\Buttons\\UI-GroupLoot-Pass-Highlight")
-        del:Hide()
-        btn.deleteButton = del
-
         return btn
     end
 
-    -- A plain left-click on a non-clickable row prints the disabled notice. Hooked (not set) so the
-    -- secure use action on clickable buttons still runs. Also wires the edit-mode delete button to
-    -- prune this single item/spell from the row.
+    -- A plain left-click on a non-clickable row prints the disabled notice. Hooked (not set) so
+    -- the secure use action on clickable buttons still runs.
     ---@param btn BarButton
-    ---@param trackedId integer
-    local function attachButtonClicks(btn, trackedId)
+    local function attachButtonClicks(btn)
         btn:HookScript("OnClick", function(_, button)
             if button == "LeftButton" and not resolvedRow.clickable then
                 ConsumableTrackerAddon:Print(
                     string.format(L.MSG_CLICKABLE_DISABLED, resolvedRow.name or tostring(index))
                 )
             end
-        end)
-        btn.deleteButton:SetScript("OnClick", function()
-            ConsumableTrackerAddon:RemoveTrackedEntry(index, trackedId)
         end)
     end
 
@@ -718,7 +699,7 @@ local function createBar(index, resolvedRow, barCount, rightAlign)
             end
             btn:SetAttribute("macrotext", macro)
         end
-        attachButtonClicks(btn, item.itemID)
+        attachButtonClicks(btn)
         btn:SetAttribute("item", item.itemID) -- used to fetch cooldown for item, not for using it!
 
         btn:SetScript("OnEnter", function(self)
@@ -753,7 +734,7 @@ local function createBar(index, resolvedRow, barCount, rightAlign)
             btn:SetAttribute("type1", "spell")
             btn:SetAttribute("spell", spell.knownById and spell.spellID or spell.name)
         end
-        attachButtonClicks(btn, spell.spellID)
+        attachButtonClicks(btn)
         btn:EnableHighlight()
         btn:SetScript("OnEnter", function(self)
             GameTooltip:SetOwner(self, "ANCHOR_TOPLEFT")
@@ -833,26 +814,6 @@ local function createBar(index, resolvedRow, barCount, rightAlign)
             btnIndex = btnIndex + 1
         end
     end
-
-    -- Per-row drop target: drop an item/spell here to add it to THIS row. Lives inside the
-    -- fold-out on its outer-top corner (one icon in size), so it shares the container's
-    -- auto-hide region. Shown in edit mode via refreshEditMode.
-    local rowDropZone = CreateFrame("Frame", nil, itemContainer, "BackdropTemplate")
-    rowDropZone:SetSize(iconSize, iconSize)
-    if rightAlign then
-        rowDropZone:SetPoint("TOPRIGHT", itemContainer, "TOPRIGHT")
-    else
-        rowDropZone:SetPoint("TOPLEFT", itemContainer, "TOPLEFT")
-    end
-    rowDropZone:SetFrameStrata("HIGH")
-    styleDropZone(rowDropZone, "+")
-    rowDropZone:SetScript("OnReceiveDrag", function()
-        ConsumableTrackerAddon:AddCursorToRow(index)
-    end)
-    rowDropZone:SetScript("OnMouseUp", function()
-        ConsumableTrackerAddon:AddCursorToRow(index)
-    end)
-    wrapper.rowDropZone = rowDropZone
 
     local hoverFrame = CreateFrame("Frame", nil, wrapper, "SecureHandlerEnterLeaveTemplate")
     -- Cover the icon, but add 5 poins of protusion on the left side to bridge the gap to the item container
@@ -983,10 +944,9 @@ local function setBuffContainerSize()
                     end
                 end
 
-                -- Edit mode: reveal each item's delete button and raise its click-blocker so an
-                -- item can't be used while you're trying to delete it.
+                -- Edit mode raises each item's click-blocker so an item can't be used while the
+                -- modal is open for editing.
                 for _, btn in pairs(wrapper.itemContainer.buttons) do
-                    btn.deleteButton:SetShown(editModeActive)
                     btn.editBlocker:SetShown(editModeActive)
                 end
 
@@ -2509,7 +2469,6 @@ local function refreshEditMode()
     local rowCount = #ConsumableTrackerAddon.addonState.resolvedConfiguration
     for _, wrapper in pairs(ConsumableTrackerAddon.addonState.bars) do
         local rowVisible = wrapper:GetAlpha() > 0
-        wrapper.rowDropZone:SetShown(edit and rowVisible)
         wrapper.reorderUp:SetShown(edit and rowVisible)
         wrapper.reorderDown:SetShown(edit and rowVisible)
 
@@ -2541,16 +2500,6 @@ function ConsumableTrackerAddon:IsEditModeActive()
     return editModeActive
 end
 
--- Re-open a row's fold-out after a config reload (which rebuilds and closes it), so multiple
--- add/remove actions on the same row don't require re-hovering. No-op if the row is gone.
----@param rowIndex integer
-local function reopenRowFoldout(rowIndex)
-    local bar = ConsumableTrackerAddon.addonState.bars[rowIndex]
-    if bar then
-        bar.itemContainer:SetAttribute("foldout", true)
-    end
-end
-
 -- Toggle edit mode (header button). Edit mode also drives the show/hide selection: all rows
 -- are shown with their checkboxes while active. Selection changes persist immediately (see
 -- the checkbox OnClick), as do add/remove/reorder, so there is nothing to flush on exit.
@@ -2563,6 +2512,10 @@ function ConsumableTrackerAddon:ToggleEditMode()
         self:Print(L.ERR_CONFIG_OPEN_EDIT)
         return
     end
+    -- The foldout/right-click options dropdown overlaps the tracker UI; leaving it open across
+    -- an edit-mode transition lets stale clicks land on widgets that no longer make sense for
+    -- the new mode.
+    CloseDropDownMenus()
     editModeActive = not editModeActive
     if editModeActive then
         -- Showing every row needs the container expanded.
@@ -2586,7 +2539,11 @@ function ConsumableTrackerAddon:ToggleRowHidden(rowIndex)
     if not rowConfig then
         return
     end
-    rowConfig.hidden = rowConfig.hidden or nil
+    if rowConfig.hidden then
+        rowConfig.hidden = nil
+    else
+        rowConfig.hidden = true
+    end
     init(true)
 end
 
@@ -2678,6 +2635,13 @@ function ConsumableTrackerAddon:ShowRowEditDialog(rowIndex)
         nameLabel:SetTextColor(1, 0.82, 0)
         frame.nameLabel = nameLabel
 
+        -- Row type indicator centered below the modal's title strip. Tells the user at a glance
+        -- whether this row tracks buffs (spells), items, or a slot-specific enchant. Enchant
+        -- variants render in the enchant color for visual emphasis.
+        local typeLabel = frame:CreateFontString(nil, "ARTWORK", "GameFontNormal")
+        typeLabel:SetPoint("TOP", frame, "TOP", 0, -28)
+        frame.typeLabel = typeLabel
+
         local nameBox = CreateFrame("EditBox", nil, frame, "InputBoxTemplate")
         nameBox:SetPoint("TOPLEFT", nameLabel, "BOTTOMLEFT", 6, -ns.layout.HELP_GAP_DEFAULT)
         nameBox:SetSize(310, 22)
@@ -2739,6 +2703,24 @@ function ConsumableTrackerAddon:ShowRowEditDialog(rowIndex)
         clickDesc:SetText(L.EDIT_ROW_CLICKABLE_DESC)
         frame.clickDesc = clickDesc
 
+        -- Hidden checkbox: mirrors the visible-toggle shortcut on the row itself. Included here
+        -- mainly for symmetry with the other row-level toggles so users editing a row don't have
+        -- to leave the modal to flip visibility.
+        local hideBox = CreateFrame("CheckButton", nil, frame, "UICheckButtonTemplate")
+        local hideLbl = frame:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+        hideLbl:SetPoint("LEFT", hideBox, "RIGHT", 2, 1)
+        hideLbl:SetText(L.EDIT_ROW_HIDDEN)
+        hideBox:SetHitRectInsets(0, -math.floor(hideLbl:GetStringWidth() + 4), 0, 0)
+        applySkin(hideBox, { "HandleCheckBox" })
+        frame.hideBox = hideBox
+        frame.hideLbl = hideLbl
+
+        local hideDesc = frame:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
+        hideDesc:SetJustifyH("LEFT")
+        hideDesc:SetJustifyV("TOP")
+        hideDesc:SetText(L.EDIT_ROW_HIDDEN_DESC)
+        frame.hideDesc = hideDesc
+
         -- Scrollable grid of every spell/item/enchant icon that belongs to this row. Max 6 per
         -- row; for multi-item buffs (same effect, different food/etc), each underlying item gets
         -- its own cell. Buttons are recycled across opens via frame.iconGrid.buttons.
@@ -2747,13 +2729,16 @@ function ConsumableTrackerAddon:ShowRowEditDialog(rowIndex)
         local ICON_GRID_SIZE = 36
         local ICON_GRID_GAP = 6
         local ICON_GRID_STRIDE = ICON_GRID_SIZE + ICON_GRID_GAP
-        local gridViewportW = ICON_GRID_COLS * ICON_GRID_STRIDE - ICON_GRID_GAP
-        -- Fixed viewport height = exactly 3.5 icons tall. The half-icon teases that scroll content
-        -- continues below. Scroll never resizes to content; small content just leaves empty space
-        -- inside the wrapper frame.
-        local FIXED_VIEWPORT_H = math.floor(3.5 * ICON_GRID_STRIDE - ICON_GRID_GAP + 0.5)
+        local gridCellsW = ICON_GRID_COLS * ICON_GRID_STRIDE - ICON_GRID_GAP
+        -- Inset cells inside the scroll content so each cell's border (Bliz Quickslot2 texture)
+        -- has room to render its outset edges without being clipped by the scroll viewport.
+        local CELL_INSET = 4
+        local gridContentW = gridCellsW + CELL_INSET * 2
+        local FIXED_CELLS_H = math.floor(3.5 * ICON_GRID_STRIDE - ICON_GRID_GAP + 0.5)
+        local FIXED_VIEWPORT_H = FIXED_CELLS_H + CELL_INSET * 2
         local WRAP_INSET = 4
         local SCROLLBAR_W = 20
+        local gridViewportW = gridContentW
 
         local iconLabel = frame:CreateFontString(nil, "ARTWORK", "GameFontNormal")
         iconLabel:SetText(L.EDIT_ROW_ICONS_HEADER)
@@ -2852,6 +2837,7 @@ function ConsumableTrackerAddon:ShowRowEditDialog(rowIndex)
             VIEWPORT_H = FIXED_VIEWPORT_H,
             VIEWPORT_W = gridViewportW,
             WRAP_INSET = WRAP_INSET,
+            CELL_INSET = CELL_INSET,
         }
 
         local saveBtn = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
@@ -2865,12 +2851,36 @@ function ConsumableTrackerAddon:ShowRowEditDialog(rowIndex)
     end
 
     frame.TitleText:SetText(L.EDIT_ROW_TITLE)
+    -- Compute the row-type indicator from the live row data. Enchant rows use the enchant blue
+    -- and surface the slot they're bound to; buff/item rows use yellow.
+    local typeText, typeColor
+    if type(rowConfig.enchants) == "table" and #rowConfig.enchants > 0 then
+        if rowConfig.slot == "mainhand" then
+            typeText = L.ENCHANT_MH
+        elseif rowConfig.slot == "offhand" then
+            typeText = L.ENCHANT_OH
+        else
+            typeText = L.ROW_TYPE_ENCHANT
+        end
+        typeColor = utils.EnchantColor
+    elseif type(rowConfig.buffs) == "table" and #rowConfig.buffs > 0 then
+        typeText = L.ROW_TYPE_BUFF
+    else
+        typeText = L.ROW_TYPE_ITEM
+    end
+    frame.typeLabel:SetText(typeText)
+    if typeColor then
+        frame.typeLabel:SetTextColor(typeColor.r, typeColor.g, typeColor.b)
+    else
+        frame.typeLabel:SetTextColor(1, 0.82, 0)
+    end
     frame.nameBox:SetText(rowConfig.name or "")
     frame.minBox:SetText(tostring(rowConfig.minimum or 0))
     -- Clear the ID input so a typed entry from the previous open doesn't carry into a new row.
     -- The modal is reused (Hide on close, not destroyed) so input state survives by default.
     frame.idBox:SetText("")
     frame.clickBox:SetChecked(rowConfig.clickable ~= false)
+    frame.hideBox:SetChecked(rowConfig.hidden == true)
 
     -- Decorate the pure cell list with WoW-side display info (icon, name, spell rank).
     local function collectCells()
@@ -2941,6 +2951,13 @@ function ConsumableTrackerAddon:ShowRowEditDialog(rowIndex)
     local rebuildIconGrid, lastGridRowCount, lastGridViewportH
     rebuildIconGrid = function()
         local cells = collectCells()
+        -- Snap scroll back to top so a previous row's scrolled-down state doesn't carry over
+        -- (modal is reused across row-switches; without this, switching to a row with fewer
+        -- icons can leave them off-screen).
+        grid.scroll:SetVerticalScroll(0)
+        -- Only tint groups that actually have ≥2 members — a singleton "group" carries no
+        -- belongs-together signal, so coloring it just adds noise.
+        local groupSizes = ns.Pure.RowEditGroupSizes(cells)
 
         for i, info in ipairs(cells) do
             local btn = grid.buttons[i]
@@ -2950,7 +2967,7 @@ function ConsumableTrackerAddon:ShowRowEditDialog(rowIndex)
                 btn:EnableMouse(true)
                 btn:RegisterForDrag("LeftButton")
                 -- Two-layer tint per group: a fuller-opacity BACKGROUND halo outside the icon
-                -- makes the group visible at a glance, and an OVERLAY at alpha 0.3 over the icon
+                -- makes the group visible at a glance, and an OVERLAY at alpha 0.18 over the icon
                 -- keeps the cell unmistakably part of the group even when the halo is small.
                 btn.groupBg = btn:CreateTexture(nil, "BACKGROUND")
                 btn.groupBg:SetPoint("TOPLEFT", btn, "TOPLEFT", -3, 3)
@@ -2959,6 +2976,17 @@ function ConsumableTrackerAddon:ShowRowEditDialog(rowIndex)
                 btn.groupTint = btn:CreateTexture(nil, "OVERLAY")
                 btn.groupTint:SetAllPoints(true)
                 btn.groupTint:Hide()
+                -- Bliz's standard item-button border. Draws the thin gold/colored frame around
+                -- the icon, matching how inventory and action bars present items. When ElvUI is
+                -- loaded, hand the cell to its Skins module so its dark border replaces the
+                -- Bliz one (HandleItemButton expects an ItemButton-shaped frame; HandleIcon is
+                -- the texture-level fallback that styles whatever's at the icon layer).
+                btn.border = btn:CreateTexture(nil, "OVERLAY", nil, 1)
+                btn.border:SetTexture("Interface\\Buttons\\UI-Quickslot2")
+                btn.border:SetTexCoord(0.2, 0.8, 0.2, 0.8)
+                btn.border:SetPoint("TOPLEFT", btn, "TOPLEFT", -3, 3)
+                btn.border:SetPoint("BOTTOMRIGHT", btn, "BOTTOMRIGHT", 3, -3)
+                applySkin(btn, { "HandleItemButton", "HandleIcon" }, true)
                 btn.tex = btn:CreateTexture(nil, "ARTWORK")
                 btn.tex:SetAllPoints(true)
                 btn.tex:SetTexCoord(0.08, 0.92, 0.08, 0.92)
@@ -3032,7 +3060,7 @@ function ConsumableTrackerAddon:ShowRowEditDialog(rowIndex)
             btn.iconInfo = info
             btn.tex:SetTexture(info.icon)
             btn.tex:SetAlpha(1)
-            local color = colorForGroup(info.groupKey)
+            local color = info.groupKey and (groupSizes[info.groupKey] or 0) >= 2 and colorForGroup(info.groupKey)
             if color then
                 btn.groupTint:SetColorTexture(color[1], color[2], color[3], 0.18)
                 btn.groupTint:Show()
@@ -3045,7 +3073,13 @@ function ConsumableTrackerAddon:ShowRowEditDialog(rowIndex)
             local row = math.floor((i - 1) / grid.COLS)
             local col = (i - 1) % grid.COLS
             btn:ClearAllPoints()
-            btn:SetPoint("TOPLEFT", grid.content, "TOPLEFT", col * grid.STRIDE, -row * grid.STRIDE)
+            btn:SetPoint(
+                "TOPLEFT",
+                grid.content,
+                "TOPLEFT",
+                grid.CELL_INSET + col * grid.STRIDE,
+                -grid.CELL_INSET - row * grid.STRIDE
+            )
             btn:Show()
         end
         for i = #cells + 1, #grid.buttons do
@@ -3053,8 +3087,8 @@ function ConsumableTrackerAddon:ShowRowEditDialog(rowIndex)
         end
 
         lastGridRowCount = #cells == 0 and 0 or math.ceil(#cells / grid.COLS)
-        local contentH = lastGridRowCount == 0 and 1 or (lastGridRowCount * grid.STRIDE - grid.GAP)
-        grid.content:SetHeight(contentH)
+        local cellsH = lastGridRowCount == 0 and 1 or (lastGridRowCount * grid.STRIDE - grid.GAP)
+        grid.content:SetHeight(cellsH + grid.CELL_INSET * 2)
         -- Viewport stays fixed; wrapper always shown so the dropzone (anchored to the wrapper)
         -- has stable geometry on empty rows too.
         lastGridViewportH = grid.VIEWPORT_H + grid.WRAP_INSET * 2
@@ -3075,13 +3109,20 @@ function ConsumableTrackerAddon:ShowRowEditDialog(rowIndex)
         frame.minLabel:SetPoint("TOPLEFT", frame.nameDesc, "BOTTOMLEFT", 0, -ns.layout.GAP_BEFORE_CHECKBOX)
     end
     local lastBottomAnchor = hasMinimum and frame.minDesc or frame.nameDesc
+    -- Clickable + Hidden share one row: clickable on the left half, hidden on the right half.
+    -- Each desc occupies its own half-width column directly below its checkbox.
     frame.clickBox:ClearAllPoints()
     frame.clickBox:SetPoint("TOP", lastBottomAnchor, "BOTTOM", 0, -ns.layout.GAP_BEFORE_CHECKBOX)
     frame.clickBox:SetPoint("LEFT", frame, "LEFT", ns.layout.PANEL_LEFT_MARGIN, 0)
     frame.clickDesc:ClearAllPoints()
-    frame.clickDesc:SetPoint("TOP", frame.clickBox, "BOTTOM", 0, -ns.layout.HELP_GAP_DEFAULT)
-    frame.clickDesc:SetPoint("LEFT", frame, "LEFT", ns.layout.PANEL_LEFT_MARGIN, 0)
-    frame.clickDesc:SetPoint("RIGHT", frame, "RIGHT", -ns.layout.PANEL_LEFT_MARGIN, 0)
+    frame.clickDesc:SetPoint("TOPLEFT", frame.clickBox, "BOTTOMLEFT", 0, -ns.layout.HELP_GAP_CHECKBOX)
+    frame.clickDesc:SetPoint("RIGHT", frame, "CENTER", -8, 0)
+    frame.hideBox:ClearAllPoints()
+    frame.hideBox:SetPoint("TOP", frame.clickBox, "TOP", 0, 0)
+    frame.hideBox:SetPoint("LEFT", frame, "CENTER", 0, 0)
+    frame.hideDesc:ClearAllPoints()
+    frame.hideDesc:SetPoint("TOPLEFT", frame.hideBox, "BOTTOMLEFT", 0, -ns.layout.HELP_GAP_CHECKBOX)
+    frame.hideDesc:SetPoint("RIGHT", frame, "RIGHT", -ns.layout.PANEL_LEFT_MARGIN, 0)
 
     -- Icon strip is always present so the dropzone + ID input remain reachable even on empty
     -- rows. The grid wrapper just renders as an empty bordered box when there are no cells.
@@ -3091,7 +3132,10 @@ function ConsumableTrackerAddon:ShowRowEditDialog(rowIndex)
     frame.modalDropZone:Show()
     grid.wrap:ClearAllPoints()
     frame.iconLabel:ClearAllPoints()
-    frame.iconLabel:SetPoint("TOPLEFT", frame.clickDesc, "BOTTOMLEFT", 0, -ns.layout.GAP_BEFORE_CHECKBOX)
+    -- TOP follows whichever desc is lower; LEFT goes back to the frame's left margin (descs are
+    -- in two columns now).
+    frame.iconLabel:SetPoint("TOP", frame.clickDesc, "BOTTOM", 0, -ns.layout.GAP_BEFORE_CHECKBOX)
+    frame.iconLabel:SetPoint("LEFT", frame, "LEFT", ns.layout.PANEL_LEFT_MARGIN, 0)
     frame.iconDesc:ClearAllPoints()
     frame.iconDesc:SetPoint("TOP", frame.iconLabel, "BOTTOM", 0, -ns.layout.HELP_GAP_DEFAULT)
     frame.iconDesc:SetPoint("LEFT", frame, "LEFT", ns.layout.PANEL_LEFT_MARGIN, 0)
@@ -3208,7 +3252,8 @@ function ConsumableTrackerAddon:ShowRowEditDialog(rowIndex)
     -- Frame height heuristic: title strip + each form section (~60) + grid viewport + ID input
     -- + save row. Icon strip is always present now.
     local saveStripH = 50
-    local sections = 2 + (hasMinimum and 1 or 0) -- name, [minimum], clickable
+    -- name, [minimum], and the shared clickable/hidden row count as 2/3/3 sections respectively.
+    local sections = 2 + (hasMinimum and 1 or 0)
     -- gridStripH covers: section gap + header line + help gap + desc line + help gap + viewport.
     local gridStripH = ns.layout.GAP_BEFORE_CHECKBOX
         + 20
@@ -3244,6 +3289,11 @@ function ConsumableTrackerAddon:ShowRowEditDialog(rowIndex)
         else
             rowConfig.clickable = false
         end
+        if frame.hideBox:GetChecked() then
+            rowConfig.hidden = true
+        else
+            rowConfig.hidden = nil
+        end
         init(true)
     end
     frame.saveBtn:SetText(L.BTN_CLOSE)
@@ -3260,6 +3310,7 @@ function ConsumableTrackerAddon:ShowRowEditDialog(rowIndex)
     frame.nameBox:SetScript("OnEditFocusLost", commit)
     frame.minBox:SetScript("OnEditFocusLost", commit)
     frame.clickBox:SetScript("OnClick", commit)
+    frame.hideBox:SetScript("OnClick", commit)
 
     frame:Show()
 end
@@ -3408,7 +3459,6 @@ function ConsumableTrackerAddon:AddIdToRow(rowIndex, key, id, label)
     end
     refreshEditMode()
     commitDrop(config, "merged", rowIndex, label)
-    reopenRowFoldout(rowIndex)
 end
 
 ---@param rowIndex integer
@@ -3461,13 +3511,8 @@ function ConsumableTrackerAddon:RemoveTrackedEntry(rowIndex, id)
         return
     end
     local config = getTrackedBuffs()
-    local removedRow = ns.Pure.RemoveTrackedId(config, rowIndex, id)
+    ns.Pure.RemoveTrackedId(config, rowIndex, id)
     commitRemoval(config)
-    -- Reopen the same row's fold-out so multiple items can be pruned in a row. Skip if the
-    -- row was emptied and dropped.
-    if not removedRow then
-        reopenRowFoldout(rowIndex)
-    end
 end
 
 -- Shift+right-click on a row's icon: stop tracking that whole row.
@@ -3587,23 +3632,24 @@ function ConsumableTrackerAddon:SetActiveConfig(id)
         self:Print(L.ERR_SWITCH_PROFILE_COMBAT)
         return
     end
-    p.active = id
 
-    -- If this profile is bound to a spec that isn't the player's current spec, ask the client to
-    -- swap to it BEFORE ReloadActiveConfig (which rebuilds secure frames and can consume the
-    -- hardware-event context some clients require). Lazy-resolved via ns.isDualSpecAvailable so
-    -- late init (C_SpecializationInfo populating after OnEnable) doesn't lock the feature off.
-    -- Gated on the per-character "auto-switch" toggle (nil = default-on for new chars).
+    -- If this profile is bound to a spec other than the player's current one, defer the actual
+    -- profile switch: just trigger the spec swap. ACTIVE_TALENT_GROUP_CHANGED fires when the
+    -- client finishes swapping and calls us back with the spec's bound profile (which lands
+    -- here with currentSpec matching, skipping this branch and committing the switch). Avoids
+    -- the double-rebuild of switching the profile, then immediately switching again on spec
+    -- change. Gated on the per-character auto-switch toggle (nil = default-on).
     if ConsumableTrackerConfiguration.autoSwitchSpecOnProfile ~= false and ns.isDualSpecAvailable() then
         local currentSpec = ns.specGet()
         for spec, configId in pairs(p.specProfiles or {}) do
             if configId == id and spec ~= currentSpec then
                 pcall(ns.specSet, spec)
-                break
+                return
             end
         end
     end
 
+    p.active = id
     self:ReloadActiveConfig()
     self:Print(string.format(L.MSG_ACTIVE_PROFILE, getActiveProfile().name))
 end

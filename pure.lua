@@ -517,6 +517,21 @@ function ns.Pure.RowEditCells(rowConfig, mappedItemBuffs)
     return cells
 end
 
+--- Count cells per groupKey. Used by the modal to decide whether a group is worth tinting —
+--- singleton groups (the only cell sharing that buff) stay uncolored since the tint conveys
+--- "these belong together" and that's meaningless for a group of one.
+---@param cells RowEditCell[]
+---@return table<integer,integer>  groupKey → cell count (cells with no groupKey are ignored)
+function ns.Pure.RowEditGroupSizes(cells)
+    local sizes = {}
+    for _, c in ipairs(cells) do
+        if c.groupKey then
+            sizes[c.groupKey] = (sizes[c.groupKey] or 0) + 1
+        end
+    end
+    return sizes
+end
+
 --- Find the position to insert a new bare itemID into rowConfig.items so it lands adjacent
 --- to any existing entries that share its mapped buff. Returns `#items + 1` (append) when no
 --- existing entry matches. Caller does the actual `table.insert(items, pos, id)`.

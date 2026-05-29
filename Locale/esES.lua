@@ -62,10 +62,16 @@ L.EDIT_ROW_MINIMUM_DESC =
 L.EDIT_ROW_CLICKABLE = "Clicable"
 L.EDIT_ROW_CLICKABLE_DESC =
     "Cuando está activado, se puede hacer clic izquierdo en los iconos del menú desplegable de esta fila para usar el objeto o lanzar el hechizo."
+L.EDIT_ROW_HIDDEN = "Oculto"
+L.EDIT_ROW_HIDDEN_DESC = "Cuando está activado, esta fila se oculta del seguidor incluso si falta su buff."
 L.EDIT_ROW_ICONS_HEADER = "Orden de iconos"
 L.EDIT_ROW_ICONS_DESC = "Arrastra un icono sobre otro para reordenarlos."
 L.EDIT_ROW_ADD_BY_ID = "Añadir por ID"
-L.EDIT_ROW_SHIFT_DELETE = "Mayús+clic izquierdo en un icono para quitarlo."
+L.EDIT_ROW_SHIFT_DELETE =
+    "Mayús+clic izquierdo en un icono para quitarlo. Quita todos los iconos para eliminar la fila."
+L.ROW_TYPE_BUFF = "Buff"
+L.ROW_TYPE_ITEM = "Objeto"
+L.ROW_TYPE_ENCHANT = "Encantamiento"
 L.SEED_COPY = "Copiar el perfil actual"
 L.SEED_DEFAULTS = "Crear desde valores de clase"
 L.SEED_BLANK = "Perfil vacío"

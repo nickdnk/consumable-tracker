@@ -63,10 +63,16 @@ L.EDIT_ROW_MINIMUM_DESC =
 L.EDIT_ROW_CLICKABLE = "Cliquable"
 L.EDIT_ROW_CLICKABLE_DESC =
     "Lorsque activée, les icônes du menu déroulant de cette ligne peuvent être cliquées (clic gauche) pour utiliser l'objet ou lancer le sort."
+L.EDIT_ROW_HIDDEN = "Masqué"
+L.EDIT_ROW_HIDDEN_DESC = "Lorsque activé, cette ligne est masquée du tracker même si son buff est absent."
 L.EDIT_ROW_ICONS_HEADER = "Ordre des icônes"
 L.EDIT_ROW_ICONS_DESC = "Glissez une icône sur une autre pour les réorganiser."
 L.EDIT_ROW_ADD_BY_ID = "Ajouter par ID"
-L.EDIT_ROW_SHIFT_DELETE = "Maj+clic gauche sur une icône pour la supprimer."
+L.EDIT_ROW_SHIFT_DELETE =
+    "Maj+clic gauche sur une icône pour la supprimer. Supprimez toutes les icônes pour supprimer la ligne."
+L.ROW_TYPE_BUFF = "Buff"
+L.ROW_TYPE_ITEM = "Objet"
+L.ROW_TYPE_ENCHANT = "Enchantement"
 L.SEED_COPY = "Copier le profil actuel"
 L.SEED_DEFAULTS = "Créer depuis les défauts de classe"
 L.SEED_BLANK = "Profil vierge"

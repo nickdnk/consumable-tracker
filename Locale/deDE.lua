@@ -66,10 +66,16 @@ L.EDIT_ROW_MINIMUM_DESC =
 L.EDIT_ROW_CLICKABLE = "Anklickbar"
 L.EDIT_ROW_CLICKABLE_DESC =
     "Wenn aktiviert, können die Symbole im Ausklappmenü dieser Zeile per Linksklick verwendet werden, um den Gegenstand oder den Zauber zu nutzen."
+L.EDIT_ROW_HIDDEN = "Versteckt"
+L.EDIT_ROW_HIDDEN_DESC = "Wenn aktiviert, wird diese Zeile im Tracker ausgeblendet, auch wenn der Buff fehlt."
 L.EDIT_ROW_ICONS_HEADER = "Symbolreihenfolge"
 L.EDIT_ROW_ICONS_DESC = "Ziehe ein Symbol auf ein anderes, um die Reihenfolge zu ändern."
 L.EDIT_ROW_ADD_BY_ID = "Per ID hinzufügen"
-L.EDIT_ROW_SHIFT_DELETE = "Umschalt+Linksklick auf ein Symbol entfernt es."
+L.EDIT_ROW_SHIFT_DELETE =
+    "Umschalt+Linksklick auf ein Symbol entfernt es. Entferne alle Symbole, um die Zeile zu löschen."
+L.ROW_TYPE_BUFF = "Buff"
+L.ROW_TYPE_ITEM = "Gegenstand"
+L.ROW_TYPE_ENCHANT = "Verzauberung"
 L.SEED_COPY = "Aktuelles Profil kopieren"
 L.SEED_DEFAULTS = "Aus Klassenstandard erstellen"
 L.SEED_BLANK = "Leeres Profil"

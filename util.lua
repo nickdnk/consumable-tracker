@@ -54,6 +54,9 @@ ns.layout = {
     GAP_BEFORE_DROPDOWN = 30,
     HELP_GAP_DEFAULT = 6,
     HELP_GAP_SLIDER = 16,
+    -- Checkboxes sit lower in their visual box than input/dropdown widgets do, so their help
+    -- text needs a tighter gap to read as "attached" rather than "below".
+    HELP_GAP_CHECKBOX = 2,
 }
 
 ---@type Color
