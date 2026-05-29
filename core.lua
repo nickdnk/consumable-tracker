@@ -3576,7 +3576,7 @@ end
 -- empty spec map.
 function ConsumableTrackerAddon:EnsureProfileShape()
     local p = self.db.profile
-    if type(p.profiles) == "table" then
+    if type(p.profiles) == "table" and #p.profiles > 0 then
         return
     end
     p.profiles = { { id = 1, name = L.DEFAULT_PROFILE, buffs = self:BuildDefaultConfig() } }
@@ -3773,38 +3773,14 @@ function ConsumableTrackerAddon:OnInitialize()
     ---@type AceDBObject
     self.db = LibStub("AceDB-3.0"):New("ConsumableTrackerProfiles", { profile = {} })
 
-    -- One-time per-character profile split. Earlier versions ended up with multiple characters
-    -- pointing at the same AceDB profile (typically "Default"), so editing on one would mirror
-    -- on the other. Bind each character to a unique key ("Name - Realm") + copy the previously
-    -- shared contents into the new per-char profile so no data is lost. Run BEFORE registering
-    -- the callbacks below — SetProfile/CopyProfile fire OnProfileChanged/OnProfileCopied which
-    -- would otherwise trigger ReloadActiveProfile -> LoadConfiguration before any frames exist.
-    -- Use the English class token (2nd return of UnitClass) so charKey stays stable across client
-    -- locale changes. Display-case it ("WARRIOR" -> "Warrior") for human-friendly profile names.
-    local _, classToken = UnitClass("player")
-    local className = classToken and (classToken:sub(1, 1) .. classToken:sub(2):lower()) or "?"
-    local charKey = (UnitName("player") or "?") .. " - " .. className .. " - " .. (GetRealmName() or "?")
+    -- Bind each character to its own AceDB profile keyed by "Name - <classID> - Realm". Class
+    -- goes in as the integer ID (3rd UnitClass return) so the stored key has no locale or
+    -- display concern; the UI translates back to the localized class name at render time. Run
+    -- BEFORE registering profile callbacks to avoid spurious reloads during setup.
+    local _, _, classId = UnitClass("player")
+    local charKey = (UnitName("player") or "?") .. " - " .. tostring(classId or 0) .. " - " .. (GetRealmName() or "?")
     if self.db:GetCurrentProfile() ~= charKey then
-        local previous = self.db:GetCurrentProfile()
         self.db:SetProfile(charKey)
-        if previous and previous ~= charKey then
-            self.db:CopyProfile(previous, true)
-            -- Drop the source profile if no other character is still bound to it. This cleans up
-            -- the leftover shared profile (e.g. "Default") once every alt has run the migration.
-            local sv = _G.ConsumableTrackerProfiles
-            local referenced = false
-            if sv and sv.profileKeys then
-                for k, v in pairs(sv.profileKeys) do
-                    if v == previous and k ~= charKey then
-                        referenced = true
-                        break
-                    end
-                end
-            end
-            if not referenced then
-                self.db:DeleteProfile(previous, true)
-            end
-        end
     end
 
     self.db.RegisterCallback(self, "OnProfileChanged", "ReloadActiveProfile")

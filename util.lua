@@ -34,6 +34,24 @@ ns.utils = {
 
 ns.settingsClosedAt = 0
 
+-- Render an AceDB profile key "Name - <classID> - Realm" with the class component translated
+-- back to the client's localized class name. Falls back to the raw key for non-conforming
+-- profile names (e.g. AceDB's "Default").
+---@param profileName string
+---@return string
+function ns.DisplayProfileName(profileName)
+    local n, cId, r = profileName:match("^(.-) %- (%d+) %- (.+)$")
+    if not n then
+        return profileName
+    end
+    local id = tonumber(cId)
+    local localizedName = id and GetClassInfo and (GetClassInfo(id))
+    if not localizedName then
+        return profileName
+    end
+    return string.format("%s - %s - %s", n, localizedName, r)
+end
+
 -- Shared layout constants for native panels (options + row-edit modal). Single source so the
 -- options panel and other native frames pad/space widgets identically.
 ---@class CTLayout

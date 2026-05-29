@@ -873,11 +873,12 @@ local function buildProfilesPanel()
         end
         for _, name in ipairs(others) do
             local info = UIDropDownMenu_CreateInfo()
-            info.text = name
+            local display = ns.DisplayProfileName(name)
+            info.text = display
             info.checked = selectedSource == name
             info.func = function()
                 selectedSource = name
-                UIDropDownMenu_SetText(copyDd, name)
+                UIDropDownMenu_SetText(copyDd, display)
                 copyBtn:SetEnabled(true)
                 deleteBtn:SetEnabled(true)
                 CloseDropDownMenus()

@@ -216,6 +216,12 @@ WowMockFixtures = {
 }
 
 ---@type Frame
+---@param classID integer
+---@return string?, string?, integer?
+function GetClassInfo(classID)
+    return nil
+end
+
 UIParent = nil
 ---@type GameTooltipFrame
 GameTooltip = nil
