@@ -395,6 +395,7 @@ function ns.Validator.Validate(ignoreItemError, config)
                 end
             end
         end
+        ---@type ResolvedRow
         local resolvedRow = {
             name = rowData.name,
             buffs = {},

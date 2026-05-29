@@ -1959,7 +1959,9 @@ local function countItems()
                 itemCount = data.totalItemCount,
             }
 
-            -- Skip rows with active buffs/enchants
+            -- Skip rows with active buffs/enchants — those keep the active path's white
+            -- label (set by ComputeBuffState). Only inactive rows route through the
+            -- count/minimum color rules.
             if not rowsWithActiveBuffs[row] then
                 local icon, name, textColor, hasUseableSpell =
                     determineIconForNonActiveSpell(ConsumableTrackerAddon.addonState.resolvedConfiguration[row])

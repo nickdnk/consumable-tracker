@@ -87,7 +87,8 @@ function ns.Pure.DetermineIconForNonActiveSpell(resolvedRow)
     if #resolvedRow.buffs > 1 and itemCount == 0 then
         name = resolvedRow.name
         icon = iconOfFirstUsableSpell or resolvedRow.buffs[1].spell.icon
-        textColor = hasUseableSpell and warningColor or noItemColor
+        -- textColor left nil so the unified block below applies the count/minimum rules
+        -- (e.g. ingredient-backed multi-spell rows go red at count 0).
     else
         for i, buff in ipairs(resolvedRow.buffs) do
             if icon ~= nil then
@@ -123,9 +124,19 @@ function ns.Pure.DetermineIconForNonActiveSpell(resolvedRow)
     end
     if not textColor then
         local count = resolvedRow.totalItemCount
-        -- 'minimum' (items + enchants): a stocked-up row (count >= minimum) shows green;
-        -- otherwise yellow when anything is available, red when nothing is.
-        if resolvedRow.minimum and count and count >= resolvedRow.minimum then
+        -- Priority order:
+        --  1. Tracked count of 0 → red. Wins over hasUseableSpell so an ingredient-backed
+        --     buff row with no reagents reads "out".
+        --  2. A `minimum` set and count < minimum → red. Below threshold = under-stocked,
+        --     same severity as fully out.
+        --  3. A `minimum` set and count >= minimum → green (stocked-up).
+        --  4. Useable spell or any tracked count > 0 → yellow (have something).
+        --  5. Otherwise red.
+        if count ~= nil and count == 0 then
+            textColor = noItemColor
+        elseif resolvedRow.minimum and count and count < resolvedRow.minimum then
+            textColor = noItemColor
+        elseif resolvedRow.minimum and count and count >= resolvedRow.minimum then
             textColor = ns.utils.ActiveBarColor
         elseif hasUseableSpell or (count ~= nil and count > 0) then
             textColor = warningColor
