@@ -2977,7 +2977,7 @@ function ConsumableTrackerAddon:ShowRowEditDialog(rowIndex)
     frame.hideBox:SetChecked(rowConfig.hidden == true)
     local hasCustomWarn = rowConfig.warning ~= nil
     frame.warnBox:SetChecked(hasCustomWarn)
-    frame.warnSlider:SetValue(rowConfig.warning or 90)
+    frame.warnSlider:SetValue(rowConfig.warning or ConsumableTrackerConfiguration.remainingTimeWarning)
     local function setWarnEnabled(on)
         frame.warnSlider:SetEnabled(on)
         -- Alpha-dim the slider when disabled so the disabled state reads visibly. The native
