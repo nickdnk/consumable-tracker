@@ -256,7 +256,7 @@ end
 ---@field isSelected boolean
 ---@field isMissingOrBelowWarning boolean
 ---@field clickable boolean
----@field minimum number? @items-only: count >= this colors the inactive row green
+---@field minimum number? @items/enchants: count >= this colors the inactive row green
 
 ---- Types for raw config to persist, i.e. user input.
 ---@class BuffEnchant
@@ -277,7 +277,7 @@ end
 ---@field slot WeaponSlot|nil
 ---@field hidden boolean|nil
 ---@field clickable boolean|nil  -- defaults to true; when false, clicking an item prints an error instead of using it
----@field minimum number|nil  -- items-only: when the row's count >= this, the inactive row is colored green
+---@field minimum number|nil  -- items/enchants: when the row's count >= this, the inactive row is colored green
 ---@field enchant WeaponSlot|nil @deprecated  legacy field (config version < 2), migrated to `slot`
 ---- End user input
 
@@ -1913,7 +1913,10 @@ local function countItems()
                 state.icon = icon
                 state.textColor = textColor
                 state.desaturateIcon = not hasUseableSpell and data.totalItemCount == 0
-                state.fullBar = false
+                -- "Green when stocked": when the row defines a minimum and the carried count
+                -- meets it, fill the bar so the user sees they're prepared. Applies to both
+                -- item rows (potions/food) and enchant rows (oils, sharpening stones).
+                state.fullBar = data.minimum ~= nil and (data.totalItemCount or 0) >= data.minimum
             end
 
             -- This might be an empty state object if it's a weapon imbue that is currenctly active.

@@ -89,11 +89,13 @@ function ns.Validator.Validate(ignoreItemError, config)
             return 2, string.format(L.VERR_CLICKABLE_INVALID, row)
         end
         if rowData.minimum ~= nil then
-            -- 'minimum' is an item-count threshold, so it only applies to item rows.
+            -- 'minimum' is a stack-count threshold. Items rows (potions/foods) and enchants
+            -- rows (oils, sharpening stones) both consume stacks, so both accept it. Buffs
+            -- rows have no count to compare against.
             if type(rowData.minimum) ~= "number" or rowData.minimum <= 0 then
                 return 2, string.format(L.VERR_MINIMUM_INVALID, row)
             end
-            if type(rowData.items) ~= "table" then
+            if type(rowData.items) ~= "table" and type(rowData.enchants) ~= "table" then
                 return 2, string.format(L.VERR_MINIMUM_NO_ITEMS, row)
             end
         end

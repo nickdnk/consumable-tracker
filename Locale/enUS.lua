@@ -266,7 +266,7 @@ L.VERR_WARNING_INVALID = "Buff at index %d has invalid 'warning' property. Must 
 L.VERR_CLICKABLE_INVALID = "Buff at index %d has invalid 'clickable' property. Must be boolean."
 L.VERR_MINIMUM_INVALID = "Buff at index %d has invalid 'minimum' property. Must be a number greater than 0."
 L.VERR_MINIMUM_NO_ITEMS =
-    "Buff at index %d has a 'minimum' property but no 'items' list. 'minimum' is only supported for item rows."
+    "Buff at index %d has a 'minimum' property but no 'items' or 'enchants' list. 'minimum' is only supported for item or enchant rows."
 L.VERR_UNKNOWN_KEY = "Buff at index %d has unknown key '%s'.\nSupported keys are: %s."
 L.VERR_NEED_LIST = "Buff at index %d must have a 'buffs', 'enchants' or 'items' property of type table."
 L.VERR_MUTUALLY_EXCLUSIVE =
