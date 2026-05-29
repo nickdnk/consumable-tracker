@@ -658,8 +658,11 @@ end
 
 --- Swap two cells. Returns true when the parent array was mutated.
 ---  - Same sourceArray + same groupKey → in-place slot swap.
----  - Different group, same parentArray → block swap. A's full group lands at B's
----    block's leading position; B's group lands at A's. Internal order preserved.
+---  - Different group, same parentArray → directional insert. A's full group is lifted
+---    out and re-inserted adjacent to B's group on the side A came from: dragging from
+---    later to earlier (A's first index > B's first) inserts before B's first member;
+---    dragging from earlier to later inserts after B's last member. Other groups stay
+---    where they were; internal order preserved.
 ---  - Otherwise no-op.
 ---@param a RowEditCell
 ---@param b RowEditCell
@@ -687,40 +690,43 @@ function ns.Pure.RowEditSwap(a, b, mappedItemBuffs)
         end
         return idx == fallbackIdx
     end
-    local aMembers, bMembers = {}, {}
-    local belongsA, belongsB = {}, {}
+    local aMembers, belongsA = {}, {}
+    local aFirstIdx, bFirstIdx, bLastIdx
     for i, v in ipairs(parentA) do
         if inGroupOf(a, i, parentAIdx, v) then
             aMembers[#aMembers + 1] = v
             belongsA[i] = true
+            if not aFirstIdx then
+                aFirstIdx = i
+            end
         end
         if inGroupOf(b, i, parentBIdx, v) then
-            bMembers[#bMembers + 1] = v
-            belongsB[i] = true
+            if not bFirstIdx then
+                bFirstIdx = i
+            end
+            bLastIdx = i
         end
     end
-    if #aMembers == 0 or #bMembers == 0 then
+    if #aMembers == 0 or not bFirstIdx or not bLastIdx or not aFirstIdx then
         return false
     end
+    -- Direction: later→earlier inserts before B's first; earlier→later inserts after B's last.
+    -- This gives "drag swap" intuition both ways.
+    local insertBefore = aFirstIdx > bFirstIdx
     local out = {}
-    local aEmitted, bEmitted = false, false
     for i, v in ipairs(parentA) do
-        if belongsA[i] then
-            if not aEmitted then
-                for _, x in ipairs(bMembers) do
-                    out[#out + 1] = x
-                end
-                aEmitted = true
-            end
-        elseif belongsB[i] then
-            if not bEmitted then
+        if not belongsA[i] then
+            if insertBefore and i == bFirstIdx then
                 for _, x in ipairs(aMembers) do
                     out[#out + 1] = x
                 end
-                bEmitted = true
             end
-        else
             out[#out + 1] = v
+            if not insertBefore and i == bLastIdx then
+                for _, x in ipairs(aMembers) do
+                    out[#out + 1] = x
+                end
+            end
         end
     end
     for i = 1, math.max(#out, #parentA) do

@@ -133,7 +133,18 @@ describe("Pure.RowEditSwap", function()
         assert.is_false(Pure.RowEditSwap(cells[1], cells[1], {}))
     end)
 
-    it("block-swaps two single-item groups in items[]", function()
+    it("later→earlier: dragging cells[2] onto cells[1] inserts before", function()
+        local mapping = { [7] = 100, [8] = 200 }
+        local row = { items = { 7, 8 } }
+        local cells = Pure.RowEditCells(row, mapping)
+        local ok = Pure.RowEditSwap(cells[2], cells[1], mapping)
+        assert.is_true(ok)
+        assert.same({ 8, 7 }, row.items)
+    end)
+
+    it("earlier→later: dragging cells[1] onto cells[2] inserts after", function()
+        -- Same two-item row dragged in the opposite direction also swaps positions —
+        -- the source slides past the target on whichever side it came from.
         local mapping = { [7] = 100, [8] = 200 }
         local row = { items = { 7, 8 } }
         local cells = Pure.RowEditCells(row, mapping)
@@ -142,13 +153,26 @@ describe("Pure.RowEditSwap", function()
         assert.same({ 8, 7 }, row.items)
     end)
 
-    it("block-swaps a bare item with a multi-item group", function()
+    it("later→earlier: bare item lifted before multi group", function()
         local mapping = { [9] = 500 }
         local multi = { buff = 111, ids = { 41, 42 } }
-        -- items = [bare 9 (group 500), multi {41,42} (group 111)]
+        local row = { items = { multi, 9 } }
+        local cells = Pure.RowEditCells(row, mapping)
+        local ok = Pure.RowEditSwap(cells[3], cells[1], mapping)
+        assert.is_true(ok)
+        assert.equals(9, row.items[1])
+        assert.equals(multi, row.items[2])
+        assert.equals(2, #row.items)
+    end)
+
+    it("earlier→later: bare item dropped onto multi group lands after", function()
+        -- Lone item at items[1] dropped onto multi group at items[2] → multi shifts to
+        -- items[1], lone lands at items[2]. Cells: [G1,G2,lone] from drag-source
+        -- perspective.
+        local mapping = { [9] = 500 }
+        local multi = { buff = 111, ids = { 41, 42 } }
         local row = { items = { 9, multi } }
         local cells = Pure.RowEditCells(row, mapping)
-        -- Drag bare onto multi → bare group lands where multi was, multi where bare was.
         local ok = Pure.RowEditSwap(cells[1], cells[2], mapping)
         assert.is_true(ok)
         assert.equals(multi, row.items[1])
@@ -156,16 +180,53 @@ describe("Pure.RowEditSwap", function()
         assert.equals(2, #row.items)
     end)
 
-    it("preserves group internal order during block swap", function()
+    it("later→earlier: preserves group internal order during cross-group insert-before", function()
         local mapping = { [1] = 100, [2] = 100, [3] = 100, [4] = 200, [5] = 200 }
-        -- group A (100) = positions 1,2,3 ; group B (200) = positions 4,5
         local row = { items = { 1, 2, 3, 4, 5 } }
         local cells = Pure.RowEditCells(row, mapping)
-        -- Drag any A cell onto any B cell. B's block (4,5) lands at A's first slot;
-        -- A's block (1,2,3) lands at B's first slot.
+        local ok = Pure.RowEditSwap(cells[5], cells[1], mapping)
+        assert.is_true(ok)
+        assert.same({ 4, 5, 1, 2, 3 }, row.items)
+    end)
+
+    it("earlier→later: preserves group internal order during cross-group insert-after", function()
+        -- group A (100) = positions 1,2,3 ; group B (200) = positions 4,5. Drag any A
+        -- cell onto any B cell → A's block (1,2,3) lands after B's block (4,5).
+        local mapping = { [1] = 100, [2] = 100, [3] = 100, [4] = 200, [5] = 200 }
+        local row = { items = { 1, 2, 3, 4, 5 } }
+        local cells = Pure.RowEditCells(row, mapping)
         local ok = Pure.RowEditSwap(cells[1], cells[5], mapping)
         assert.is_true(ok)
         assert.same({ 4, 5, 1, 2, 3 }, row.items)
+    end)
+
+    it("dragging a trailing singleton onto an earlier multi-group inserts before it (regression)", function()
+        local multi = { buff = 100, ids = { 11, 12, 13, 14, 15, 16 } }
+        local mapping = { [20] = 200, [30] = 300, [40] = 400 }
+        local row = { items = { multi, 20, 30, 40 } }
+        local cells = Pure.RowEditCells(row, mapping)
+        local ok = Pure.RowEditSwap(cells[9], cells[1], mapping)
+        assert.is_true(ok)
+        assert.equals(40, row.items[1])
+        assert.equals(multi, row.items[2])
+        assert.equals(20, row.items[3])
+        assert.equals(30, row.items[4])
+        assert.equals(4, #row.items)
+    end)
+
+    it("dragging a leading singleton onto a following multi-group inserts after it (regression)", function()
+        -- Mirror of the trailing-singleton case: lone at items[1] dragged onto multi at
+        -- items[2..] should slot after the group, not pile up before it.
+        local multi = { buff = 100, ids = { 11, 12, 13, 14 } }
+        local mapping = { [20] = 200, [30] = 300 }
+        local row = { items = { 20, multi, 30 } }
+        local cells = Pure.RowEditCells(row, mapping) -- 1 + 4 + 1 = 6 cells
+        local ok = Pure.RowEditSwap(cells[1], cells[3], mapping)
+        assert.is_true(ok)
+        assert.equals(multi, row.items[1])
+        assert.equals(20, row.items[2])
+        assert.equals(30, row.items[3])
+        assert.equals(3, #row.items)
     end)
 
     it("preserves parent array identity (no reassignment)", function()

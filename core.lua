@@ -3029,39 +3029,13 @@ function ConsumableTrackerAddon:ShowRowEditDialog(rowIndex)
     -- Local so a stale drag from a previous open can't leak in.
     local dragSrcCell
 
-    -- Color per group is derived deterministically from the groupKey (always an integer buff
-    -- spellID) via Knuth's multiplicative hash. Same buff → same color every time, regardless of
-    -- which other groups happen to coexist on the row or what order they appear in.
-    local GROUP_PALETTE = {
-        { 0.20, 0.55, 1.00 }, -- blue
-        { 1.00, 0.55, 0.20 }, -- orange
-        { 0.30, 0.85, 0.40 }, -- green
-        { 0.90, 0.40, 0.85 }, -- magenta
-        { 1.00, 0.85, 0.20 }, -- yellow
-        { 0.40, 0.85, 0.85 }, -- teal
-        { 1.00, 0.35, 0.35 }, -- red
-        { 0.60, 0.45, 1.00 }, -- purple
-        { 0.95, 0.65, 0.75 }, -- pink
-        { 0.55, 0.75, 0.30 }, -- olive
-        { 0.40, 0.65, 1.00 }, -- sky
-        { 0.85, 0.65, 0.20 }, -- amber
-        { 0.30, 0.90, 0.70 }, -- mint
-        { 1.00, 0.50, 0.70 }, -- rose
-        { 0.65, 0.55, 0.30 }, -- bronze
-        { 0.45, 0.45, 0.95 }, -- indigo
-    }
-    local function colorForGroup(key)
-        local idx = ns.Pure.RowEditColorIndex(key, #GROUP_PALETTE)
-        return idx and GROUP_PALETTE[idx + 1] or nil
-    end
+    -- Group color derived deterministically from the groupKey via util.lua's shared helper.
+    -- Same buff → same color every time, regardless of order or coexisting groups.
+    local colorForGroup = ns.colorForGroup
 
     local rebuildIconGrid, lastGridRowCount, lastGridViewportH
     rebuildIconGrid = function()
         local cells = collectCells()
-        -- Snap scroll back to top so a previous row's scrolled-down state doesn't carry over
-        -- (modal is reused across row-switches; without this, switching to a row with fewer
-        -- icons can leave them off-screen).
-        grid.scroll:SetVerticalScroll(0)
         -- Only tint groups that actually have ≥2 members — a singleton "group" carries no
         -- belongs-together signal, so coloring it just adds noise.
         local groupSizes = ns.Pure.RowEditGroupSizes(cells)
@@ -3106,6 +3080,18 @@ function ConsumableTrackerAddon:ShowRowEditDialog(rowIndex)
                         GameTooltip:SetText(self.iconInfo.name)
                         if self.iconInfo.rank and self.iconInfo.rank ~= "" then
                             GameTooltip:AddLine(self.iconInfo.rank, 0.7, 0.7, 0.7)
+                        end
+                        -- Buff ID line: shown whenever the cell maps to a buff. Tinted to
+                        -- match the halo when the cell is part of a multi-member group;
+                        -- white for singletons.
+                        local key = self.iconInfo.groupKey
+                        if key then
+                            local color = self.iconInfo.color
+                            local r, g, b = 1, 1, 1
+                            if color then
+                                r, g, b = color[1], color[2], color[3]
+                            end
+                            GameTooltip:AddLine(string.format(L.TOOLTIP_SPELL_ID, key), r, g, b)
                         end
                         GameTooltip:Show()
                     end
@@ -3167,6 +3153,9 @@ function ConsumableTrackerAddon:ShowRowEditDialog(rowIndex)
             btn.tex:SetTexture(info.icon)
             btn.tex:SetAlpha(1)
             local color = info.groupKey and (groupSizes[info.groupKey] or 0) >= 2 and colorForGroup(info.groupKey)
+            -- Stash on the cell so the tooltip can tint the buff-ID line in the same color
+            -- — only when the halo is actually painted (singleton groups get neither).
+            info.color = color or nil
             if color then
                 btn.groupTint:SetColorTexture(color[1], color[2], color[3], 0.18)
                 btn.groupTint:Show()
@@ -3201,6 +3190,10 @@ function ConsumableTrackerAddon:ShowRowEditDialog(rowIndex)
         grid.wrap:Show()
     end
     rebuildIconGrid()
+    -- Reset scroll on a fresh modal open so a previous row's scrolled-down state doesn't
+    -- carry over (modal is reused across row-switches). Subsequent in-modal rebuilds (e.g.
+    -- after a drag-reorder) keep the user's current scroll position.
+    grid.scroll:SetVerticalScroll(0)
     local gridRowCount = lastGridRowCount
     local gridViewportH = lastGridViewportH
 

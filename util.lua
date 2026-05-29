@@ -53,6 +53,34 @@ ns.rowKey = {
     INGREDIENT = "ingredient",
 }
 
+-- Deterministic palette used to tint groups of items that share a buff. Both the row-edit
+-- modal (group halo) and the tooltip ID line read from this — keeping them in sync visually.
+ns.GROUP_PALETTE = {
+    { 0.20, 0.55, 1.00 }, -- blue
+    { 1.00, 0.55, 0.20 }, -- orange
+    { 0.30, 0.85, 0.40 }, -- green
+    { 0.90, 0.40, 0.85 }, -- magenta
+    { 1.00, 0.85, 0.20 }, -- yellow
+    { 0.40, 0.85, 0.85 }, -- teal
+    { 1.00, 0.35, 0.35 }, -- red
+    { 0.60, 0.45, 1.00 }, -- purple
+    { 0.95, 0.65, 0.75 }, -- pink
+    { 0.55, 0.75, 0.30 }, -- olive
+    { 0.40, 0.65, 1.00 }, -- sky
+    { 0.85, 0.65, 0.20 }, -- amber
+    { 0.30, 0.90, 0.70 }, -- mint
+    { 1.00, 0.50, 0.70 }, -- rose
+    { 0.65, 0.55, 0.30 }, -- bronze
+    { 0.45, 0.45, 0.95 }, -- indigo
+}
+
+---@param buffKey integer? @buff spell ID; nil yields nil (no color)
+---@return {[1]:number,[2]:number,[3]:number}?  @{r,g,b} in 0..1, or nil
+function ns.colorForGroup(buffKey)
+    local idx = ns.Pure and ns.Pure.RowEditColorIndex and ns.Pure.RowEditColorIndex(buffKey, #ns.GROUP_PALETTE)
+    return idx and ns.GROUP_PALETTE[idx + 1] or nil
+end
+
 -- Single binding command exposed by Bindings.xml. Get/Set helpers below scan the binding table,
 -- clear the previous mapping, then install the new one (or just clear when called with nil).
 local COLLAPSE_BINDING = "CONSUMABLETRACKER_TOGGLECOLLAPSE"
