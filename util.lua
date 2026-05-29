@@ -34,6 +34,24 @@ ns.utils = {
 
 ns.settingsClosedAt = 0
 
+-- Every accepted key on a BuffConfig row. One named constant per key — call sites use these
+-- instead of string literals so renaming or adding fields is a single-source change. Iterate
+-- with `pairs(ns.rowKey)` when you need every value (e.g. the validator's unknown-key check).
+-- The three row-kind keys (BUFFS/ITEMS/ENCHANTS) also have the `BuffConfigKind` alias for
+-- type checks.
+---@alias BuffConfigKind 'buffs'|'items'|'enchants'
+ns.rowKey = {
+    NAME = "name",
+    BUFFS = "buffs",
+    ITEMS = "items",
+    ENCHANTS = "enchants",
+    HIDDEN = "hidden",
+    CLICKABLE = "clickable",
+    WARNING = "warning",
+    SLOT = "slot",
+    MINIMUM = "minimum",
+}
+
 -- Single binding command exposed by Bindings.xml. Get/Set helpers below scan the binding table,
 -- clear the previous mapping, then install the new one (or just clear when called with nil).
 local COLLAPSE_BINDING = "CONSUMABLETRACKER_TOGGLECOLLAPSE"
@@ -66,6 +84,7 @@ end
 -- needed; subsequent calls return the cached handle (or nil if ElvUI isn't loaded).
 local cachedSkins
 local skinsResolved = false
+---@return any? @the ElvUI `Skins` module handle, or nil when ElvUI isn't loaded
 local function resolveSkins()
     if skinsResolved then
         return cachedSkins
@@ -430,10 +449,10 @@ function ns.utils.PrettyPrintTable(tbl, indent, parentKey)
         end
         table.sort(keys, function(a, b)
             -- always put name first
-            if a == "name" then
+            if a == ns.rowKey.NAME then
                 return true
             end
-            if b == "name" then
+            if b == ns.rowKey.NAME then
                 return false
             end
             -- compare the rest strings A-Z
@@ -1434,6 +1453,7 @@ ns.specSet = function(group)
         C_SpecializationInfo.SetActiveSpecGroup(group)
     end
 end
+---@return boolean
 function ns.isDualSpecAvailable()
     return type(C_SpecializationInfo) == "table"
         and type(C_SpecializationInfo.GetActiveSpecGroup) == "function"

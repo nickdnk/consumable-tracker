@@ -66,6 +66,9 @@ L.EDIT_ROW_WARNING_DESC = "Sovrascrive la soglia di avviso globale per questa ri
 L.EDIT_ROW_ICONS_HEADER = "Ordine icone"
 L.EDIT_ROW_ICONS_DESC = "Trascina un'icona su un'altra per riordinarle."
 L.EDIT_ROW_ADD_BY_ID = "Aggiungi tramite ID"
+L.EDIT_ROW_ID_LOOKING = "Ricerca..."
+L.EDIT_ROW_ID_INVALID = "ID non valido."
+L.EDIT_ROW_ID_NO_USE = "L'oggetto non ha un effetto utilizzabile."
 L.EDIT_ROW_SHIFT_DELETE =
     "Maiusc+clic sinistro su un'icona per rimuoverla. Rimuovi tutte le icone per eliminare la riga."
 L.ROW_TYPE_BUFF = "Buff"
@@ -255,8 +258,7 @@ L.VERR_MINIMUM_INVALID =
     "Il buff all'indice %d ha una proprietà 'minimum' non valida. Deve essere un numero maggiore di 0."
 L.VERR_MINIMUM_NO_ITEMS =
     "Il buff all'indice %d ha una proprietà 'minimum' ma nessuna lista 'items'. 'minimum' è supportato solo per le righe di oggetti."
-L.VERR_UNKNOWN_KEY =
-    "Il buff all'indice %d ha una chiave sconosciuta '%s'.\nLe chiavi supportate sono 'name', 'buffs', 'items', 'enchants', 'hidden', 'clickable', 'warning' e 'slot'."
+L.VERR_UNKNOWN_KEY = "Il buff all'indice %d ha una chiave sconosciuta '%s'.\nLe chiavi supportate sono: %s."
 L.VERR_NEED_LIST = "Il buff all'indice %d deve avere una proprietà 'buffs', 'enchants' o 'items' di tipo tabella."
 L.VERR_MUTUALLY_EXCLUSIVE =
     "Il buff all'indice %d ha 'buffs', 'items' e/o 'enchants' definiti insieme.\nBuffs, items ed enchants si escludono a vicenda."

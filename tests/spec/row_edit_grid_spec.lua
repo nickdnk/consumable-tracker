@@ -275,6 +275,108 @@ describe("Pure.RowEditInsertPosition", function()
     end)
 end)
 
+describe("Pure.ResolveIdLookup", function()
+    -- Real Classic IDs. WowMockFixtures.items/spells/itemSpells ship pre-populated with these
+    -- (see stubs/wow.lua), and ns.mappedEnchantItems / mappedEnchantSpells / mappedItemBuffs
+    -- come from util.lua. Tests just reference the names below.
+    local ELIXIR_OF_GIANTS = ns.mappedItems.ELIXIR_OF_GIANTS -- 9206: item w/ on-use spell
+    local JUJU_MIGHT = ns.mappedItems.JUJU_MIGHT -- 12460: item, NOT in any ns.mapped* table
+    local BUZZARD_WING = ns.mappedItems.BARBECUED_BUZZARD_WING -- 4457: item in mappedItemBuffs → 19709
+    local WIZARD_OIL = ns.mappedItems.WIZARD_OIL -- 20750: item in mappedEnchantItems
+    local WINDFURY_SPELL = ns.mappedImbues.WINDFURY_WEAPON_1 -- 8232: spell in mappedEnchantSpells
+    local WELL_FED_SPELL = ns.mappedItemBuffs[BUZZARD_WING] -- 19709: known buff spell
+
+    it("buffs row + known spell id: returns (BUFFS, name)", function()
+        local label, err = Pure.ResolveIdLookup({ buffs = { 999 } }, WELL_FED_SPELL)
+        assert.equals("Well Fed", label)
+        assert.is_nil(err)
+    end)
+
+    it("buffs row + id valid as item but not as spell: nil for retry, no false type_mismatch", function()
+        -- BUZZARD_WING (4457) IS a valid item, but buffs row must not consult the item
+        -- namespace and claim type_mismatch — spell/item IDs share the integer namespace.
+        local label, err = Pure.ResolveIdLookup({ buffs = { 999 } }, BUZZARD_WING)
+        assert.is_nil(label)
+        assert.is_nil(err)
+    end)
+
+    it("items row + valid+usable item: returns name", function()
+        local label = Pure.ResolveIdLookup({ items = { 999 } }, ELIXIR_OF_GIANTS)
+        assert.equals("Elixir of Giants", label)
+    end)
+
+    it("items row + id that's not an item: type_mismatch", function()
+        -- WELL_FED_SPELL is a spell-namespace id, not seeded in items → definitive type_mismatch.
+        local label, err = Pure.ResolveIdLookup({ items = { 999 } }, WELL_FED_SPELL)
+        assert.is_nil(label)
+        assert.equals("type_mismatch", err)
+    end)
+
+    it("items row + valid item without usable spell or mapped buff: no_use", function()
+        -- JUJU_MIGHT is an item, but we don't seed itemSpells for it AND it's not in
+        -- mappedItemBuffs, so Pure has nothing usable to act on.
+        local label, err = Pure.ResolveIdLookup({ items = { 999 } }, JUJU_MIGHT)
+        assert.is_nil(label)
+        assert.equals("no_use", err)
+    end)
+
+    it("items row + item without GetItemSpell but mapped buff: ok", function()
+        local label = Pure.ResolveIdLookup({ items = { 999 } }, BUZZARD_WING)
+        assert.equals("Barbecued Buzzard Wing", label)
+    end)
+
+    it("enchants row + mapped enchant item: returns name", function()
+        local label = Pure.ResolveIdLookup({ enchants = { 999 } }, WIZARD_OIL)
+        assert.equals("Wizard Oil", label)
+    end)
+
+    it("enchants row + mapped imbue spell: returns name", function()
+        local label = Pure.ResolveIdLookup({ enchants = { 999 } }, WINDFURY_SPELL)
+        assert.equals("Windfury Weapon", label)
+    end)
+
+    it("enchants row + unmapped id: type_mismatch", function()
+        -- JUJU_MIGHT exists as an item but isn't in mappedEnchantItems/Spells.
+        local label, err = Pure.ResolveIdLookup({ enchants = { 999 } }, JUJU_MIGHT)
+        assert.is_nil(label)
+        assert.equals("type_mismatch", err)
+    end)
+
+    it("enchants row + mapped item with uncached name: nil for retry (no bare-id label)", function()
+        -- Drop the cached item record briefly: mapping still confirms it's an enchant, but
+        -- GetItemInfo returns nil — caller must retry, not commit "20750" as a label.
+        local cached = _G.WowMockFixtures.items[WIZARD_OIL]
+        _G.WowMockFixtures.items[WIZARD_OIL] = nil
+        local label, err = Pure.ResolveIdLookup({ enchants = { 999 } }, WIZARD_OIL)
+        _G.WowMockFixtures.items[WIZARD_OIL] = cached
+        assert.is_nil(label)
+        assert.is_nil(err)
+    end)
+
+    it("enchants row + mapped spell with uncached name: nil for retry", function()
+        local cached = _G.WowMockFixtures.spells[WINDFURY_SPELL]
+        _G.WowMockFixtures.spells[WINDFURY_SPELL] = nil
+        local label, err = Pure.ResolveIdLookup({ enchants = { 999 } }, WINDFURY_SPELL)
+        _G.WowMockFixtures.spells[WINDFURY_SPELL] = cached
+        assert.is_nil(label)
+        assert.is_nil(err)
+    end)
+end)
+
+describe("Pure.RowKind", function()
+    local rk = ns.rowKey
+    it("returns BUFFS when buffs array is populated", function()
+        assert.equals(rk.BUFFS, Pure.RowKind({ buffs = { 1 } }))
+    end)
+    it("returns ENCHANTS when enchants array is populated", function()
+        assert.equals(rk.ENCHANTS, Pure.RowKind({ enchants = { 1 } }))
+    end)
+    it("returns ITEMS by elimination (default branch)", function()
+        assert.equals(rk.ITEMS, Pure.RowKind({ items = { 1 } }))
+        assert.equals(rk.ITEMS, Pure.RowKind({}))
+    end)
+end)
+
 describe("Pure.RowEditColorIndex", function()
     it("returns deterministic index for the same buff ID", function()
         for _, id in ipairs({ 1, 25, 1000, 99999 }) do

@@ -1652,8 +1652,8 @@ local function addProfileMenuButtons(level)
     -- Manage window: create / rename / delete profiles. Cross-character copying lives in the
     -- AceDBOptions profiles tab under Addon Settings.
     local manage = UIDropDownMenu_CreateInfo()
-    manage.text = L.MANAGE_PROFILES
-    manage.colorCode = "|cff40ff40" -- green, set it apart from the profile list
+    -- Green color sets it apart from the profile list.
+    manage.text = utils.EncapsulateStringInColor(L.MANAGE_PROFILES, { r = 0.25, g = 1, b = 0.25 })
     manage.notCheckable = true
     manage.func = function()
         CloseDropDownMenus()
@@ -2806,6 +2806,13 @@ function ConsumableTrackerAddon:ShowRowEditDialog(rowIndex)
         applySkin(idBox, { "HandleEditBox" })
         frame.idBox = idBox
 
+        -- Feedback label under the ID input. Used to show "Looking up..." while the client
+        -- caches the item/spell, then either clears on success or flips to an error message.
+        local idStatus = frame:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
+        idStatus:SetJustifyH("LEFT")
+        idStatus:SetText("")
+        frame.idStatus = idStatus
+
         local iconDesc = frame:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
         iconDesc:SetJustifyH("LEFT")
         iconDesc:SetJustifyV("TOP")
@@ -3206,21 +3213,23 @@ function ConsumableTrackerAddon:ShowRowEditDialog(rowIndex)
         if cursorType ~= "item" and cursorType ~= "spell" then
             return
         end
+        ---@type BuffConfigKind
         local cursorKind
         if cursorIsEnchant(cursorType, arg1, arg3) then
-            cursorKind = "enchants"
+            cursorKind = ns.rowKey.ENCHANTS
         elseif cursorType == "item" then
-            cursorKind = "items"
+            cursorKind = ns.rowKey.ITEMS
         else
-            cursorKind = "buffs"
+            cursorKind = ns.rowKey.BUFFS
         end
+        ---@type BuffConfigKind?
         local rowKind
         if type(rowConfig.buffs) == "table" and #rowConfig.buffs > 0 then
-            rowKind = "buffs"
+            rowKind = ns.rowKey.BUFFS
         elseif type(rowConfig.enchants) == "table" and #rowConfig.enchants > 0 then
-            rowKind = "enchants"
+            rowKind = ns.rowKey.ENCHANTS
         elseif type(rowConfig.items) == "table" and #rowConfig.items > 0 then
-            rowKind = "items"
+            rowKind = ns.rowKey.ITEMS
         end
         if rowKind and rowKind ~= cursorKind then
             ClearCursor()
@@ -3240,67 +3249,94 @@ function ConsumableTrackerAddon:ShowRowEditDialog(rowIndex)
     frame.idBox:ClearAllPoints()
     frame.idBox:SetPoint("TOPLEFT", frame.idLabel, "BOTTOMLEFT", 6, -ns.layout.HELP_GAP_DEFAULT)
     frame.idBox:SetPoint("RIGHT", frame, "RIGHT", -ns.layout.PANEL_LEFT_MARGIN, 0)
+    frame.idStatus:ClearAllPoints()
+    frame.idStatus:SetPoint("TOPLEFT", frame.idBox, "BOTTOMLEFT", 0, -ns.layout.HELP_GAP_DEFAULT)
+    frame.idStatus:SetPoint("RIGHT", frame, "RIGHT", -ns.layout.PANEL_LEFT_MARGIN, 0)
+    frame.idStatus:SetText("")
     frame.deleteHint:ClearAllPoints()
     frame.deleteHint:SetPoint("TOPLEFT", frame.idBox, "BOTTOMLEFT", -6, -ns.layout.HELP_GAP_DEFAULT)
     frame.deleteHint:SetPoint("RIGHT", frame, "RIGHT", -ns.layout.PANEL_LEFT_MARGIN, 0)
 
-    local function addById()
-        local id = tonumber(frame.idBox:GetText())
-        if not id or id <= 0 then
-            return
-        end
-        -- Resolve (key, label) directly from the id + row's current kind. Skips the cursor
-        -- pickup roundtrip entirely — both paths converge on AddIdToRow.
-        local rowKind
-        if type(rowConfig.buffs) == "table" and #rowConfig.buffs > 0 then
-            rowKind = "buffs"
-        elseif type(rowConfig.enchants) == "table" and #rowConfig.enchants > 0 then
-            rowKind = "enchants"
-        elseif type(rowConfig.items) == "table" and #rowConfig.items > 0 then
-            rowKind = "items"
-        end
-        local key, label
-        if rowKind == "buffs" then
-            local name = GetSpellInfo(id)
-            if name then
-                key, label = "buffs", name
-            end
-        elseif rowKind == "items" then
-            local name = GetItemInfo(id)
-            if name then
-                key, label = "items", name
-            end
-        elseif rowKind == "enchants" then
-            if ns.mappedEnchantItems[id] then
-                key, label = "enchants", GetItemInfo(id) or tostring(id)
-            elseif ns.mappedEnchantSpells[id] then
-                key, label = "enchants", GetSpellInfo(id) or tostring(id)
-            end
-        else
-            -- Empty row: prefer item lookup, fall back to spell. Enchant ids land in `enchants`
-            -- regardless of whether they're item- or spell-backed.
-            local itemName = GetItemInfo(id)
-            if itemName then
-                key = ns.mappedEnchantItems[id] and "enchants" or "items"
-                label = itemName
-            else
-                local spellName = GetSpellInfo(id)
-                if spellName then
-                    key = ns.mappedEnchantSpells[id] and "enchants" or "buffs"
-                    label = spellName
-                end
-            end
-        end
-        if not key or not label then
-            return
-        end
+    -- Track the last id we've attempted to resolve so a single failed lookup only retries once
+    -- (after the client cache has had ~0.3s to populate). Subsequent Enter presses on the same
+    -- id while the retry is in flight are no-ops.
+    local lastAttempt
+    local retryTimer
+
+    ---@param id integer
+    ---@param key BuffConfigKind
+    ---@param label string
+    local function commitIdResolution(id, key, label)
         ConsumableTrackerAddon:AddIdToRow(rowIndex, key, id, label)
         rowConfig = getTrackedBuffs()[rowIndex] or rowConfig
         frame.idBox:SetText("")
         frame.idBox:ClearFocus()
+        frame.idStatus:SetText("")
+        lastAttempt = nil
         rebuildIconGrid()
     end
-    frame.idBox:SetScript("OnEnterPressed", addById)
+
+    ---@param textKey string?  @localized error string; nil falls back to L.EDIT_ROW_ID_INVALID
+    local function setIdError(textKey)
+        frame.idStatus:SetText(textKey or L.EDIT_ROW_ID_INVALID)
+        frame.idStatus:SetTextColor(1, 0.3, 0.3)
+    end
+
+    ---@param id integer?
+    local function addById(id)
+        if not id or id <= 0 then
+            return
+        end
+        if retryTimer then
+            return
+        end
+        local label, err = ns.Pure.ResolveIdLookup(rowConfig, id)
+        if err == "type_mismatch" then
+            setIdError(L.MSG_DROP_TYPE_MISMATCH)
+            return
+        elseif err == "no_use" then
+            setIdError(L.EDIT_ROW_ID_NO_USE)
+            return
+        end
+        if label then
+            commitIdResolution(id, ns.Pure.RowKind(rowConfig), label)
+            return
+        end
+        -- Cache miss: retry once after a short delay so the item/spell cache can populate.
+        if lastAttempt == id then
+            setIdError()
+            return
+        end
+        lastAttempt = id
+        frame.idStatus:SetText(L.EDIT_ROW_ID_LOOKING)
+        frame.idStatus:SetTextColor(1, 0.82, 0)
+        local snapshotRow = rowConfig
+        retryTimer = C_Timer.NewTimer(0.3, function()
+            retryTimer = nil
+            -- Guard the deferred commit: bail if the modal has been closed/reopened on a
+            -- different row in the meantime. Avoids writing to a stale rowConfig or pushing
+            -- an unintended add into whatever row is now active.
+            if not frame:IsShown() or rowConfig ~= snapshotRow then
+                return
+            end
+            local lbl, e = ns.Pure.ResolveIdLookup(rowConfig, id)
+            if e == "type_mismatch" then
+                setIdError(L.MSG_DROP_TYPE_MISMATCH)
+                return
+            elseif e == "no_use" then
+                setIdError(L.EDIT_ROW_ID_NO_USE)
+                return
+            end
+            if lbl then
+                commitIdResolution(id, ns.Pure.RowKind(rowConfig), lbl)
+            else
+                setIdError()
+            end
+        end)
+    end
+    frame.idBox:SetScript("OnEnterPressed", function()
+        addById(tonumber(frame.idBox:GetText()))
+    end)
 
     -- Frame height heuristic: title strip + each form section (~60) + grid viewport + ID input
     -- + save row. Icon strip is always present now.
@@ -3521,7 +3557,7 @@ end
 -- validator. Used by the cursor-drop path and by the modal's "Add by ID" input — both have a
 -- known (key, id, label) tuple by the time they call in.
 ---@param rowIndex integer
----@param key 'buffs'|'items'|'enchants'
+---@param key BuffConfigKind
 ---@param id integer
 ---@param label string
 function ConsumableTrackerAddon:AddIdToRow(rowIndex, key, id, label)
@@ -3534,7 +3570,7 @@ function ConsumableTrackerAddon:AddIdToRow(rowIndex, key, id, label)
     -- Items go next to any existing entry that maps to the same buff, so the new icon lands
     -- inside the visual group it belongs to instead of being parked at the end of the row.
     -- Buffs and enchants always append (no buff-grouping concept there).
-    if key == "items" then
+    if key == ns.rowKey.ITEMS then
         local pos = ns.Pure.RowEditInsertPosition(row.items, id, ns.mappedItemBuffs or {})
         table.insert(row.items, pos, id)
     else
@@ -3559,13 +3595,14 @@ function ConsumableTrackerAddon:AddCursorToRow(rowIndex)
 
     -- Enchants/imbues go in `enchants`; everything else in `items`/`buffs`. Mixing kinds on
     -- one row is rejected by validation below (and rolled back), which is the right feedback.
+    ---@type BuffConfigKind
     local key
     if cursorIsEnchant(cursorType, arg1, arg3) then
-        key = "enchants"
+        key = ns.rowKey.ENCHANTS
     elseif cursorType == "item" then
-        key = "items"
+        key = ns.rowKey.ITEMS
     else
-        key = "buffs"
+        key = ns.rowKey.BUFFS
     end
 
     ClearCursor()

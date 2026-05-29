@@ -9,13 +9,26 @@
 --      these globals, so LSP sees no duplicate-set-field warnings.
 
 -- ===== UI class types (LSP-only — frames come from CreateFrame at runtime) =====
+---@alias AnchorPoint 'TOP'|'BOTTOM'|'LEFT'|'RIGHT'|'CENTER'|'TOPLEFT'|'TOPRIGHT'|'BOTTOMLEFT'|'BOTTOMRIGHT'
+
 ---@class Region
 ---@field SetSize fun(self:Region, w:number, h:number)
 ---@field SetWidth fun(self:Region, w:number)
 ---@field SetHeight fun(self:Region, h:number)
 ---@field GetWidth fun(self:Region):number
 ---@field GetHeight fun(self:Region):number
----@field SetPoint fun(self:Region, anchor:string, ...)
+-- Bliz `SetPoint` is overloaded. Declared as separate `---@field SetPoint` entries so
+-- lua-language-server recognizes each shape; each entry corresponds to one valid call form:
+--   SetPoint(anchor)
+--   SetPoint(anchor, x, y)
+--   SetPoint(anchor, relativeTo)
+--   SetPoint(anchor, relativeTo, relativeAnchor)
+--   SetPoint(anchor, relativeTo, relativeAnchor, x, y)
+---@field SetPoint fun(self:Region, anchor:AnchorPoint)
+---@field SetPoint fun(self:Region, anchor:AnchorPoint, x:number, y:number)
+---@field SetPoint fun(self:Region, anchor:AnchorPoint, relativeTo:Region|string)
+---@field SetPoint fun(self:Region, anchor:AnchorPoint, relativeTo:Region|string, relativeAnchor:AnchorPoint)
+---@field SetPoint fun(self:Region, anchor:AnchorPoint, relativeTo:Region|string, relativeAnchor:AnchorPoint, x:number, y:number)
 ---@field SetAllPoints fun(self:Region, region:Region?)
 ---@field ClearAllPoints fun(self:Region)
 ---@field GetLeft fun(self:Region):number
@@ -198,21 +211,158 @@
 
 -- ===== Runtime mocks (consumed by tests; NOT loaded by .toc) =====
 
+-- Each fixture entry mirrors the exact return shape of the real WoW API for that id. Stubs
+-- project these fields into the real-API tuple order with no hardcoded filler, so tests
+-- exercise the same call sites — and same return semantics — as the production code path.
+
+---@class WowItem  -- mirrors GetItemInfo / GetItemInfoInstant returns
+---@field itemID integer
+---@field name string
+---@field link string
+---@field quality integer        -- 0=poor, 1=common, 2=uncommon, ...
+---@field itemLevel integer
+---@field minLevel integer
+---@field itemType string
+---@field itemSubType string
+---@field stackCount integer
+---@field equipLoc string
+---@field iconFileDataID integer
+---@field sellPrice integer
+---@field classID integer
+---@field subClassID integer
+---@field bindType integer
+---@field expansionID integer
+
+---@class WowSpell  -- mirrors GetSpellInfo / C_Spell.GetSpellInfo returns
+---@field spellID integer
+---@field name string
+---@field rank string
+---@field iconID integer
+---@field castTime number
+---@field minRange number
+---@field maxRange number
+---@field known boolean?  -- true if the character knows this spell (drives IsSpellKnown)
+
 ---@class WowMockFixtures
----@field items table<integer,string>             -- itemId → name
----@field spells table<integer,{spellID:integer,name:string,iconID:integer}>  -- spellId → spell info
+---@field items table<integer,WowItem>
+---@field spells table<integer,WowSpell>
 ---@field itemSpells table<integer,integer>       -- itemId → use spellId
 ---@field itemCounts table<integer,integer>       -- itemId → bag count
 ---@field expansionLevel integer                  -- 0..n
----@field spellKnown boolean                      -- IsSpellKnown default
 ---@field cursor {type:string, arg1:any, arg2:any, arg3:any}?  -- GetCursorInfo return
+-- Pre-populated with the minimum covering set of real WoW Classic IDs the unit tests need.
+-- Add an entry here only when a new test scenario requires a real id rather than fabricating
+-- one. Each record carries the full real-API return shape — fields aren't faked or defaulted.
 WowMockFixtures = {
-    items = {},
-    spells = {},
-    itemSpells = {},
+    items = {
+        [9206] = { -- Elixir of Giants: on-use elixir (paired with itemSpells below)
+            itemID = 9206,
+            name = "Elixir of Giants",
+            link = "|cff1eff00|Hitem:9206::::::::1:::::|h[Elixir of Giants]|h|r",
+            quality = 2,
+            itemLevel = 38,
+            minLevel = 38,
+            itemType = "Consumable",
+            itemSubType = "Elixir",
+            stackCount = 5,
+            equipLoc = "",
+            iconFileDataID = 134820,
+            sellPrice = 50,
+            classID = 0,
+            subClassID = 2,
+            bindType = 0,
+            expansionID = 0,
+        },
+        [12460] = { -- Juju Might: real item with no GetItemSpell + no mappedItemBuffs entry → "no_use"
+            itemID = 12460,
+            name = "Juju Might",
+            link = "|cff1eff00|Hitem:12460::::::::1:::::|h[Juju Might]|h|r",
+            quality = 2,
+            itemLevel = 60,
+            minLevel = 45,
+            itemType = "Consumable",
+            itemSubType = "Other",
+            stackCount = 20,
+            equipLoc = "",
+            iconFileDataID = 134148,
+            sellPrice = 0,
+            classID = 0,
+            subClassID = 8,
+            bindType = 0,
+            expansionID = 0,
+        },
+        [4457] = { -- Barbecued Buzzard Wing: food, Well-Fed via mappedItemBuffs (no GetItemSpell)
+            itemID = 4457,
+            name = "Barbecued Buzzard Wing",
+            link = "|cffffffff|Hitem:4457::::::::1:::::|h[Barbecued Buzzard Wing]|h|r",
+            quality = 1,
+            itemLevel = 45,
+            minLevel = 35,
+            itemType = "Consumable",
+            itemSubType = "Food & Drink",
+            stackCount = 20,
+            equipLoc = "",
+            iconFileDataID = 133991,
+            sellPrice = 188,
+            classID = 0,
+            subClassID = 5,
+            bindType = 0,
+            expansionID = 0,
+        },
+        [20750] = { -- Wizard Oil: weapon enchant item via mappedEnchantItems
+            itemID = 20750,
+            name = "Wizard Oil",
+            link = "|cffffffff|Hitem:20750::::::::1:::::|h[Wizard Oil]|h|r",
+            quality = 1,
+            itemLevel = 45,
+            minLevel = 40,
+            itemType = "Trade Goods",
+            itemSubType = "Materials",
+            stackCount = 10,
+            equipLoc = "",
+            iconFileDataID = 134727,
+            sellPrice = 750,
+            classID = 7,
+            subClassID = 4,
+            bindType = 0,
+            expansionID = 0,
+        },
+    },
+    spells = {
+        [11405] = { -- Greater Strength: effect cast by Elixir of Giants
+            spellID = 11405,
+            name = "Greater Strength",
+            rank = "",
+            iconID = 136157,
+            castTime = 0,
+            minRange = 0,
+            maxRange = 0,
+        },
+        [19709] = { -- Well Fed: buff applied by Barbecued Buzzard Wing (and many other foods)
+            spellID = 19709,
+            name = "Well Fed",
+            rank = "",
+            iconID = 134062,
+            castTime = 0,
+            minRange = 0,
+            maxRange = 0,
+        },
+        [8232] = { -- Windfury Weapon (rank 1): shaman imbue spell in mappedEnchantSpells
+            spellID = 8232,
+            name = "Windfury Weapon",
+            rank = "Rank 1",
+            iconID = 136114,
+            castTime = 0,
+            minRange = 0,
+            maxRange = 0,
+            known = true, -- character-castable spell (vs. buff effects like Well Fed)
+        },
+    },
+    itemSpells = {
+        [9206] = 11405, -- Elixir of Giants → Greater Strength
+    },
     itemCounts = {},
     expansionLevel = 0,
-    spellKnown = true,
 }
 
 ---@type Frame
@@ -271,7 +421,8 @@ end
 ---@param petSpell boolean?
 ---@return boolean
 function IsSpellKnown(spellId, petSpell)
-    return WowMockFixtures.spellKnown
+    local s = WowMockFixtures.spells[spellId]
+    return s ~= nil and s.known == true
 end
 
 ---@param spellIdOrName integer|string
@@ -281,29 +432,55 @@ function GetSpellInfo(spellIdOrName)
     if not s then
         return nil
     end
-    return s.name, nil, s.iconID, 0, 0, 0, type(spellIdOrName) == "number" and spellIdOrName or nil
+    return s.name, s.rank, s.iconID, s.castTime, s.minRange, s.maxRange, s.spellID
 end
 
 ---@param spellId integer
 ---@return string?
 function GetSpellSubtext(spellId)
-    return nil
+    local s = WowMockFixtures.spells[spellId]
+    return s and s.rank or nil
 end
 
 ---@param id integer|string
----@return string?, string?, integer?, integer?, integer?, string?, string?, integer?, string?, integer?
+---@return string?, string?, integer?, integer?, integer?, string?, string?, integer?, string?, integer?, integer?, integer?, integer?, integer?, integer?
 function GetItemInfo(id)
-    local name = WowMockFixtures.items[id]
-    if not name then
+    local it = WowMockFixtures.items[id]
+    if not it then
         return nil
     end
-    return name, nil, 1, 60, 60, "Consumable", "Food", 20, "", 12345
+    return it.name,
+        it.link,
+        it.quality,
+        it.itemLevel,
+        it.minLevel,
+        it.itemType,
+        it.itemSubType,
+        it.stackCount,
+        it.equipLoc,
+        it.iconFileDataID,
+        it.sellPrice,
+        it.classID,
+        it.subClassID,
+        it.bindType,
+        it.expansionID
 end
 
 ---@param id integer
----@return string?
+---@return integer?
 function GetItemIcon(id)
-    return WowMockFixtures.items[id] and "Interface\\Icons\\Stub" or nil
+    local it = WowMockFixtures.items[id]
+    return it and it.iconFileDataID or nil
+end
+
+---@param id integer|string
+---@return integer?, string?, string?, string?, integer?, integer?, integer?
+function GetItemInfoInstant(id)
+    local it = WowMockFixtures.items[id]
+    if not it then
+        return nil
+    end
+    return it.itemID, it.itemType, it.itemSubType, it.equipLoc, it.iconFileDataID, it.classID, it.subClassID
 end
 
 ---@return number, number
@@ -729,8 +906,10 @@ C_Item = {
 }
 
 ---@class C_Spell
----@field GetSpellInfo fun(id:integer):table?
+---@field GetSpellInfo fun(id:integer):WowSpell?
 C_Spell = {
+    -- The real C_Spell.GetSpellInfo returns a SpellInfo table; our WowSpell record carries
+    -- the same field names (name, iconID, castTime, ...) so we hand it back directly.
     GetSpellInfo = function(id)
         return WowMockFixtures.spells[id]
     end,

@@ -59,24 +59,24 @@ function ns.Validator.Validate(ignoreItemError, config)
 
     ---@param row integer
     ---@param rowData table
-    ---@return LoadResult, string?, ('buffs'|'enchants'|'items')?
+    ---@return LoadResult, string?, BuffConfigKind?
     local function validateRowShape(row, rowData)
         if type(rowData) ~= "table" then
             return 2, string.format(L.VERR_NOT_TABLE, row)
         end
+        local validKey = {}
+        for _, v in pairs(ns.rowKey) do
+            validKey[v] = true
+        end
         for k, _ in pairs(rowData) do
-            if
-                k ~= "buffs"
-                and k ~= "enchants"
-                and k ~= "name"
-                and k ~= "slot"
-                and k ~= "warning"
-                and k ~= "hidden"
-                and k ~= "clickable"
-                and k ~= "items"
-                and k ~= "minimum"
-            then
-                return 2, string.format(L.VERR_UNKNOWN_KEY, row, k)
+            if not validKey[k] then
+                local quoted = {}
+                for _, v in pairs(ns.rowKey) do
+                    quoted[#quoted + 1] = "'" .. v .. "'"
+                end
+                -- pairs() order isn't deterministic across runs; sort for stable error output.
+                table.sort(quoted)
+                return 2, string.format(L.VERR_UNKNOWN_KEY, row, k, table.concat(quoted, ", "))
             end
         end
         if type(rowData.name) ~= "string" or #rowData.name == 0 then
@@ -100,7 +100,7 @@ function ns.Validator.Validate(ignoreItemError, config)
         if type(rowData.buffs) ~= "table" and type(rowData.enchants) ~= "table" and type(rowData.items) ~= "table" then
             return 2, string.format(L.VERR_NEED_LIST, row)
         end
-        ---@type integer, ('buffs'|'enchants'|'items')?
+        ---@type integer, BuffConfigKind?
         local found, iterateKey = 0, nil
         for k, _ in pairs(rowData) do
             if k == "buffs" or k == "enchants" or k == "items" then
@@ -116,7 +116,7 @@ function ns.Validator.Validate(ignoreItemError, config)
 
     ---@param row integer
     ---@param rowData table
-    ---@param iterateKey 'buffs'|'enchants'|'items'
+    ---@param iterateKey BuffConfigKind
     ---@param resolvedRow ResolvedRow
     ---@return LoadResult, string?
     local function validateSlot(row, rowData, iterateKey, resolvedRow)
@@ -136,7 +136,7 @@ function ns.Validator.Validate(ignoreItemError, config)
             else
                 return 2, string.format(L.VERR_SLOT_INVALID, row, rowData.name, asStr(rowData.slot))
             end
-            if iterateKey ~= "enchants" then
+            if iterateKey ~= ns.rowKey.ENCHANTS then
                 return 2, string.format(L.VERR_SLOT_NO_ENCHANTS, row, rowData.name)
             end
         elseif rowData.enchants then
@@ -376,7 +376,7 @@ function ns.Validator.Validate(ignoreItemError, config)
             minimum = rowData.minimum,
         }
 
-        ---@cast iterateKey 'buffs'|'enchants'|'items'
+        ---@cast iterateKey BuffConfigKind
         code, err = validateSlot(row, rowData, iterateKey, resolvedRow)
         if code > 0 then
             return code, nil, err

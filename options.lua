@@ -35,6 +35,7 @@ local SOUND_VALUES = {
 -- UIDropDownMenuTemplate looks up child frames by name (e.g. `name .. "Button"`, `name .. "Text"`).
 -- Anonymous frames break UIDropDownMenu_DisableDropDown. Give each dropdown a unique global name.
 local dropdownCounter = 0
+---@return string
 local function nextDropdownName()
     dropdownCounter = dropdownCounter + 1
     return "ConsumableTrackerOptionsDropDown" .. dropdownCounter
@@ -551,6 +552,7 @@ local function buildAboutPanel()
     return panel
 end
 
+---@return CTOptionsPanel
 local function buildGeneralPanel()
     local panel = newPanel(L.OPT_GENERAL)
     addTitle(panel, L.OPT_GENERAL)
@@ -574,6 +576,7 @@ local function buildGeneralPanel()
     return panel
 end
 
+---@return CTOptionsPanel
 local function buildDisplayPanel()
     local panel = newPanel(L.OPT_HDR_SIZE)
     addTitle(panel, L.OPT_HDR_SIZE)
@@ -593,6 +596,7 @@ local function buildDisplayPanel()
     return panel
 end
 
+---@return CTOptionsPanel
 local function buildProtectionPanel()
     local panel = newPanel(L.OPT_HDR_PROT)
     addTitle(panel, L.OPT_HDR_PROT)
@@ -611,6 +615,7 @@ local function buildProtectionPanel()
     return panel
 end
 
+---@return CTOptionsPanel
 local function buildAlertsPanel()
     local panel = newPanel(L.OPT_HDR_SOUNDWARN)
     addTitle(panel, L.OPT_HDR_SOUNDWARN)
@@ -685,6 +690,13 @@ local PROFILES_SPEC_DROPDOWN_W = 180
 -- instead of stretching across the whole panel.
 local PROFILES_LIST_W = 470
 
+---@param scrollChild Frame
+---@param index integer            @1-based position in the profile list (for vertical offset)
+---@param entry CTProfileEntry
+---@param count integer            @total number of profiles (drives delete-button enable state too)
+---@param canDelete boolean
+---@param isActive boolean
+---@param rebuild fun()            @callback to re-render the list after a mutation
 local function buildProfileRow(scrollChild, index, entry, count, canDelete, isActive, rebuild)
     local row = CreateFrame("Frame", nil, scrollChild)
     row:SetSize(scrollChild:GetWidth(), PROFILES_ROW_H)
@@ -758,6 +770,7 @@ local function buildProfileRow(scrollChild, index, entry, count, canDelete, isAc
     makeArrow(-6, "Interface\\ChatFrame\\UI-ChatIcon-ScrollDown-Up", index < count, 1)
 end
 
+---@return CTOptionsPanel
 local function buildProfilesPanel()
     local panel = newPanel(L.PROFILES)
     addTitle(panel, L.PROFILES)
@@ -861,8 +874,7 @@ local function buildProfilesPanel()
             local map = ConsumableTrackerAddon.db.profile.specProfiles
             local current = map[spec]
             local none = UIDropDownMenu_CreateInfo()
-            none.text = L.NO_PROFILE
-            none.colorCode = "|cff808080"
+            none.text = utils.EncapsulateStringInColor(L.NO_PROFILE, MUTED_GREY)
             none.checked = current == nil
             none.func = function()
                 map[spec] = nil

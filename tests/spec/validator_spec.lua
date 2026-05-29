@@ -20,26 +20,52 @@ loadModule("Locale/enUS.lua", ns)
 WowMockFixtures.expansionLevel = 1
 
 -- ===== Populate mock fixtures =====
+-- Each item record matches the real GetItemInfo return shape (see WowItem in
+-- stubs/wow.lua). Values are real Classic data; the stub projects them straight into the
+-- API return tuple — no faking, no per-test seeding.
+local function item(id, name, itemType, itemSubType, equipLoc, classID, subClassID)
+    return {
+        itemID = id,
+        name = name,
+        link = string.format("|cffffffff|Hitem:%d::::::::1:::::|h[%s]|h|r", id, name),
+        quality = 2,
+        itemLevel = 60,
+        minLevel = 35,
+        itemType = itemType,
+        itemSubType = itemSubType,
+        stackCount = 20,
+        equipLoc = equipLoc,
+        iconFileDataID = 99999,
+        sellPrice = 0,
+        classID = classID,
+        subClassID = subClassID,
+        bindType = 0,
+        expansionID = 1,
+    }
+end
 WowMockFixtures.items = {
-    [16971] = "Clamlette Surprise",
-    [12215] = "Heavy Kodo Stew",
-    [12218] = "Monster Omelette",
-    [27657] = "Blackened Basilisk",
-    [22824] = "Elixir of Major Strength",
-    [23529] = "Adamantite Sharpening Stone",
-    [22054] = "Deadly Poison VII",
-    [22841] = "Major Fire Protection Potion",
-    [22846] = "Major Shadow Protection Potion",
+    [16971] = item(16971, "Clamlette Surprise", "Consumable", "Food & Drink", "", 0, 5),
+    [12215] = item(12215, "Heavy Kodo Stew", "Consumable", "Food & Drink", "", 0, 5),
+    [12218] = item(12218, "Monster Omelette", "Consumable", "Food & Drink", "", 0, 5),
+    [27657] = item(27657, "Blackened Basilisk", "Consumable", "Food & Drink", "", 0, 5),
+    [22824] = item(22824, "Elixir of Major Strength", "Consumable", "Elixir", "", 0, 2),
+    [23529] = item(23529, "Adamantite Sharpening Stone", "Trade Goods", "Materials", "", 7, 4),
+    [22054] = item(22054, "Deadly Poison VII", "Consumable", "Other", "", 0, 8),
+    [22841] = item(22841, "Major Fire Protection Potion", "Consumable", "Potion", "", 0, 1),
+    [22846] = item(22846, "Major Shadow Protection Potion", "Consumable", "Potion", "", 0, 1),
 }
+local function spell(id, name)
+    return { spellID = id, name = name, rank = "", iconID = 99999, castTime = 0, minRange = 0, maxRange = 0 }
+end
 WowMockFixtures.spells = {
-    [19710] = { spellID = 19710, name = "Well Fed +12", iconID = 99999 },
-    [33263] = { spellID = 33263, name = "Well Fed SP", iconID = 99999 },
-    [11405] = { spellID = 11405, name = "Elixir of Major Strength", iconID = 99999 },
-    [28583] = { spellID = 28583, name = "Major Fire Protection", iconID = 99999 },
-    [28538] = { spellID = 28538, name = "Major Shadow Protection", iconID = 99999 },
-    [25898] = { spellID = 25898, name = "Greater Blessing of Kings", iconID = 99999 },
-    [2636] = { spellID = 2636, name = "Sharpening Stone Enchant", iconID = 99999 },
-    [2643] = { spellID = 2643, name = "Deadly Poison VII Proc", iconID = 99999 },
+    [19710] = spell(19710, "Well Fed +12"),
+    [33263] = spell(33263, "Well Fed SP"),
+    [11405] = spell(11405, "Elixir of Major Strength"),
+    [28583] = spell(28583, "Major Fire Protection"),
+    [28538] = spell(28538, "Major Shadow Protection"),
+    [25898] = spell(25898, "Greater Blessing of Kings"),
+    [2636] = spell(2636, "Sharpening Stone Enchant"),
+    [2643] = spell(2643, "Deadly Poison VII Proc"),
 }
 WowMockFixtures.itemSpells = {
     [22841] = 28583,

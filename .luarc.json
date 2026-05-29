@@ -17,6 +17,24 @@
       "ConsumableTrackerAddonProtections",
       "ConsumableTrackerWindowPosition"
     ],
-    "disable": []
+    "disable": [],
+    "groupSeverity": {
+      "strict": "Warning"
+    },
+    "severity": {
+      "missing-parameter": "Warning",
+      "missing-return": "Warning",
+      "missing-return-value": "Warning",
+      "missing-fields": "Warning",
+      "param-type-mismatch": "Warning",
+      "return-type-mismatch": "Warning",
+      "assign-type-mismatch": "Warning",
+      "undefined-field": "Warning",
+      "undefined-global": "Warning",
+      "unbalanced-assignments": "Warning",
+      "redundant-parameter": "Warning",
+      "redundant-return": "Hint",
+      "duplicate-set-field": "Warning"
+    }
   }
 }

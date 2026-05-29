@@ -517,6 +517,87 @@ function ns.Pure.RowEditCells(rowConfig, mappedItemBuffs)
     return cells
 end
 
+---@alias RowEditIdLookupError "type_mismatch"|"no_use"
+
+--- Determine which key (buffs/items/enchants) + display label a raw id belongs to for a given
+--- BuffConfig row. Reads `ns.rowKey` + the mapping tables + the WoW client APIs directly; the
+--- test harness loads util.lua and stubs/wow.lua so all four are addressable in unit tests via
+--- `WowMockFixtures` (items, spells, itemSpells) plus mutating `ns.mapped*` tables.
+---
+--- Returns the resolved (key, label) on success. On failure the 3rd return is one of:
+--- Which kind of entry the row holds. The validator guarantees exactly one of
+--- buffs/items/enchants is populated on any row the modal can open, so the answer is total
+--- (never ambiguous, never absent) — items wins by elimination.
+---@param rowConfig BuffConfig
+---@return BuffConfigKind
+function ns.Pure.RowKind(rowConfig)
+    local rk = ns.rowKey
+    if type(rowConfig.buffs) == "table" and #rowConfig.buffs > 0 then
+        return rk.BUFFS
+    elseif type(rowConfig.enchants) == "table" and #rowConfig.enchants > 0 then
+        return rk.ENCHANTS
+    end
+    return rk.ITEMS
+end
+
+---   "type_mismatch": id resolves to a kind that doesn't fit this row (definitive — no retry)
+---   "no_use"       : items row, item has no usable spell/buff mapping (definitive)
+--- A nil/nil return means the client cache hasn't populated yet (caller may retry).
+---
+--- Spell IDs and item IDs share the integer namespace, so each branch only checks its own
+--- namespace; cross-namespace "but it could be the other kind" is never used as evidence.
+---
+---@param rowConfig BuffConfig
+---@param id integer
+---@return string? label
+---@return RowEditIdLookupError? err
+function ns.Pure.ResolveIdLookup(rowConfig, id)
+    local rk = ns.rowKey
+    local rowKind = ns.Pure.RowKind(rowConfig)
+
+    if rowKind == rk.ENCHANTS then
+        if ns.mappedEnchantItems[id] then
+            -- Mapping table confirms validity; missing name means client cache hasn't
+            -- populated yet → return nil so the caller retries instead of committing the
+            -- bare numeric id as a "label".
+            local name = GetItemInfo(id)
+            if name then
+                return name
+            end
+            return nil, nil
+        elseif ns.mappedEnchantSpells[id] then
+            local name = GetSpellInfo(id)
+            if name then
+                return name
+            end
+            return nil, nil
+        end
+        return nil, "type_mismatch"
+    end
+
+    if rowKind == rk.BUFFS then
+        local name = GetSpellInfo(id)
+        if name then
+            return name
+        end
+        return nil, nil
+    end
+
+    -- ITEMS
+    if not GetItemInfoInstant(id) then
+        return nil, "type_mismatch"
+    end
+    local name = GetItemInfo(id)
+    if not name then
+        return nil, nil
+    end
+    local usable = GetItemSpell(id) ~= nil or ns.mappedItemBuffs[id] ~= nil
+    if not usable then
+        return nil, "no_use"
+    end
+    return name
+end
+
 --- Count cells per groupKey. Used by the modal to decide whether a group is worth tinting —
 --- singleton groups (the only cell sharing that buff) stay uncolored since the tint conveys
 --- "these belong together" and that's meaningless for a group of one.

@@ -73,6 +73,9 @@ L.EDIT_ROW_WARNING_DESC = "Überschreibt den globalen Warn-Schwellwert für dies
 L.EDIT_ROW_ICONS_HEADER = "Symbolreihenfolge"
 L.EDIT_ROW_ICONS_DESC = "Ziehe ein Symbol auf ein anderes, um die Reihenfolge zu ändern."
 L.EDIT_ROW_ADD_BY_ID = "Per ID hinzufügen"
+L.EDIT_ROW_ID_LOOKING = "Suche läuft..."
+L.EDIT_ROW_ID_INVALID = "Ungültige ID."
+L.EDIT_ROW_ID_NO_USE = "Gegenstand hat keine verwendbare Wirkung."
 L.EDIT_ROW_SHIFT_DELETE =
     "Umschalt+Linksklick auf ein Symbol entfernt es. Entferne alle Symbole, um die Zeile zu löschen."
 L.ROW_TYPE_BUFF = "Buff"
@@ -261,8 +264,7 @@ L.VERR_MINIMUM_INVALID =
     "Buff bei Index %d hat eine ungültige 'minimum'-Eigenschaft. Muss eine Zahl größer als 0 sein."
 L.VERR_MINIMUM_NO_ITEMS =
     "Buff bei Index %d hat eine 'minimum'-Eigenschaft, aber keine 'items'-Liste. 'minimum' wird nur für Gegenstandszeilen unterstützt."
-L.VERR_UNKNOWN_KEY =
-    "Buff bei Index %d hat unbekannten Schlüssel '%s'.\nUnterstützte Schlüssel sind 'name', 'buffs', 'items', 'enchants', 'hidden', 'clickable', 'warning' und 'slot'."
+L.VERR_UNKNOWN_KEY = "Buff bei Index %d hat unbekannten Schlüssel '%s'.\nUnterstützte Schlüssel sind: %s."
 L.VERR_NEED_LIST = "Buff bei Index %d muss eine 'buffs'-, 'enchants'- oder 'items'-Eigenschaft vom Typ Tabelle haben."
 L.VERR_MUTUALLY_EXCLUSIVE =
     "Buff bei Index %d hat sowohl 'buffs', 'items' und/oder 'enchants' definiert.\nBuffs, items und enchants schließen sich gegenseitig aus."

@@ -138,6 +138,7 @@ function ConsumableTrackerAddon:ResolveProtectionFromPotion(protectionPotion)
 end
 
 local playerGuid = UnitGUID("player")
+-- Handles COMBAT_LOG_EVENT_UNFILTERED via the vararg signature (timestamp, subEvent, …, targetGuid, …).
 local function handleCombatEvent(...)
     local _, subEvent, _, _, _, _, _, targetGuid = ...
     if subEvent ~= "SPELL_ABSORBED" or targetGuid ~= playerGuid then

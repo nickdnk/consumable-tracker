@@ -73,6 +73,9 @@ L.EDIT_ROW_WARNING_DESC = "Override the global warning threshold for this row (1
 L.EDIT_ROW_ICONS_HEADER = "Icon Order"
 L.EDIT_ROW_ICONS_DESC = "Drag an icon onto another to reorder them."
 L.EDIT_ROW_ADD_BY_ID = "Add by ID"
+L.EDIT_ROW_ID_LOOKING = "Looking up..."
+L.EDIT_ROW_ID_INVALID = "Invalid ID."
+L.EDIT_ROW_ID_NO_USE = "Item has no usable effect."
 L.EDIT_ROW_SHIFT_DELETE = "Shift+left-click an icon to remove it. Remove all icons to delete the row."
 L.ROW_TYPE_BUFF = "Buff"
 L.ROW_TYPE_ITEM = "Item"
@@ -264,8 +267,7 @@ L.VERR_CLICKABLE_INVALID = "Buff at index %d has invalid 'clickable' property. M
 L.VERR_MINIMUM_INVALID = "Buff at index %d has invalid 'minimum' property. Must be a number greater than 0."
 L.VERR_MINIMUM_NO_ITEMS =
     "Buff at index %d has a 'minimum' property but no 'items' list. 'minimum' is only supported for item rows."
-L.VERR_UNKNOWN_KEY =
-    "Buff at index %d has unknown key '%s'.\nSupported keys are 'name', 'buffs', 'items', 'enchants', 'hidden', 'clickable', 'warning' and 'slot'."
+L.VERR_UNKNOWN_KEY = "Buff at index %d has unknown key '%s'.\nSupported keys are: %s."
 L.VERR_NEED_LIST = "Buff at index %d must have a 'buffs', 'enchants' or 'items' property of type table."
 L.VERR_MUTUALLY_EXCLUSIVE =
     "Buff at index %d has both 'buffs', 'items' and/or 'enchants' defined.\nBuffs, items and enchants are mutually exclusive."

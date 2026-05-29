@@ -70,6 +70,9 @@ L.EDIT_ROW_WARNING_DESC = "Remplace le seuil d'alerte global pour cette ligne (1
 L.EDIT_ROW_ICONS_HEADER = "Ordre des icônes"
 L.EDIT_ROW_ICONS_DESC = "Glissez une icône sur une autre pour les réorganiser."
 L.EDIT_ROW_ADD_BY_ID = "Ajouter par ID"
+L.EDIT_ROW_ID_LOOKING = "Recherche..."
+L.EDIT_ROW_ID_INVALID = "ID invalide."
+L.EDIT_ROW_ID_NO_USE = "L'objet n'a pas d'effet utilisable."
 L.EDIT_ROW_SHIFT_DELETE =
     "Maj+clic gauche sur une icône pour la supprimer. Supprimez toutes les icônes pour supprimer la ligne."
 L.ROW_TYPE_BUFF = "Buff"
@@ -257,8 +260,7 @@ L.VERR_MINIMUM_INVALID =
     "Le buff à l'index %d a une propriété 'minimum' invalide. Doit être un nombre supérieur à 0."
 L.VERR_MINIMUM_NO_ITEMS =
     "Le buff à l'index %d a une propriété 'minimum' mais aucune liste 'items'. 'minimum' n'est pris en charge que pour les lignes d'objets."
-L.VERR_UNKNOWN_KEY =
-    "Le buff à l'index %d a une clé inconnue '%s'.\nLes clés supportées sont 'name', 'buffs', 'items', 'enchants', 'hidden', 'clickable', 'warning' et 'slot'."
+L.VERR_UNKNOWN_KEY = "Le buff à l'index %d a une clé inconnue '%s'.\nLes clés supportées sont : %s."
 L.VERR_NEED_LIST = "Le buff à l'index %d doit avoir une propriété 'buffs', 'enchants' ou 'items' de type table."
 L.VERR_MUTUALLY_EXCLUSIVE =
     "Le buff à l'index %d a 'buffs', 'items' et/ou 'enchants' définis en même temps.\nBuffs, items et enchants sont mutuellement exclusifs."
