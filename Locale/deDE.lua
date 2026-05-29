@@ -61,6 +61,7 @@ L.EDIT_ROW_TITLE = "Zeile bearbeiten"
 L.EDIT_ROW_NAME = "Zeilenname"
 L.EDIT_ROW_NAME_DESC = "Wird für diese Zeile angezeigt, wenn kein aktiver Buff erkannt wurde."
 L.EDIT_ROW_MINIMUM = "Mindestanzahl"
+L.EDIT_ROW_INGREDIENT = "Zutaten-Item-ID"
 L.EDIT_ROW_MINIMUM_DESC =
     "Wenn die Gesamtanzahl der Items dieser Zeile diesen Wert erreicht oder übersteigt, gilt die Zeile als in Ordnung. 0 deaktiviert die Prüfung."
 L.EDIT_ROW_CLICKABLE = "Anklickbar"
@@ -263,7 +264,12 @@ L.VERR_CLICKABLE_INVALID = "Buff bei Index %d hat eine ungültige 'clickable'-Ei
 L.VERR_MINIMUM_INVALID =
     "Buff bei Index %d hat eine ungültige 'minimum'-Eigenschaft. Muss eine Zahl größer als 0 sein."
 L.VERR_MINIMUM_NO_ITEMS =
-    "Buff bei Index %d hat eine 'minimum'-Eigenschaft, aber keine 'items'-Liste. 'minimum' wird nur für Gegenstandszeilen unterstützt."
+    "Buff bei Index %d hat eine 'minimum'-Eigenschaft, aber keine 'items'-, 'enchants'- oder 'buffs'-Liste mit 'ingredient'. 'minimum' wird nur für Gegenstands-, Verzauberungs- oder zutatengestützte Zauberzeilen unterstützt."
+L.VERR_INGREDIENT_INVALID =
+    "Buff bei Index %d hat eine ungültige 'ingredient'-Eigenschaft. Muss eine positive Item-ID sein."
+L.VERR_INGREDIENT_NO_BUFFS =
+    "Buff bei Index %d hat eine 'ingredient'-Eigenschaft, aber keine 'buffs'-Liste. 'ingredient' wird nur für Zauberzeilen unterstützt."
+L.VERR_INGREDIENT_ITEM_INVALID = "Buff bei Index %d (%s): 'ingredient'-Gegenstand %s konnte nicht aufgelöst werden."
 L.VERR_UNKNOWN_KEY = "Buff bei Index %d hat unbekannten Schlüssel '%s'.\nUnterstützte Schlüssel sind: %s."
 L.VERR_NEED_LIST = "Buff bei Index %d muss eine 'buffs'-, 'enchants'- oder 'items'-Eigenschaft vom Typ Tabelle haben."
 L.VERR_MUTUALLY_EXCLUSIVE =

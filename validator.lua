@@ -88,14 +88,29 @@ function ns.Validator.Validate(ignoreItemError, config)
         if rowData.clickable ~= nil and type(rowData.clickable) ~= "boolean" then
             return 2, string.format(L.VERR_CLICKABLE_INVALID, row)
         end
+        if rowData.ingredient ~= nil then
+            -- 'ingredient' is the itemID a spell consumes when cast (reagents, soul shards,
+            -- etc.). Only meaningful on buffs rows; pairs with `minimum` to colour the row.
+            if type(rowData.ingredient) ~= "number" or rowData.ingredient <= 0 then
+                return 2, string.format(L.VERR_INGREDIENT_INVALID, row)
+            end
+            if type(rowData.buffs) ~= "table" then
+                return 2, string.format(L.VERR_INGREDIENT_NO_BUFFS, row)
+            end
+        end
         if rowData.minimum ~= nil then
             -- 'minimum' is a stack-count threshold. Items rows (potions/foods) and enchants
             -- rows (oils, sharpening stones) both consume stacks, so both accept it. Buffs
-            -- rows have no count to compare against.
+            -- rows only accept it when paired with an `ingredient` item to count.
             if type(rowData.minimum) ~= "number" or rowData.minimum <= 0 then
                 return 2, string.format(L.VERR_MINIMUM_INVALID, row)
             end
-            if type(rowData.items) ~= "table" and type(rowData.enchants) ~= "table" then
+            local hasIngredient = rowData.ingredient ~= nil
+            if
+                type(rowData.items) ~= "table"
+                and type(rowData.enchants) ~= "table"
+                and not (type(rowData.buffs) == "table" and hasIngredient)
+            then
                 return 2, string.format(L.VERR_MINIMUM_NO_ITEMS, row)
             end
         end
@@ -367,6 +382,19 @@ function ns.Validator.Validate(ignoreItemError, config)
         end
 
         ---@type ResolvedRow
+        ---@type ResolvedItem?
+        local ingredientItem
+        if rowData.ingredient ~= nil then
+            ingredientItem = utils.ValidateItem(rowData.ingredient)
+            if not ingredientItem then
+                itemError = true
+                if not ignoreItemError then
+                    return 1,
+                        nil,
+                        string.format(L.VERR_INGREDIENT_ITEM_INVALID, row, rowData.name, asStr(rowData.ingredient))
+                end
+            end
+        end
         local resolvedRow = {
             name = rowData.name,
             buffs = {},
@@ -376,6 +404,7 @@ function ns.Validator.Validate(ignoreItemError, config)
             isMissingOrBelowWarning = true,
             clickable = rowData.clickable ~= false,
             minimum = rowData.minimum,
+            ingredientItem = ingredientItem,
         }
 
         ---@cast iterateKey BuffConfigKind

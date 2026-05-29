@@ -183,6 +183,68 @@ describe("Validator.Validate", function()
             assert.equals(0, code)
             assert.equals(3, rows[1].minimum)
         end)
+        it("accepts a valid minimum on a buffs row paired with an ingredient", function()
+            local code, rows = Validate(false, {
+                { name = "X", buffs = { 19710 }, ingredient = 22054, minimum = 4 },
+            })
+            assert.equals(0, code)
+            assert.equals(4, rows[1].minimum)
+            assert.equals(22054, rows[1].ingredientItem.itemID)
+        end)
+    end)
+
+    describe("ingredient", function()
+        it("rejects non-number ingredient", function()
+            local code, _, err = Validate(false, {
+                { name = "X", buffs = { 19710 }, ingredient = "22054" },
+            })
+            assert.equals(2, code)
+            assert.matches("'ingredient'", err)
+        end)
+        it("rejects ingredient <= 0", function()
+            local code, _, err = Validate(false, {
+                { name = "X", buffs = { 19710 }, ingredient = 0 },
+            })
+            assert.equals(2, code)
+            assert.matches("'ingredient'", err)
+        end)
+        it("rejects ingredient on an items row", function()
+            local code, _, err = Validate(false, {
+                { name = "X", items = { 16971 }, ingredient = 22054 },
+            })
+            assert.equals(2, code)
+            assert.matches("'ingredient'", err)
+        end)
+        it("rejects ingredient on an enchants row", function()
+            local code, _, err = Validate(false, {
+                { name = "X", enchants = { 23529 }, slot = "mainhand", ingredient = 22054 },
+            })
+            assert.equals(2, code)
+            assert.matches("'ingredient'", err)
+        end)
+        it("resolves the ingredient to a ResolvedItem on the row", function()
+            local code, rows = Validate(false, {
+                { name = "X", buffs = { 19710 }, ingredient = 22054 },
+            })
+            assert.equals(0, code)
+            assert.is_not_nil(rows[1].ingredientItem)
+            assert.equals(22054, rows[1].ingredientItem.itemID)
+            assert.equals("Deadly Poison VII", rows[1].ingredientItem.name)
+        end)
+        it("returns code 1 (retry) when ingredient item isn't in the cache yet", function()
+            -- 99999 isn't seeded in WowMockFixtures, so ValidateItem returns nil.
+            local code = Validate(false, {
+                { name = "X", buffs = { 19710 }, ingredient = 99999 },
+            })
+            assert.equals(1, code)
+        end)
+        it("ignoreItemError=true swallows the missing ingredient and reports code 1", function()
+            local code, rows = Validate(true, {
+                { name = "X", buffs = { 19710 }, ingredient = 99999 },
+            })
+            assert.equals(1, code)
+            assert.is_nil(rows)
+        end)
     end)
 
     describe("slot", function()

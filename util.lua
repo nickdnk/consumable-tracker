@@ -50,6 +50,7 @@ ns.rowKey = {
     WARNING = "warning",
     SLOT = "slot",
     MINIMUM = "minimum",
+    INGREDIENT = "ingredient",
 }
 
 -- Single binding command exposed by Bindings.xml. Get/Set helpers below scan the binding table,

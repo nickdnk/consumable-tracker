@@ -61,6 +61,7 @@ L.EDIT_ROW_TITLE = "Edit row"
 L.EDIT_ROW_NAME = "Row name"
 L.EDIT_ROW_NAME_DESC = "Shown for this row when no active buff was detected."
 L.EDIT_ROW_MINIMUM = "Minimum count"
+L.EDIT_ROW_INGREDIENT = "Ingredient item ID"
 L.EDIT_ROW_MINIMUM_DESC =
     "When the total stack of this row's items is at or above this value, the row is treated as healthy. Leave at 0 to disable."
 L.EDIT_ROW_CLICKABLE = "Clickable"
@@ -266,7 +267,11 @@ L.VERR_WARNING_INVALID = "Buff at index %d has invalid 'warning' property. Must 
 L.VERR_CLICKABLE_INVALID = "Buff at index %d has invalid 'clickable' property. Must be boolean."
 L.VERR_MINIMUM_INVALID = "Buff at index %d has invalid 'minimum' property. Must be a number greater than 0."
 L.VERR_MINIMUM_NO_ITEMS =
-    "Buff at index %d has a 'minimum' property but no 'items' or 'enchants' list. 'minimum' is only supported for item or enchant rows."
+    "Buff at index %d has a 'minimum' property but no 'items', 'enchants', or 'buffs' (with 'ingredient') context. 'minimum' is only supported on item, enchant, or ingredient-backed spell rows."
+L.VERR_INGREDIENT_INVALID = "Buff at index %d has invalid 'ingredient' property. Must be a positive integer item ID."
+L.VERR_INGREDIENT_NO_BUFFS =
+    "Buff at index %d has an 'ingredient' property but no 'buffs' list. 'ingredient' is only supported on spell rows."
+L.VERR_INGREDIENT_ITEM_INVALID = "Buff at index %d (%s): 'ingredient' item %s could not be resolved."
 L.VERR_UNKNOWN_KEY = "Buff at index %d has unknown key '%s'.\nSupported keys are: %s."
 L.VERR_NEED_LIST = "Buff at index %d must have a 'buffs', 'enchants' or 'items' property of type table."
 L.VERR_MUTUALLY_EXCLUSIVE =

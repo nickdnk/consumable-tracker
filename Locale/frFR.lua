@@ -58,6 +58,7 @@ L.EDIT_ROW_TITLE = "Modifier la ligne"
 L.EDIT_ROW_NAME = "Nom de la ligne"
 L.EDIT_ROW_NAME_DESC = "Affiché pour cette ligne lorsqu'aucun buff actif n'a été détecté."
 L.EDIT_ROW_MINIMUM = "Nombre minimum"
+L.EDIT_ROW_INGREDIENT = "ID d'objet ingrédient"
 L.EDIT_ROW_MINIMUM_DESC =
     "Lorsque la pile totale des objets de cette ligne atteint ou dépasse cette valeur, la ligne est considérée comme correcte. Laisser à 0 pour désactiver."
 L.EDIT_ROW_CLICKABLE = "Cliquable"
@@ -259,7 +260,12 @@ L.VERR_CLICKABLE_INVALID = "Le buff à l'index %d a une propriété 'clickable' 
 L.VERR_MINIMUM_INVALID =
     "Le buff à l'index %d a une propriété 'minimum' invalide. Doit être un nombre supérieur à 0."
 L.VERR_MINIMUM_NO_ITEMS =
-    "Le buff à l'index %d a une propriété 'minimum' mais aucune liste 'items'. 'minimum' n'est pris en charge que pour les lignes d'objets."
+    "Le buff à l'index %d a une propriété 'minimum' mais aucune liste 'items', 'enchants' ou 'buffs' avec 'ingredient'. 'minimum' n'est pris en charge que pour les lignes d'objets, d'enchantements ou de sorts liés à un ingrédient."
+L.VERR_INGREDIENT_INVALID =
+    "Le buff à l'index %d a une propriété 'ingredient' invalide. Doit être un identifiant d'objet positif."
+L.VERR_INGREDIENT_NO_BUFFS =
+    "Le buff à l'index %d a une propriété 'ingredient' mais aucune liste 'buffs'. 'ingredient' n'est pris en charge que pour les lignes de sorts."
+L.VERR_INGREDIENT_ITEM_INVALID = "Buff à l'index %d (%s) : l'objet 'ingredient' %s n'a pas pu être résolu."
 L.VERR_UNKNOWN_KEY = "Le buff à l'index %d a une clé inconnue '%s'.\nLes clés supportées sont : %s."
 L.VERR_NEED_LIST = "Le buff à l'index %d doit avoir une propriété 'buffs', 'enchants' ou 'items' de type table."
 L.VERR_MUTUALLY_EXCLUSIVE =

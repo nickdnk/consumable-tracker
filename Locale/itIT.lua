@@ -54,6 +54,7 @@ L.EDIT_ROW_TITLE = "Modifica riga"
 L.EDIT_ROW_NAME = "Nome della riga"
 L.EDIT_ROW_NAME_DESC = "Mostrato per questa riga quando nessun buff attivo è stato rilevato."
 L.EDIT_ROW_MINIMUM = "Quantità minima"
+L.EDIT_ROW_INGREDIENT = "ID oggetto ingrediente"
 L.EDIT_ROW_MINIMUM_DESC =
     "Quando il totale degli oggetti di questa riga raggiunge o supera questo valore, la riga è considerata a posto. Lascia 0 per disattivare."
 L.EDIT_ROW_CLICKABLE = "Cliccabile"
@@ -257,7 +258,12 @@ L.VERR_CLICKABLE_INVALID = "Il buff all'indice %d ha una proprietà 'clickable' 
 L.VERR_MINIMUM_INVALID =
     "Il buff all'indice %d ha una proprietà 'minimum' non valida. Deve essere un numero maggiore di 0."
 L.VERR_MINIMUM_NO_ITEMS =
-    "Il buff all'indice %d ha una proprietà 'minimum' ma nessuna lista 'items'. 'minimum' è supportato solo per le righe di oggetti."
+    "Il buff all'indice %d ha una proprietà 'minimum' ma nessuna lista 'items', 'enchants' o 'buffs' con 'ingredient'. 'minimum' è supportato solo per righe di oggetti, incantesimi-incantamento o incantesimi con ingrediente."
+L.VERR_INGREDIENT_INVALID =
+    "Il buff all'indice %d ha una proprietà 'ingredient' non valida. Deve essere un ID oggetto positivo."
+L.VERR_INGREDIENT_NO_BUFFS =
+    "Il buff all'indice %d ha una proprietà 'ingredient' ma nessuna lista 'buffs'. 'ingredient' è supportato solo per le righe di incantesimi."
+L.VERR_INGREDIENT_ITEM_INVALID = "Buff all'indice %d (%s): l'oggetto 'ingredient' %s non è stato risolto."
 L.VERR_UNKNOWN_KEY = "Il buff all'indice %d ha una chiave sconosciuta '%s'.\nLe chiavi supportate sono: %s."
 L.VERR_NEED_LIST = "Il buff all'indice %d deve avere una proprietà 'buffs', 'enchants' o 'items' di tipo tabella."
 L.VERR_MUTUALLY_EXCLUSIVE =

@@ -256,7 +256,8 @@ end
 ---@field isSelected boolean
 ---@field isMissingOrBelowWarning boolean
 ---@field clickable boolean
----@field minimum number? @items/enchants: count >= this colors the inactive row green
+---@field minimum number? @items/enchants/buffs+ingredient: count >= this colors the inactive row green
+---@field ingredientItem ResolvedItem? @buffs rows only: reagent consumed by the spell, resolved from the raw `ingredient` config field at validation time
 
 ---- Types for raw config to persist, i.e. user input.
 ---@class BuffEnchant
@@ -277,7 +278,8 @@ end
 ---@field slot WeaponSlot|nil
 ---@field hidden boolean|nil
 ---@field clickable boolean|nil  -- defaults to true; when false, clicking an item prints an error instead of using it
----@field minimum number|nil  -- items/enchants: when the row's count >= this, the inactive row is colored green
+---@field minimum number|nil  -- items/enchants: when the row's count >= this, the inactive row is colored green. On buffs rows it pairs with `ingredient`.
+---@field ingredient integer|nil  -- buffs rows only: itemID consumed when the spell is cast (e.g. reagents); count drives `minimum` and the row's `(count)` label
 ---@field enchant WeaponSlot|nil @deprecated  legacy field (config version < 2), migrated to `slot`
 ---- End user input
 
@@ -1928,6 +1930,12 @@ local function countItems()
                 countRow(data, countItem(buffInfo.item))
             end
         end
+
+        -- Spell rows with an `ingredient` reagent: count it so the row behaves like an
+        -- items row for count display + minimum coloring.
+        if data.ingredientItem then
+            countRow(data, countItem(data.ingredientItem))
+        end
     end
 
     -- find rows with an active buff
@@ -2613,11 +2621,9 @@ function ConsumableTrackerAddon:ShowRowEditDialog(rowIndex)
         self:CloseRowEditDialog()
         return
     end
-    -- The minimum-count field applies to any row that holds consumable stacks: regular item rows
-    -- and enchant rows (oils/sharpening stones) both count down per use. Spell-only rows have no
-    -- count, so the field stays hidden for them.
-    local hasMinimum = (type(rowConfig.items) == "table" and next(rowConfig.items) ~= nil)
-        or (type(rowConfig.enchants) == "table" and next(rowConfig.enchants) ~= nil)
+    -- items/enchants count their stacks directly; buffs rows count via the `ingredient` reagent
+    -- itemID (e.g. candle).
+    local isBuffRow = type(rowConfig.buffs) == "table" and #rowConfig.buffs > 0
 
     local applySkin = ns.applySkin
     local frame = ConsumableTrackerAddon.frames.rowEditDialog
@@ -2644,6 +2650,9 @@ function ConsumableTrackerAddon:ShowRowEditDialog(rowIndex)
             end
             if self.idBox then
                 self.idBox:ClearFocus()
+            end
+            if self.ingBox then
+                self.ingBox:ClearFocus()
             end
         end)
         frame:SetClampedToScreen(true)
@@ -3110,12 +3119,11 @@ function ConsumableTrackerAddon:ShowRowEditDialog(rowIndex)
             -- left-click without shift is reserved for the drag-to-swap gesture.
             btn:SetScript("OnMouseUp", function(self, button)
                 if button == "LeftButton" and IsShiftKeyDown() and self.iconInfo then
-                    local prevRow = rowConfig
                     ConsumableTrackerAddon:RemoveTrackedEntry(rowIndex, ns.Pure.RowEditCellId(self.iconInfo))
                     -- If the deletion emptied the row, RemoveTrackedId pruned it from the config
                     -- and whichever row shifted into rowIndex is unrelated. Close the modal
                     -- instead of silently switching to that next row.
-                    if getTrackedBuffs()[rowIndex] ~= prevRow then
+                    if getTrackedBuffs()[rowIndex] ~= rowConfig then
                         ConsumableTrackerAddon:CloseRowEditDialog()
                         return
                     end
@@ -3196,17 +3204,83 @@ function ConsumableTrackerAddon:ShowRowEditDialog(rowIndex)
     local gridRowCount = lastGridRowCount
     local gridViewportH = lastGridViewportH
 
-    -- Re-flow the modal each open. The minimum section hides for non-item rows; the clickable
-    -- section then anchors directly below nameDesc instead of minDesc.
-    frame.minLabel:SetShown(hasMinimum)
-    frame.minBox:SetShown(hasMinimum)
-    frame.minDesc:SetShown(hasMinimum)
+    -- Re-flow the modal each open. Minimum is always shown (anchor set once at creation);
+    -- ingredient widgets only exist when we've opened at least one buff row.
+    if isBuffRow then
+        -- Lazy-build ingredient widgets the first time we open a buff row. Persist on frame
+        -- so subsequent buff-row opens just refresh them. Non-buff rows never enter this
+        -- branch; nil-check `frame.ingBox` is the only signal of "widgets exist".
+        if not frame.ingBox then
+            local ingLabel = frame:CreateFontString(nil, "ARTWORK", "GameFontNormal")
+            ingLabel:SetText(L.EDIT_ROW_INGREDIENT)
+            ingLabel:SetTextColor(1, 0.82, 0)
+            frame.ingLabel = ingLabel
 
-    if hasMinimum then
-        frame.minLabel:ClearAllPoints()
-        frame.minLabel:SetPoint("TOPLEFT", frame.nameDesc, "BOTTOMLEFT", 0, -ns.layout.GAP_BEFORE_CHECKBOX)
+            local ingBox = CreateFrame("EditBox", nil, frame, "InputBoxTemplate")
+            ingBox:SetSize(80, 22)
+            ingBox:SetAutoFocus(false)
+            ingBox:SetNumeric(true)
+            ingBox:SetMaxLetters(10)
+            ingBox:SetScript("OnEscapePressed", ingBox.ClearFocus)
+            ingBox:SetScript("OnEditFocusGained", function(self)
+                self:HighlightText(0, 0)
+                self:SetCursorPosition(#(self:GetText() or ""))
+            end)
+            applySkin(ingBox, { "HandleEditBox" })
+            frame.ingBox = ingBox
+
+            local ingIcon = frame:CreateTexture(nil, "ARTWORK")
+            ingIcon:SetSize(18, 18)
+            ingIcon:Hide()
+            frame.ingIcon = ingIcon
+
+            -- ingName doubles as the status surface: item name when resolved, "Looking up..."
+            -- / error text otherwise. Bound LEFT+RIGHT + SetWordWrap(false) truncates with
+            -- ellipsis for long names.
+            local ingName = frame:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+            ingName:SetJustifyH("LEFT")
+            ingName:SetWordWrap(false)
+            frame.ingName = ingName
+        end
+
+        -- Layout: minLabel ◽ minBox  ingLabel ◽ ingBox  [icon] [name].
+        frame.ingLabel:ClearAllPoints()
+        frame.ingLabel:SetPoint("TOPLEFT", frame.minLabel, "TOPLEFT", 110, 0)
+        frame.ingBox:ClearAllPoints()
+        frame.ingBox:SetPoint("TOPLEFT", frame.minBox, "TOPLEFT", 110, 0)
+        frame.ingIcon:ClearAllPoints()
+        frame.ingIcon:SetPoint("LEFT", frame.ingBox, "RIGHT", 8, 0)
+        frame.ingName:ClearAllPoints()
+        frame.ingName:SetPoint("LEFT", frame.ingIcon, "RIGHT", 4, 0)
+        frame.ingName:SetPoint("RIGHT", frame, "RIGHT", -ns.layout.PANEL_LEFT_MARGIN, 0)
+
+        frame.ingLabel:Show()
+        frame.ingBox:Show()
+        frame.ingBox:ClearFocus()
+        frame.ingBox:SetText(tostring(rowConfig.ingredient or ""))
+        if rowConfig.ingredient then
+            local item = ns.utils.ValidateItem(rowConfig.ingredient)
+            if item then
+                frame.ingIcon:SetTexture(item.icon)
+                frame.ingIcon:Show()
+                frame.ingName:SetText(item.name)
+                frame.ingName:SetTextColor(1, 1, 1)
+            else
+                frame.ingIcon:Hide()
+                frame.ingName:SetText(L.EDIT_ROW_ID_LOOKING)
+                frame.ingName:SetTextColor(1, 0.82, 0)
+            end
+        else
+            frame.ingIcon:Hide()
+            frame.ingName:SetText("")
+        end
+    elseif frame.ingBox then
+        frame.ingLabel:Hide()
+        frame.ingBox:Hide()
+        frame.ingIcon:Hide()
+        frame.ingName:SetText("")
     end
-    local lastBottomAnchor = hasMinimum and frame.minDesc or frame.nameDesc
+    local lastBottomAnchor = frame.minDesc
     -- Clickable + Hidden share one row: clickable on the left half, hidden on the right half.
     -- Each desc occupies its own half-width column directly below its checkbox.
     frame.clickBox:ClearAllPoints()
@@ -3356,13 +3430,13 @@ function ConsumableTrackerAddon:ShowRowEditDialog(rowIndex)
         lastAttempt = id
         frame.idStatus:SetText(L.EDIT_ROW_ID_LOOKING)
         frame.idStatus:SetTextColor(1, 0.82, 0)
-        local snapshotRow = rowConfig
         retryTimer = C_Timer.NewTimer(0.3, function()
             retryTimer = nil
             -- Guard the deferred commit: bail if the modal has been closed/reopened on a
-            -- different row in the meantime. Avoids writing to a stale rowConfig or pushing
-            -- an unintended add into whatever row is now active.
-            if not frame:IsShown() or rowConfig ~= snapshotRow then
+            -- different row in the meantime. frame.activeRow is overwritten on each open,
+            -- so compare it against this closure's captured rowConfig (the row that was
+            -- active when the timer was scheduled).
+            if not frame:IsShown() or frame.activeRow ~= rowConfig then
                 return
             end
             local lbl, e = ns.Pure.ResolveIdLookup(rowConfig, id)
@@ -3387,8 +3461,9 @@ function ConsumableTrackerAddon:ShowRowEditDialog(rowIndex)
     -- Frame height heuristic: title strip + each form section (~60) + grid viewport + ID input
     -- + save row. Icon strip is always present now.
     local saveStripH = 50
-    -- name, [minimum], the shared clickable/hidden row, and the shared custom-warning row.
-    local sections = 3 + (hasMinimum and 1 or 0)
+    -- name, the always-present minimum/ingredient row, then the shared clickable/hidden +
+    -- custom-warning rows.
+    local sections = 4
     -- gridStripH covers: section gap + header line + help gap + desc line + help gap + viewport.
     local gridStripH = ns.layout.GAP_BEFORE_CHECKBOX
         + 20
@@ -3413,9 +3488,16 @@ function ConsumableTrackerAddon:ShowRowEditDialog(rowIndex)
         if newName ~= "" then
             rowConfig.name = newName
         end
-        if hasMinimum then
-            local n = tonumber(frame.minBox:GetText()) or 0
-            rowConfig.minimum = (n > 0) and n or nil
+        local n = tonumber(frame.minBox:GetText()) or 0
+        rowConfig.minimum = (n > 0) and n or nil
+        -- A `minimum` only makes sense if the row has something to count: items/enchants
+        -- counts directly, buffs row only when paired with `ingredient`. Drop minimum if
+        -- there's nothing to count so the validator doesn't reject the leftover number.
+        local hasCountable = type(rowConfig.items) == "table"
+            or type(rowConfig.enchants) == "table"
+            or rowConfig.ingredient ~= nil
+        if not hasCountable then
+            rowConfig.minimum = nil
         end
         -- Default is "clickable" (= nil); only store the non-default false to keep configs lean.
         -- The `a and b or c` idiom is broken when b is nil — collapses to c — so spell it out.
@@ -3449,6 +3531,91 @@ function ConsumableTrackerAddon:ShowRowEditDialog(rowIndex)
     frame.minBox:SetScript("OnEnterPressed", commitAndClearFocus)
     frame.nameBox:SetScript("OnEditFocusLost", commit)
     frame.minBox:SetScript("OnEditFocusLost", commit)
+
+    -- Ingredient resolution. Only meaningful when the widgets exist (buff row + opened at
+    -- least once). Mirrors addById's async pattern: try once, if the item isn't in the
+    -- local cache yet, retry after 0.3s. Empty input clears the binding.
+    if frame.ingBox then
+        local lastIngredientAttempt
+        local ingredientRetryTimer
+        -- ingName doubles as the status surface: shows item name when resolved, the looking-up /
+        -- invalid messages otherwise. Icon stays hidden until an item resolves.
+        local function setIngredientName(text, r, g, b)
+            frame.ingName:SetText(text or "")
+            frame.ingName:SetTextColor(r or 1, g or 1, b or 1)
+        end
+        local function showResolved(item)
+            frame.ingIcon:SetTexture(item.icon)
+            frame.ingIcon:Show()
+            setIngredientName(item.name, 1, 1, 1)
+        end
+        local function clearPreview()
+            frame.ingIcon:Hide()
+            setIngredientName("")
+        end
+        local function commitIngredient(id, item)
+            rowConfig.ingredient = id
+            showResolved(item)
+            lastIngredientAttempt = nil
+            init(true)
+        end
+        local function resolveIngredient()
+            if ingredientRetryTimer then
+                return
+            end
+            local text = frame.ingBox:GetText() or ""
+            if text == "" then
+                -- Empty input clears the binding.
+                if rowConfig.ingredient ~= nil then
+                    rowConfig.ingredient = nil
+                    clearPreview()
+                    lastIngredientAttempt = nil
+                    init(true)
+                end
+                return
+            end
+            local id = tonumber(text)
+            if not id or id <= 0 then
+                frame.ingIcon:Hide()
+                setIngredientName(L.EDIT_ROW_ID_INVALID, 1, 0.3, 0.3)
+                return
+            end
+            local item = ns.utils.ValidateItem(id)
+            if item then
+                commitIngredient(id, item)
+                return
+            end
+            if lastIngredientAttempt == id then
+                frame.ingIcon:Hide()
+                setIngredientName(L.EDIT_ROW_ID_INVALID, 1, 0.3, 0.3)
+                return
+            end
+            lastIngredientAttempt = id
+            -- Hide stale preview while we wait for the cache.
+            frame.ingIcon:Hide()
+            setIngredientName(L.EDIT_ROW_ID_LOOKING, 1, 0.82, 0)
+            ingredientRetryTimer = C_Timer.NewTimer(0.3, function()
+                ingredientRetryTimer = nil
+                -- frame.activeRow gets overwritten on each open; compare against this closure's
+                -- captured rowConfig to detect a modal switch mid-flight.
+                if not frame:IsShown() or frame.activeRow ~= rowConfig then
+                    return
+                end
+                local resolved = ns.utils.ValidateItem(id)
+                if resolved then
+                    commitIngredient(id, resolved)
+                else
+                    frame.ingIcon:Hide()
+                    setIngredientName(L.EDIT_ROW_ID_INVALID, 1, 0.3, 0.3)
+                end
+            end)
+        end
+        frame.ingBox:SetScript("OnEnterPressed", function(self)
+            resolveIngredient()
+            self:ClearFocus()
+        end)
+        frame.ingBox:SetScript("OnEditFocusLost", resolveIngredient)
+    end
     frame.clickBox:SetScript("OnClick", commit)
     frame.hideBox:SetScript("OnClick", commit)
     frame.warnBox:SetScript("OnClick", function()

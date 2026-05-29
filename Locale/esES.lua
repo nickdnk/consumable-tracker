@@ -57,6 +57,7 @@ L.EDIT_ROW_TITLE = "Editar fila"
 L.EDIT_ROW_NAME = "Nombre de la fila"
 L.EDIT_ROW_NAME_DESC = "Se muestra para esta fila cuando no se detecta ningún buff activo."
 L.EDIT_ROW_MINIMUM = "Cantidad mínima"
+L.EDIT_ROW_INGREDIENT = "ID de objeto ingrediente"
 L.EDIT_ROW_MINIMUM_DESC =
     "Cuando el total de objetos de esta fila alcanza o supera este valor, la fila se considera correcta. Deja 0 para desactivar."
 L.EDIT_ROW_CLICKABLE = "Clicable"
@@ -259,7 +260,12 @@ L.VERR_CLICKABLE_INVALID = "El buff en el índice %d tiene una propiedad 'clicka
 L.VERR_MINIMUM_INVALID =
     "El buff en el índice %d tiene una propiedad 'minimum' no válida. Debe ser un número mayor que 0."
 L.VERR_MINIMUM_NO_ITEMS =
-    "El buff en el índice %d tiene una propiedad 'minimum' pero ninguna lista 'items'. 'minimum' solo se admite en filas de objetos."
+    "El buff en el índice %d tiene una propiedad 'minimum' pero ninguna lista 'items', 'enchants' o 'buffs' con 'ingredient'. 'minimum' solo se admite en filas de objetos, encantamientos o hechizos con ingrediente."
+L.VERR_INGREDIENT_INVALID =
+    "El buff en el índice %d tiene una propiedad 'ingredient' no válida. Debe ser un ID de objeto positivo."
+L.VERR_INGREDIENT_NO_BUFFS =
+    "El buff en el índice %d tiene una propiedad 'ingredient' pero ninguna lista 'buffs'. 'ingredient' solo se admite en filas de hechizos."
+L.VERR_INGREDIENT_ITEM_INVALID = "Buff en el índice %d (%s): el objeto 'ingredient' %s no se pudo resolver."
 L.VERR_UNKNOWN_KEY = "El buff en el índice %d tiene una clave desconocida '%s'.\nLas claves admitidas son: %s."
 L.VERR_NEED_LIST = "El buff en el índice %d debe tener una propiedad 'buffs', 'enchants' o 'items' de tipo tabla."
 L.VERR_MUTUALLY_EXCLUSIVE =
