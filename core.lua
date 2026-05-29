@@ -532,10 +532,13 @@ local function createBar(index, resolvedRow, barCount, rightAlign)
     local function createStateToggle(iconOffset, baseTexture, preamble, onLabel, offLabel, isOn, onClick)
         local btn = CreateFrame("Button", nil, wrapper)
         btn:SetSize(ConsumableTrackerConfiguration.rowSize - 1, ConsumableTrackerConfiguration.rowSize - 1)
+        -- Toggle sits on the same side as the fold-out (left when !rightAlign, right when
+        -- rightAlign). The fold-out is disabled in edit mode (see hoverFrame mouse-enable), so
+        -- the two never compete for clicks.
         if rightAlign then
-            btn:SetPoint("RIGHT", wrapper, "LEFT", -iconOffset, 0)
-        else
             btn:SetPoint("LEFT", wrapper, "RIGHT", iconOffset, 0)
+        else
+            btn:SetPoint("RIGHT", wrapper, "LEFT", -iconOffset, 0)
         end
         local tex = btn:CreateTexture(nil, "ARTWORK")
         tex:SetAllPoints()
@@ -825,9 +828,10 @@ local function createBar(index, resolvedRow, barCount, rightAlign)
     iconHolder:SetSize(gridWidth, gridHeight)
     itemContainer:SetSize(gridWidth, gridHeight) -- base (icon-only) size; refreshEditMode adjusts
 
-    -- Wire hover open/close for every row (a button-less row opens to show only the drop zone
-    -- in edit mode). We can't loop inside the secure template, so emit one line per row.
-    local showActions = ""
+    -- Wire hover open/close for every row. We can't loop inside the secure template, so emit
+    -- one line per row. In edit mode the fold-out is suppressed (reorder arrows + hidden toggle
+    -- share that side); the ctEditMode attribute is updated by setBuffContainerSize.
+    local showActions = "if self:GetAttribute('ctEditMode') == 'true' then return end;"
     for i = 1, barCount do
         showActions = showActions
             .. string.format("self:GetFrameRef('row_%d'):SetAttribute('foldout', %s);", i, tostring(i == index))
@@ -843,8 +847,9 @@ local function createBar(index, resolvedRow, barCount, rightAlign)
         )
     )
 
-    -- Reorder controls (edit mode only): up/down arrows stacked at the row's far edge,
-    -- opposite the fold-out side. Each moves this row one slot.
+    -- Reorder controls (edit mode only): up/down arrows stacked on the same side as the
+    -- hidden toggle and fold-out. Fold-out is disabled in edit mode (see hoverFrame), so all
+    -- three controls share that side without contention.
     ---@param texture string
     ---@param isUp boolean
     ---@param delta integer
@@ -853,11 +858,11 @@ local function createBar(index, resolvedRow, barCount, rightAlign)
         local btn = CreateFrame("Button", nil, wrapper)
         local half = ConsumableTrackerConfiguration.rowSize / 2
         btn:SetSize(half, half)
-        local relPoint, x = "RIGHT", 3
-        local myPoint = isUp and "BOTTOMLEFT" or "TOPLEFT"
+        local relPoint, x = "LEFT", -3
+        local myPoint = isUp and "BOTTOMRIGHT" or "TOPRIGHT"
         if rightAlign then
-            relPoint, x = "LEFT", -3
-            myPoint = isUp and "BOTTOMRIGHT" or "TOPRIGHT"
+            relPoint, x = "RIGHT", 3
+            myPoint = isUp and "BOTTOMLEFT" or "TOPLEFT"
         end
         btn:SetPoint(myPoint, wrapper, relPoint, x, 0)
         btn:SetNormalTexture(texture)
@@ -951,6 +956,14 @@ local function setBuffContainerSize()
                 end
                 wrapper.itemContainer:EnableMouse(enableMouse)
                 wrapper.hoverFrame:EnableMouse(enableMouse)
+                -- The hover-driven fold-out is suppressed in edit mode (reorder arrows + hidden
+                -- toggle share that side now). hoverFrame still owns left-click → edit modal;
+                -- the _onenter snippet honors this attribute to skip showing the fold-out.
+                wrapper.hoverFrame:SetAttribute("ctEditMode", editModeActive and "true" or "false")
+                if editModeActive then
+                    -- Force any open fold-out closed so the on-screen state matches edit mode.
+                    wrapper.itemContainer:SetAttribute("foldout", false)
+                end
                 wrapper.absorbBar:EnableMouse(enableMouse)
                 wrapper.bar:EnableMouse(enableMouse)
                 wrapper:EnableMouse(enableMouse)
