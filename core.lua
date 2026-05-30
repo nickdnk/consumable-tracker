@@ -4350,16 +4350,22 @@ function ConsumableTrackerAddon:SlashCommand(msg)
     if msg == "reset" then
         if not InCombatLockdown() then
             setTrackedBuffs(ConsumableTrackerAddon:BuildDefaultConfig())
-            local loadResult = init(true)
-            if loadResult == 0 then
-                local className = UnitClass("player")
-                self:Print(
-                    string.format(
-                        L.MSG_CONFIG_RESET,
-                        utils.EncapsulateStringInColor(className, { r = 1, g = 1, b = 0 })
-                    )
-                )
-            end
+            init(true) -- may return 1 on first run while item cache populates; retry runs in the background
+            local className = UnitClass("player")
+            self:Print(string.format(L.MSG_CONFIG_RESET, ns.ColorCurrentPlayerName(className)))
+            -- Re-center the window. Keep the user's mainAnchor choice (TOPLEFT vs
+            -- BOTTOMLEFT) so the layout direction is preserved; just zero out the offset
+            -- so the frame lands at UIParent's center.
+            ConsumableTrackerWindowPosition.x = 0
+            ConsumableTrackerWindowPosition.y = 0
+            self.frames.mainConsumablesContainer:ClearAllPoints()
+            self.frames.mainConsumablesContainer:SetPoint(
+                ConsumableTrackerConfiguration.mainAnchor,
+                UIParent,
+                "CENTER",
+                0,
+                0
+            )
         else
             self:Print(L.ERR_RESET_COMBAT)
         end
