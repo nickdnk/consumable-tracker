@@ -78,7 +78,7 @@ end
 ---@param panel CTOptionsPanel
 ---@param title string
 local function addTitle(panel, title)
-    local t = panel:CreateFontString(nil, "ARTWORK", "GameFontNormalLarge")
+    local t = panel:CreateFontString(nil, "ARTWORK", "GameFontNormalHuge")
     t:SetPoint("TOPLEFT", 16, -16)
     t:SetText(title)
     panel.title = t
@@ -499,7 +499,7 @@ local function buildAboutPanel()
     local panel = newPanel("ConsumableTracker")
     addTitle(panel, "ConsumableTracker")
 
-    addDescription(panel, L.OPT_ABOUT_DESC)
+    addDescription(panel, L.OPT_ABOUT_DESC, "GameFontHighlight")
 
     local version = C_AddOns.GetAddOnMetadata(addonName, "Version") or ""
     addDescription(
@@ -514,7 +514,8 @@ local function buildAboutPanel()
             .. "\n"
             .. utils.EncapsulateStringInColor(L.OPT_CONTRIBUTOR, LABEL_YELLOW)
             .. " Lynel "
-            .. utils.EncapsulateStringInColor("- Nek'Rosh", MUTED_GREY)
+            .. utils.EncapsulateStringInColor("- Nek'Rosh", MUTED_GREY),
+        "GameFontHighlight"
     )
 
     addSectionHeader(panel, L.HELP_HEADER)
@@ -736,7 +737,7 @@ local function createProfileRowSlot(scrollChild)
 
     local function makeArrow(yOffset, texture)
         local btn = CreateFrame("Button", nil, row)
-        btn:SetSize(16, 12)
+        btn:SetSize(12, 12)
         btn:SetPoint("LEFT", row, "LEFT", rx, yOffset)
         btn:SetNormalTexture(texture)
         btn:SetHighlightTexture(texture)
