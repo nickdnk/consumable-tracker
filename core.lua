@@ -3257,9 +3257,9 @@ function ConsumableTrackerAddon:ShowRowEditDialog(rowIndex)
 
         -- Layout: minLabel ◽ minBox  ingLabel ◽ ingBox  [icon] [name].
         frame.ingLabel:ClearAllPoints()
-        frame.ingLabel:SetPoint("TOPLEFT", frame.minLabel, "TOPLEFT", 110, 0)
+        frame.ingLabel:SetPoint("TOPLEFT", frame.minLabel, "TOPLEFT", 160, 0)
         frame.ingBox:ClearAllPoints()
-        frame.ingBox:SetPoint("TOPLEFT", frame.minBox, "TOPLEFT", 110, 0)
+        frame.ingBox:SetPoint("TOPLEFT", frame.minBox, "TOPLEFT", 160, 0)
         frame.ingIcon:ClearAllPoints()
         frame.ingIcon:SetPoint("LEFT", frame.ingBox, "RIGHT", 8, 0)
         frame.ingName:ClearAllPoints()
