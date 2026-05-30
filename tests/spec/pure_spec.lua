@@ -20,7 +20,7 @@ local Pure = ns.Pure
 
 local WARNING = ns.utils.ActiveBarWarningColor
 local NO_ITEM = ns.utils.NoItemColor
-local GREEN = ns.utils.ActiveBarColor
+local GREEN = ns.utils.ActiveLabelColor
 
 describe("Pure.ShouldSkipConstraintUpdate", function()
     it("false when wrapper has never been configured (nil fields)", function()

@@ -134,7 +134,7 @@ function ns.Pure.DetermineIconForNonActiveSpell(resolvedRow)
         if count ~= nil and count == 0 then
             textColor = noItemColor
         elseif resolvedRow.minimum and count and count >= resolvedRow.minimum then
-            textColor = ns.utils.ActiveBarColor
+            textColor = ns.utils.ActiveLabelColor
         elseif hasUseableSpell or (count ~= nil and count > 0) then
             textColor = warningColor
         else

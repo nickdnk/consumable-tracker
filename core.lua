@@ -586,7 +586,7 @@ local function createBar(index, resolvedRow, barCount, rightAlign)
         toggleOffset,
         ICON_VISIBILITY,
         L.VISIBILITY_TOGGLE_DESC,
-        utils.EncapsulateStringInColor(L.STATE_VISIBLE, utils.ActiveBarColor),
+        utils.EncapsulateStringInColor(L.STATE_VISIBLE, utils.ActiveLabelColor),
         utils.EncapsulateStringInColor(L.STATE_HIDDEN, TOGGLE_GREY),
         resolvedRow.isSelected,
         function()

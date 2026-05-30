@@ -198,6 +198,10 @@ ns.layout = {
 ns.utils.EnchantColor = { r = 15 / 255, g = 123 / 255, b = 255 / 255 }
 ---@type Color
 ns.utils.ActiveBarColor = { r = 12 / 255, g = 153 / 255, b = 29 / 255 }
+-- Lighter green for label TEXT (stocked-up rows). The bar-fill green above is dark to fit
+-- the saturated status-bar gradient; reusing it on a small font is hard to read against
+-- the dark backdrop, so the label gets its own shade.
+ns.utils.ActiveLabelColor = { r = 0.25, g = 1.0, b = 0.25 }
 ---@type Color
 ns.utils.ActiveBarWarningColor = { r = 230 / 255, g = 180 / 255, b = 11 / 255 }
 ---@type Color
@@ -313,7 +317,7 @@ function ns.utils.CreateTooltipForRow(row)
     ---@param item ResolvedItem
     ---@return string
     local function printForItem(item)
-        local color = item.count > 0 and ns.utils.ActiveBarColor or ns.utils.NoItemColor
+        local color = item.count > 0 and ns.utils.ActiveLabelColor or ns.utils.NoItemColor
         return string.format(
             "%s %s: %s\n",
             ns.utils.EncapsulateIconString(item.icon, 14),
