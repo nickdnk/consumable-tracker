@@ -64,7 +64,7 @@ L.EDIT_ROW_CLICKABLE_DESC =
 L.EDIT_ROW_HIDDEN = "Oculto"
 L.EDIT_ROW_HIDDEN_DESC = "Cuando está activado, esta fila se oculta del seguidor incluso si falta su buff."
 L.EDIT_ROW_WARNING = "Aviso personalizado"
-L.EDIT_ROW_WARNING_DESC = "Sustituye el umbral de aviso global para esta fila (10–600 segundos)."
+L.EDIT_ROW_WARNING_DESC = "Sustituye el umbral de aviso global para esta fila. Pon 0 para desactivar el aviso."
 L.EDIT_ROW_ICONS_HEADER = "Orden de iconos"
 L.EDIT_ROW_ICONS_DESC =
     "Arrastra un icono sobre otro para reordenarlos. Mayús+clic izquierdo en un icono para quitarlo. Quita todos los iconos para eliminar la fila."

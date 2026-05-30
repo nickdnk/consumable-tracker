@@ -242,7 +242,9 @@ end
 ---@param max integer
 ---@param step integer
 ---@param tooltip string?
-local function addSlider(panel, key, label, min, max, step, tooltip)
+---@param formatFn? fun(value:integer):string  optional value-to-text formatter (defaults to tostring)
+local function addSlider(panel, key, label, min, max, step, tooltip, formatFn)
+    formatFn = formatFn or tostring
     local s = CreateFrame("Slider", nil, panel, "OptionsSliderTemplate")
     anchorBelow(panel, s, ns.layout.GAP_BEFORE_SLIDER)
     s:SetWidth(220)
@@ -250,10 +252,10 @@ local function addSlider(panel, key, label, min, max, step, tooltip)
     s:SetValueStep(step)
     s:SetObeyStepOnDrag(true)
     if s.Low then
-        s.Low:SetText(tostring(min))
+        s.Low:SetText(formatFn(min))
     end
     if s.High then
-        s.High:SetText(tostring(max))
+        s.High:SetText(formatFn(max))
     end
     if s.Text then
         s.Text:SetText(label)
@@ -265,12 +267,12 @@ local function addSlider(panel, key, label, min, max, step, tooltip)
         if v ~= Get(key) then
             Set(key, v)
         end
-        valueText:SetText(tostring(v))
+        valueText:SetText(formatFn(v))
     end)
     addRefresher(panel, function()
         local v = Get(key) or min
         s:SetValue(v)
-        valueText:SetText(tostring(v))
+        valueText:SetText(formatFn(v))
     end)
     if tooltip then
         addInlineHelp(panel, tooltip, SLIDER_HELP_INDENT, ns.layout.HELP_GAP_SLIDER)
@@ -622,7 +624,7 @@ local function buildAlertsPanel()
 
     addSectionHeader(panel, L.OPT_WARNLEVELS)
     addCheckbox(panel, "warnInChat", L.OPT_WARNCHAT_NAME, L.OPT_WARNCHAT_DESC)
-    addSlider(panel, "remainingTimeWarning", L.OPT_DURWARN_NAME, 0, 600, 1, L.OPT_DURWARN_DESC)
+    addSlider(panel, "remainingTimeWarning", L.OPT_DURWARN_NAME, 0, 600, 1, L.OPT_DURWARN_DESC, ns.utils.FormatDuration)
 
     addSectionHeader(panel, L.OPT_SOUNDS)
     local playToggle = addCheckbox(panel, "playWarningAudio", L.OPT_PLAYSOUND_NAME, L.OPT_PLAYSOUND_DESC)

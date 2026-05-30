@@ -68,7 +68,7 @@ L.EDIT_ROW_CLICKABLE_DESC =
 L.EDIT_ROW_HIDDEN = "Hidden"
 L.EDIT_ROW_HIDDEN_DESC = "When enabled, this row is hidden from the tracker even if its buff is missing."
 L.EDIT_ROW_WARNING = "Custom warning"
-L.EDIT_ROW_WARNING_DESC = "Override the global warning threshold for this row (10–600 seconds)."
+L.EDIT_ROW_WARNING_DESC = "Override the global warning threshold for this row. Set to 0 to disable the alert."
 L.EDIT_ROW_ICONS_HEADER = "Icon Order"
 L.EDIT_ROW_ICONS_DESC =
     "Drag an icon onto another to reorder them. Shift+left-click an icon to remove it. Remove all icons to delete the row."

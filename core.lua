@@ -2839,15 +2839,15 @@ function ConsumableTrackerAddon:ShowRowEditDialog(rowIndex)
         frame.warnLbl = warnLbl
 
         local warnSlider = CreateFrame("Slider", "ConsumableTrackerRowEditWarnSlider", frame, "OptionsSliderTemplate")
-        warnSlider:SetMinMaxValues(10, 600)
+        warnSlider:SetMinMaxValues(0, 600)
         warnSlider:SetValueStep(1)
         warnSlider:SetObeyStepOnDrag(true)
         warnSlider:SetWidth(140)
         if warnSlider.Low then
-            warnSlider.Low:SetText("10")
+            warnSlider.Low:SetText(utils.FormatDuration(0))
         end
         if warnSlider.High then
-            warnSlider.High:SetText("600")
+            warnSlider.High:SetText(utils.FormatDuration(600))
         end
         ns.applySkin(warnSlider, { "HandleSliderFrame" })
         frame.warnSlider = warnSlider
@@ -3035,7 +3035,7 @@ function ConsumableTrackerAddon:ShowRowEditDialog(rowIndex)
     end
     setWarnEnabled(hasCustomWarn)
     if frame.warnSlider.Text then
-        frame.warnSlider.Text:SetText(tostring(math.floor(frame.warnSlider:GetValue())) .. "s")
+        frame.warnSlider.Text:SetText(utils.FormatDuration(math.floor(frame.warnSlider:GetValue())))
     end
 
     -- Decorate the pure cell list with WoW-side display info (icon, name, spell rank).
@@ -3668,7 +3668,7 @@ function ConsumableTrackerAddon:ShowRowEditDialog(rowIndex)
     frame.warnSlider:SetScript("OnValueChanged", function(self, value)
         local rounded = math.floor(value + 0.5)
         if self.Text then
-            self.Text:SetText(tostring(rounded) .. "s")
+            self.Text:SetText(utils.FormatDuration(rounded))
         end
         if not frame.warnBox:GetChecked() then
             return

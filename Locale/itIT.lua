@@ -61,7 +61,8 @@ L.EDIT_ROW_CLICKABLE_DESC =
 L.EDIT_ROW_HIDDEN = "Nascosto"
 L.EDIT_ROW_HIDDEN_DESC = "Quando attivo, questa riga è nascosta dal tracker anche se il suo buff è assente."
 L.EDIT_ROW_WARNING = "Avviso personalizzato"
-L.EDIT_ROW_WARNING_DESC = "Sovrascrive la soglia di avviso globale per questa riga (10–600 secondi)."
+L.EDIT_ROW_WARNING_DESC =
+    "Sovrascrive la soglia di avviso globale per questa riga. Imposta a 0 per disattivare l'avviso."
 L.EDIT_ROW_ICONS_HEADER = "Ordine icone"
 L.EDIT_ROW_ICONS_DESC =
     "Trascina un'icona su un'altra per riordinarle. Maiusc+clic sinistro su un'icona per rimuoverla. Rimuovi tutte le icone per eliminare la riga."

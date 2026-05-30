@@ -65,7 +65,7 @@ L.EDIT_ROW_CLICKABLE_DESC =
 L.EDIT_ROW_HIDDEN = "Masqué"
 L.EDIT_ROW_HIDDEN_DESC = "Lorsque activé, cette ligne est masquée du tracker même si son buff est absent."
 L.EDIT_ROW_WARNING = "Alerte personnalisée"
-L.EDIT_ROW_WARNING_DESC = "Remplace le seuil d'alerte global pour cette ligne (10 à 600 secondes)."
+L.EDIT_ROW_WARNING_DESC = "Remplace le seuil d'alerte global pour cette ligne. Mettre à 0 pour désactiver l'alerte."
 L.EDIT_ROW_ICONS_HEADER = "Ordre des icônes"
 L.EDIT_ROW_ICONS_DESC =
     "Glissez une icône sur une autre pour les réorganiser. Maj+clic gauche sur une icône pour la supprimer. Supprimez toutes les icônes pour supprimer la ligne."

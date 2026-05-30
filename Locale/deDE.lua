@@ -68,7 +68,8 @@ L.EDIT_ROW_CLICKABLE_DESC =
 L.EDIT_ROW_HIDDEN = "Versteckt"
 L.EDIT_ROW_HIDDEN_DESC = "Wenn aktiviert, wird diese Zeile im Tracker ausgeblendet, auch wenn der Buff fehlt."
 L.EDIT_ROW_WARNING = "Eigene Warnung"
-L.EDIT_ROW_WARNING_DESC = "Überschreibt den globalen Warn-Schwellwert für diese Zeile (10–600 Sekunden)."
+L.EDIT_ROW_WARNING_DESC =
+    "Überschreibt den globalen Warn-Schwellwert für diese Zeile. Auf 0 setzen, um die Warnung zu deaktivieren."
 L.EDIT_ROW_ICONS_HEADER = "Symbolreihenfolge"
 L.EDIT_ROW_ICONS_DESC =
     "Ziehe ein Symbol auf ein anderes, um die Reihenfolge zu ändern. Umschalt+Linksklick auf ein Symbol entfernt es. Entferne alle Symbole, um die Zeile zu löschen."
