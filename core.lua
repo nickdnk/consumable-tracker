@@ -71,12 +71,22 @@ ns.getTrackedBuffs = getTrackedBuffs
 ns.setTrackedBuffs = setTrackedBuffs
 ns.getActiveProfile = getActiveProfile
 
----@class ConsumableTrackerAddon : AceAddon-3.0,AceEvent-3.0,AceConsole-3.0
+---@class ConsumableTrackerAddon : AceAddon-3.0,AceEvent-3.0,AceConsole-3.0,AceComm-3.0,AceSerializer-3.0
 ---@field addonState ConsumableTrackerState
 ---@field protectionPots table<integer, ProtectionPotion>
 ---@field frames UIElements
 ---@field db AceDBObject
-ConsumableTrackerAddon = LibStub("AceAddon-3.0"):NewAddon("ConsumableTracker", "AceEvent-3.0", "AceConsole-3.0")
+---@field Serialize fun(self:ConsumableTrackerAddon, ...:any):string
+---@field Deserialize fun(self:ConsumableTrackerAddon, str:string):boolean, any
+---@field SendCommMessage fun(self:ConsumableTrackerAddon, prefix:string, text:string, distribution:string, target:string?, prio:string?, callback:function?, callbackArg:any?)
+---@field RegisterComm fun(self:ConsumableTrackerAddon, prefix:string, method:string|function?)
+ConsumableTrackerAddon = LibStub("AceAddon-3.0"):NewAddon(
+    "ConsumableTracker",
+    "AceEvent-3.0",
+    "AceConsole-3.0",
+    "AceComm-3.0",
+    "AceSerializer-3.0"
+)
 
 local spacing = 1 -- space between rows
 local durationWidth = 32 -- minimum width of the container holding the time remaining text
@@ -1963,6 +1973,312 @@ function ConsumableTrackerAddon:AssignSpecProfile(spec, configId)
     map[spec] = configId
 end
 
+-- ===== Profile sharing via chat link + AceComm =====
+--   1. Sender posts PLAIN TEXT "[ConsumableTracker: <sender> - <profile>]" into chat.
+--      Plain text survives server-side sanitization unconditionally.
+--   2. Both sender and receiver run a CHAT_MSG_* message filter that rewrites the plain
+--      text into a clickable |Hgarrmission:consumabletracker|h...|h|r link. The
+--      "garrmission:" link type is on Bliz's whitelist; the trailing "consumabletracker"
+--      is an opaque ID, so the rewrite is purely client-side decoration.
+--   3. SetItemRef hook catches the click on "garrmission:consumabletracker", parses
+--      sender+profile out of the visible link text, then WHISPER-requests the serialized
+--      profile via AceComm ("CTReq" prefix). The sender's addon replies with "CTDat".
+--   4. Receiver validates + prompts; on accept stores WITHOUT activating.
+local SHARE_COMM_REQ = "CTReq"
+local SHARE_COMM_DAT = "CTDat"
+local SHARE_LINK_TAG = "garrmission:consumabletracker"
+-- Plain-text marker pattern used in chat. Receiver-side filter rewrites this into a link.
+local SHARE_PLAIN_PATTERN = "%[ConsumableTracker: ([^%s]+) %- (.-)%]"
+local SHARE_PAYLOAD_LIMIT = 32768
+
+-- Session-only state. Lost on /reload.
+---@type table<string, true>  @senderName -> true; ignore further shares from sender this session
+local sharedIgnoreList = {}
+---@type table<string, integer>  @lastReceived timestamp keyed by sender+payload, rate-limits popups
+local sharedRecentTs = {}
+
+---Locate one of this character's profile entries by name (case-sensitive).
+---@param profileName string
+---@return CTProfileEntry?
+local function findOwnProfileByName(profileName)
+    if not ConsumableTrackerAddon.db then
+        return nil
+    end
+    for _, entry in ipairs(ConsumableTrackerAddon.db.profile.profiles) do
+        if entry.name == profileName then
+            return entry
+        end
+    end
+    return nil
+end
+
+---Sender side: another player clicked our share link and is asking for the serialized
+---profile. Look up by name; if we own one, serialize + reply via WHISPER. Silently drop
+---requests for profiles we don't have (stale or fake).
+---@param prefix string
+---@param payload string
+---@param distribution string
+---@param sender string
+local function onShareRequestReceived(prefix, payload, distribution, sender)
+    if prefix ~= SHARE_COMM_REQ then
+        return
+    end
+    local profileName = payload
+    local entry = findOwnProfileByName(profileName)
+    if not entry then
+        return
+    end
+    local serialized = ConsumableTrackerAddon:Serialize({
+        v = 1,
+        name = entry.name,
+        buffs = entry.buffs,
+    })
+    ConsumableTrackerAddon:SendCommMessage(SHARE_COMM_DAT, serialized, "WHISPER", sender, "NORMAL")
+end
+
+---Receiver: deserialize the sender's response, validate, prompt to accept.
+---@param prefix string
+---@param payload string
+---@param distribution string
+---@param sender string
+local function onShareDataReceived(prefix, payload, distribution, sender)
+    if prefix ~= SHARE_COMM_DAT then
+        return
+    end
+    if sharedIgnoreList[sender] then
+        return
+    end
+    if #payload > SHARE_PAYLOAD_LIMIT then
+        return -- guard against oversize garbage from a misbehaving / malicious peer
+    end
+    -- Throttle: ignore a duplicate payload from same sender within 5s.
+    local key = sender .. "|" .. payload:sub(1, 64)
+    local now = GetTime()
+    if sharedRecentTs[key] and now - sharedRecentTs[key] < 5 then
+        return
+    end
+    sharedRecentTs[key] = now
+
+    local ok, obj = ConsumableTrackerAddon:Deserialize(payload)
+    if not ok or type(obj) ~= "table" or type(obj.name) ~= "string" or type(obj.buffs) ~= "table" then
+        return
+    end
+    -- Strip to the known BuffConfig shape; don't trust extra keys from the wire.
+    local cleanBuffs = {}
+    for _, row in ipairs(obj.buffs) do
+        if type(row) == "table" then
+            cleanBuffs[#cleanBuffs + 1] = row
+        end
+    end
+    -- Validate before prompting. result == 2 is a hard schema failure; drop silently.
+    -- result == 1 (item cache miss) is non-fatal and resolves later — pass through.
+    local result = ns.Validator.Validate(true, cleanBuffs)
+    if result == 2 then
+        return
+    end
+    local importName = string.format("%s <from %s>", obj.name, sender)
+    local dialog = StaticPopup_Show("CONSUMABLE_TRACKER_RECEIVE_PROFILE", sender, obj.name, #cleanBuffs)
+    if dialog then
+        ---@cast dialog table
+        dialog.data = {
+            importName = importName,
+            buffs = cleanBuffs,
+            sender = sender,
+        }
+    end
+end
+
+-- Idempotent register; called from OnEnable so receivers are listening even if they
+-- never personally trigger the share UI this session.
+local shareCommRegistered = false
+local function ensureShareCommRegistered()
+    if shareCommRegistered then
+        return
+    end
+    shareCommRegistered = true
+    ConsumableTrackerAddon:RegisterComm(SHARE_COMM_REQ, onShareRequestReceived)
+    ConsumableTrackerAddon:RegisterComm(SHARE_COMM_DAT, onShareDataReceived)
+end
+
+---Receiver-side click on a CT share link. Asks the sender for the serialized profile.
+---@param sender string
+---@param profileName string
+local function onShareLinkClicked(sender, profileName)
+    if not sender or sender == "" or not profileName or profileName == "" then
+        return
+    end
+    if sender == (UnitName("player") or "") then
+        -- Clicked own link: just show what would be shared, no network round-trip needed.
+        local entry = findOwnProfileByName(profileName)
+        if not entry then
+            return
+        end
+        local importName = string.format("%s <from %s>", entry.name, sender)
+        local dialog = StaticPopup_Show("CONSUMABLE_TRACKER_RECEIVE_PROFILE", sender, entry.name, #entry.buffs)
+        if dialog then
+            ---@cast dialog table
+            dialog.data = { importName = importName, buffs = entry.buffs, sender = sender }
+        end
+        return
+    end
+    ConsumableTrackerAddon:SendCommMessage(SHARE_COMM_REQ, profileName, "WHISPER", sender, "NORMAL")
+end
+
+-- Intercept clicks on the rewritten link. hooksecurefunc is additive, so the original
+-- SetItemRef still runs — we only react when the link is our marker tag.
+hooksecurefunc("SetItemRef", function(link, text)
+    if link ~= SHARE_LINK_TAG then
+        return
+    end
+    if type(text) ~= "string" then
+        return
+    end
+    -- Strip color escapes from the visible label, then pull sender + profile.
+    local stripped = text:gsub("|c[Ff][Ff]......", ""):gsub("|r", "")
+    local sender, profileName = stripped:match(SHARE_PLAIN_PATTERN)
+    if sender and profileName then
+        onShareLinkClicked(sender, profileName)
+    end
+end)
+
+-- Rewrite plain-text share markers in incoming chat to clickable links. Same filter
+-- used by WeakAuras: matches "[ConsumableTracker: <player> - <profile>]" in the chat
+-- message body and replaces it with a "garrmission:consumabletracker" hyperlink whose
+-- VISIBLE LABEL still carries the parsed sender + profile name. The garrmission link
+-- type is on Bliz's chat whitelist; the trailing "consumabletracker" is treated as an
+-- opaque ID, so this is purely client-side decoration.
+local function chatLinkFilter(_, _, msg, ...)
+    local newMsg = ""
+    local remaining = msg
+    local rewrote = false
+    repeat
+        local start, finish, characterName, displayName = remaining:find(SHARE_PLAIN_PATTERN)
+        if characterName and displayName then
+            characterName = characterName:gsub("|c[Ff][Ff]......", ""):gsub("|r", "")
+            displayName = displayName:gsub("|c[Ff][Ff]......", ""):gsub("|r", "")
+            newMsg = newMsg
+                .. remaining:sub(1, start - 1)
+                .. string.format(
+                    "|H%s|h|cffffff00[ConsumableTracker: %s - %s]|h|r",
+                    SHARE_LINK_TAG,
+                    characterName,
+                    displayName
+                )
+            remaining = remaining:sub(finish + 1)
+            rewrote = true
+        else
+            newMsg = newMsg .. remaining
+            break
+        end
+    until false
+    if rewrote then
+        return false, newMsg, ...
+    end
+end
+
+for _, ev in ipairs({
+    "CHAT_MSG_CHANNEL",
+    "CHAT_MSG_YELL",
+    "CHAT_MSG_GUILD",
+    "CHAT_MSG_OFFICER",
+    "CHAT_MSG_PARTY",
+    "CHAT_MSG_PARTY_LEADER",
+    "CHAT_MSG_RAID",
+    "CHAT_MSG_RAID_LEADER",
+    "CHAT_MSG_SAY",
+    "CHAT_MSG_WHISPER",
+    "CHAT_MSG_WHISPER_INFORM",
+    "CHAT_MSG_BN_WHISPER",
+    "CHAT_MSG_BN_WHISPER_INFORM",
+    "CHAT_MSG_INSTANCE_CHAT",
+    "CHAT_MSG_INSTANCE_CHAT_LEADER",
+}) do
+    ChatFrame_AddMessageEventFilter(ev, chatLinkFilter)
+end
+
+StaticPopupDialogs["CONSUMABLE_TRACKER_RECEIVE_PROFILE"] = StaticPopupDialogs["CONSUMABLE_TRACKER_RECEIVE_PROFILE"]
+    or {
+        text = L.OPT_RECEIVE_PROFILE_CONFIRM,
+        button1 = ACCEPT,
+        button2 = CANCEL,
+        button3 = L.OPT_IGNORE_SENDER,
+        OnAccept = function(_, data)
+            if not data then
+                return
+            end
+            ConsumableTrackerAddon:ImportSharedProfile(data.importName, data.buffs)
+        end,
+        OnAlt = function(_, data)
+            if data and data.sender then
+                sharedIgnoreList[data.sender] = true
+            end
+        end,
+        timeout = 60,
+        whileDead = true,
+        hideOnEscape = true,
+        preferredIndex = 3,
+    }
+
+---Drop the share marker into the user's current chat editbox as plain text. They pick
+---the channel and hit Enter. Our incoming-chat filter on the receiving end (and on the
+---sender's own CHAT_MSG_*_INFORM echo) converts the marker into a clickable link.
+---@param entry CTProfileEntry
+local function insertProfileShareLink(entry)
+    local senderName = UnitName("player") or "?"
+    local marker = string.format("[ConsumableTracker: %s - %s]", senderName, entry.name)
+    -- Defer one tick so the dropdown close doesn't steal focus from the editbox we're
+    -- about to populate.
+    C_Timer.After(0, function()
+        local edit = ChatEdit_GetActiveWindow and ChatEdit_GetActiveWindow()
+        if edit and edit:IsShown() then
+            edit:Insert(marker)
+            return
+        end
+        if ChatFrame_OpenChat then
+            ChatFrame_OpenChat(marker)
+        end
+    end)
+end
+
+---Append an imported profile to the receiver's profile list. Does NOT activate it.
+---@param importName string  @display name to use (already suffixed with "<from sender>")
+---@param buffs BuffConfig[]  @already wire-cleaned BuffConfig array
+function ConsumableTrackerAddon:ImportSharedProfile(importName, buffs)
+    local result, _, err = ns.Validator.Validate(true, buffs)
+    if result == 2 then
+        self:Print(string.format("Could not import profile '%s': %s", importName, err or L.MSG_INVALID_CONFIG))
+        return
+    end
+    local db = self.db
+    local p = db.profile
+    local finalName = importName
+    local n = 2
+    while findOwnProfileByName(finalName) do
+        finalName = string.format("%s (%d)", importName, n)
+        n = n + 1
+    end
+    local newEntry = {
+        id = p.nextId or 1,
+        name = finalName,
+        buffs = buffs,
+    }
+    p.nextId = (p.nextId or 1) + 1
+    p.profiles[#p.profiles + 1] = newEntry
+    self:Print(string.format(L.MSG_PROFILE_IMPORTED, finalName))
+end
+
+---Sender entry point: posts a sharing hyperlink for the given profile into the chat
+---editbox. The receiver clicks the link to fetch.
+---@param entry CTProfileEntry
+function ConsumableTrackerAddon:ShareProfileToChat(entry)
+    ensureShareCommRegistered()
+    if InCombatLockdown() then
+        self:Print(L.ERR_SWITCH_PROFILE_COMBAT)
+        return
+    end
+    insertProfileShareLink(entry)
+end
+
 -- List this character's configs in display order (active checked) + the manage entry. Clicking a
 -- config sets it active. Spec bindings live in the manage dialog now, not nested in this menu.
 ---@param level integer
@@ -1986,6 +2302,13 @@ local function addProfileMenuButtons(level)
         info.text = entry.name .. suffix
         info.checked = entry.id == p.active
         info.func = function()
+            -- Shift-click shares the profile to chat as a clickable hyperlink instead of
+            -- activating it. Plain click activates as before.
+            if IsShiftKeyDown() then
+                CloseDropDownMenus()
+                ConsumableTrackerAddon:ShareProfileToChat(entry)
+                return
+            end
             ConsumableTrackerAddon:SetActiveConfig(entry.id)
             CloseDropDownMenus()
         end
@@ -4694,6 +5017,9 @@ function ConsumableTrackerAddon:OnInitialize()
 end
 
 function ConsumableTrackerAddon:OnEnable()
+    -- Register comm prefixes up front so receivers can take the WHISPER even if they
+    -- never personally trigger the share UI this session.
+    ensureShareCommRegistered()
     self:RegisterEvent("UNIT_AURA")
     self:RegisterEvent("PLAYER_ENTERING_WORLD")
     self:RegisterEvent("BAG_UPDATE_DELAYED")

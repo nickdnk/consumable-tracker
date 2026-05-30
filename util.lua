@@ -608,10 +608,16 @@ end
 ---@return table?
 ---@return string?
 function ns.utils.ParseLuaInput(text)
+    -- Pasted text is treated as DATA, not code. We compile via loadstring then run with
+    -- an empty environment so the chunk can construct tables/strings/numbers but cannot
+    -- reach any global (os, _G, string, etc.) — no side effects, no infinite loops via
+    -- standard libs, no addon-API calls. A malicious paste can still allocate a large
+    -- table literal, but cannot escape the sandbox.
     local func, err = loadstring("return " .. text)
     if not func then
         return nil, "Error: " .. tostring(err)
     end
+    setfenv(func, {})
 
     local success, result = pcall(func)
     if not success then

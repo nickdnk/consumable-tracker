@@ -121,6 +121,7 @@
 ---@field SetText fun(self:EditBox, text:string)
 ---@field GetText fun(self:EditBox):string
 ---@field ClearFocus fun(self:EditBox)
+---@field Insert fun(self:EditBox, text:string)
 
 ---@class ScrollFrame : Frame
 ---@field scrollChild Frame?
@@ -213,6 +214,12 @@
 ---@field RegisterEvent fun(self:any, event:string, callback:string|function?)
 ---@field UnregisterEvent fun(self:any, event:string)
 ---@class AceConsole-3.0
+---@class AceComm-3.0
+---@field SendCommMessage fun(self:any, prefix:string, text:string, distribution:string, target:string?, prio:string?, callback:function?, callbackArg:any?)
+---@field RegisterComm fun(self:any, prefix:string, method:string|function?)
+---@class AceSerializer-3.0
+---@field Serialize fun(self:any, ...:any):string
+---@field Deserialize fun(self:any, str:string):boolean, any
 
 -- ===== Runtime mocks (consumed by tests; NOT loaded by .toc) =====
 
@@ -961,6 +968,27 @@ C_AddOns = {
 IsAddOnLoaded = function()
     return false
 end
+
+---@type fun(link:string):boolean?
+function ChatEdit_InsertLink(link) end
+
+---@type fun():EditBox?
+function ChatEdit_GetActiveWindow() end
+
+---@type fun(text:string?)
+function ChatFrame_OpenChat(text) end
+
+---@type EditBox?
+ChatFrame1EditBox = nil
+
+---@type fun(link:string, text:string?, button:string?, chatFrame:Frame?)
+function SetItemRef(link, text, button, chatFrame) end
+
+---@type fun(funcName:string, hook:function)
+function hooksecurefunc(funcName, hook) end
+
+---@type fun(event:string, filter:fun(chatFrame:Frame, event:string, msg:string, ...:any):boolean?, string?, ...)
+function ChatFrame_AddMessageEventFilter(event, filter) end
 
 ---@class C_Engraving
 ---@field IsEngravingEnabled fun():boolean
