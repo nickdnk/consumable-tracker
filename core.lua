@@ -181,6 +181,13 @@ function ConsumableTrackerAddon:resetState()
     }
 end
 
+--- The per-row edit modal. Fields needed by code outside its build closure are typed here so
+--- callers don't have to inline-cast. Internal widgets the closure stamps onto the frame are
+--- accessed only inside that scope and stay untyped.
+---@class RowEditDialog : Frame
+---@field activeRow BuffConfig?
+---@field hideBox CheckButton
+
 ---@class UIElements
 ---@field mainConsumablesContainer Frame
 ---@field buffContainer Frame
@@ -193,7 +200,7 @@ end
 ---@field minimizeButtonTexture Texture
 ---@field resizeButton Button
 ---@field headerRow Frame
----@field rowEditDialog Frame?  @per-row edit modal (created lazily on first open; reused after)
+---@field rowEditDialog RowEditDialog?  @per-row edit modal (created lazily on first open; reused after)
 ---@field profileLabel ProfileLabel
 
 -- The per-character config state that gets persisted.
@@ -986,9 +993,7 @@ local function createBar(index)
     wrapper.hoverFrame = hoverFrame
 
     local function rowClick(_, button)
-        if button == "RightButton" and IsShiftKeyDown() then
-            ConsumableTrackerAddon:RemoveTrackedRow(wrapper.index)
-        elseif editModeActive and (button == "LeftButton" or button == "RightButton") then
+        if editModeActive and (button == "LeftButton" or button == "RightButton") then
             PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON)
             ConsumableTrackerAddon:ShowRowEditDialog(wrapper.index)
         end
@@ -1707,15 +1712,48 @@ function ConsumableTrackerAddon:updateState(row, state)
     end
 end
 
--- Update the header profile button label to the active profile name.
+-- Profile label ticker state: when edit mode is active, the header label alternates between
+-- the profile name and the localized "EDIT MODE" string so users can't forget edit mode is on.
+---@type FunctionContainer?
+local profileLabelTicker
+local profileLabelShowEdit = false
+
+-- Update the header profile button label to the active profile name, or to "EDIT MODE" while
+-- the ticker is mid-swap. Called both from the ticker tick and from anywhere the profile name
+-- might have changed (profile switch, reset, etc.).
 local function refreshProfileLabel()
     local btn = ConsumableTrackerAddon.frames and ConsumableTrackerAddon.frames.profileLabel
     if not btn then
         return
     end
-    btn.text:SetText(getActiveProfile().name)
+    if editModeActive and profileLabelShowEdit then
+        btn.text:SetText(L.EDIT_TITLE)
+    else
+        btn.text:SetText(getActiveProfile().name)
+    end
 end
 ConsumableTrackerAddon.refreshProfileLabel = refreshProfileLabel
+
+local function startProfileLabelTicker()
+    if profileLabelTicker then
+        return
+    end
+    profileLabelShowEdit = true
+    refreshProfileLabel()
+    profileLabelTicker = C_Timer.NewTicker(1.5, function()
+        profileLabelShowEdit = not profileLabelShowEdit
+        refreshProfileLabel()
+    end)
+end
+
+local function stopProfileLabelTicker()
+    if profileLabelTicker then
+        profileLabelTicker:Cancel()
+        profileLabelTicker = nil
+    end
+    profileLabelShowEdit = false
+    refreshProfileLabel()
+end
 
 local function reanchorMainContainer()
     local mainConsumablesContainer = ConsumableTrackerAddon.frames.mainConsumablesContainer
@@ -1825,6 +1863,22 @@ local function buildMainContainers()
     profileLabel:SetScript("OnClick", function()
         showProfilesDropdown()
     end)
+    -- The profile label sits on top of the header drag region. Forward drag-to-move so users
+    -- can grab the container by the label as well; OnClick still fires when there's no drag.
+    profileLabel:RegisterForDrag("LeftButton")
+    profileLabel:SetScript("OnDragStart", function()
+        if ConsumableTrackerConfiguration.lockTracker then
+            return
+        end
+        mainConsumablesContainer:StartMoving()
+    end)
+    profileLabel:SetScript("OnDragStop", function()
+        if ConsumableTrackerConfiguration.lockTracker then
+            return
+        end
+        mainConsumablesContainer:StopMovingOrSizing()
+        reanchorMainContainer()
+    end)
     local profileText = profileLabel:CreateFontString(nil, "OVERLAY")
     profileText:SetPoint("LEFT", 0, 0)
     profileText:SetPoint("RIGHT", 0, 0)
@@ -1890,9 +1944,9 @@ local function buildMainContainers()
         GameTooltip:SetOwner(editButton, "ANCHOR_RIGHT")
         GameTooltip:SetText(L.EDIT_TITLE, 1, 0.82, 0)
         GameTooltip:AddLine(L.EDIT_BULLET_DRAG, 0.8, 0.8, 0.8, true)
+        GameTooltip:AddLine(L.EDIT_BULLET_CONFIGURE, 0.8, 0.8, 0.8, true)
         GameTooltip:AddLine(L.EDIT_BULLET_TOGGLE, 0.8, 0.8, 0.8, true)
         GameTooltip:AddLine(L.EDIT_BULLET_REORDER, 0.8, 0.8, 0.8, true)
-        GameTooltip:AddLine(L.EDIT_BULLET_DELETE_ROW, 0.8, 0.8, 0.8, true)
         GameTooltip:Show()
     end)
     editButton:SetScript("OnLeave", GameTooltip_Hide)
@@ -2130,7 +2184,6 @@ local function onShareDataReceived(prefix, payload, distribution, sender)
         string.format(L.OPT_RECEIVE_PROFILE_CONFIRM, sender, obj.name, #cleanBuffs)
     local dialog = StaticPopup_Show("CONSUMABLE_TRACKER_RECEIVE_PROFILE")
     if dialog then
-        ---@cast dialog table
         dialog.data = {
             importName = importName,
             buffs = cleanBuffs,
@@ -2169,7 +2222,6 @@ local function onShareLinkClicked(sender, profileName)
             string.format(L.OPT_RECEIVE_PROFILE_CONFIRM, sender, entry.name, #entry.buffs)
         local dialog = StaticPopup_Show("CONSUMABLE_TRACKER_RECEIVE_PROFILE")
         if dialog then
-            ---@cast dialog table
             dialog.data = { importName = importName, buffs = entry.buffs, sender = sender }
         end
         return
@@ -2343,10 +2395,19 @@ local function addProfileMenuButtons(level)
         -- available on this character (Classic Era pre-Hardcore, or dual spec not yet purchased).
         local suffix = ""
         if dualSpec then
+            local talentGroup
             if specMap[1] == entry.id then
+                talentGroup = 1
                 suffix = " " .. utils.EncapsulateStringInColor("(P)", TOGGLE_GREY)
             elseif specMap[2] == entry.id then
+                talentGroup = 2
                 suffix = " " .. utils.EncapsulateStringInColor("(S)", TOGGLE_GREY)
+            end
+            if talentGroup then
+                local icon = ns.specTabIcon(talentGroup)
+                if icon then
+                    suffix = " |T" .. tostring(icon) .. ":14|t" .. suffix
+                end
             end
         end
         info.text = entry.name .. suffix
@@ -3120,6 +3181,7 @@ function ConsumableTrackerAddon:PLAYER_REGEN_DISABLED()
     -- Editing isn't allowed in combat; auto-exit edit mode.
     if editModeActive then
         editModeActive = false
+        stopProfileLabelTicker()
         setBuffContainerSize()
         ConsumableTrackerAddon.refreshEditMode()
     end
@@ -3289,10 +3351,12 @@ function ConsumableTrackerAddon:ToggleEditMode()
     if editModeActive then
         -- Showing every row needs the container expanded.
         ConsumableTrackerConfiguration.collapsed = false
+        startProfileLabelTicker()
     else
         -- Leaving edit mode tears down any open row-edit modal so it doesn't dangle outside its
         -- intended context.
         self:CloseRowEditDialog()
+        stopProfileLabelTicker()
     end
     setBuffContainerSize()
     refreshEditMode()
@@ -3312,6 +3376,12 @@ function ConsumableTrackerAddon:ToggleRowHidden(rowIndex)
         rowConfig.hidden = nil
     else
         rowConfig.hidden = true
+    end
+    -- Keep the row-edit modal's hidden checkbox in sync when it's open on the same row, so the
+    -- per-row icon toggle and the modal checkbox don't drift out of agreement.
+    local dialog = self.frames and self.frames.rowEditDialog
+    if dialog and dialog.activeRow == rowConfig then
+        dialog.hideBox:SetChecked(rowConfig.hidden == true)
     end
     init(true)
 end
@@ -3347,7 +3417,6 @@ function ConsumableTrackerAddon:ShowRowEditDialog(rowIndex)
     -- Compare table identity (not index) so a reorder mid-edit doesn't make the toggle target
     -- the wrong row.
     local existing = self.frames and self.frames.rowEditDialog
-    ---@cast existing Frame|{activeRow:BuffConfig?}|nil
     if existing and existing.activeRow == rowConfig then
         self:CloseRowEditDialog()
         return
@@ -3716,6 +3785,13 @@ function ConsumableTrackerAddon:ShowRowEditDialog(rowIndex)
         applySkin(saveBtn, { "HandleButton" })
         frame.saveBtn = saveBtn
 
+        local deleteRowBtn = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
+        deleteRowBtn:SetSize(120, 22)
+        deleteRowBtn:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", ns.layout.PANEL_LEFT_MARGIN, 14)
+        deleteRowBtn:SetText(L.BTN_DELETE_ROW)
+        applySkin(deleteRowBtn, { "HandleButton" })
+        frame.deleteRowBtn = deleteRowBtn
+
         ConsumableTrackerAddon.frames.rowEditDialog = frame
     end
 
@@ -3762,7 +3838,7 @@ function ConsumableTrackerAddon:ShowRowEditDialog(rowIndex)
         frame.warnSlider:SetEnabled(on)
         -- Alpha-dim the slider when disabled so the disabled state reads visibly. The native
         -- SetEnabled(false) alone leaves it nearly indistinguishable on ElvUI/Bliz both.
-        frame.warnSlider:SetAlpha(on and 1 or 0.4)
+        frame.warnSlider:SetAlpha(on and 1 or 0.6)
     end
     setWarnEnabled(hasCustomWarn)
     if frame.warnSlider.Text then
@@ -3879,24 +3955,34 @@ function ConsumableTrackerAddon:ShowRowEditDialog(rowIndex)
                 btn:SetScript("OnLeave", function()
                     GameTooltip:Hide()
                 end)
-                grid.buttons[i] = btn
-            end
-            -- Shift+left-click removes the cell's id from the row. Plain click does nothing —
-            -- left-click without shift is reserved for the drag-to-swap gesture.
-            btn:SetScript("OnMouseUp", function(self, button)
-                if button == "LeftButton" and IsShiftKeyDown() and self.iconInfo then
-                    ConsumableTrackerAddon:RemoveTrackedEntry(rowIndex, ns.Pure.RowEditCellId(self.iconInfo))
-                    -- If the deletion emptied the row, RemoveTrackedId pruned it from the config
-                    -- and whichever row shifted into rowIndex is unrelated. Close the modal
-                    -- instead of silently switching to that next row.
+                -- Small X in the top-right that removes this cell's id from the row. Disabled
+                -- (dimmed) when there's only one cell left so users can't empty the row from
+                -- here — full row deletion is a separate explicit button.
+                local deleteX = CreateFrame("Button", nil, btn, "UIPanelCloseButton")
+                deleteX:SetSize(18, 18)
+                deleteX:SetPoint("TOPRIGHT", btn, "TOPRIGHT", 6, 6)
+                deleteX:SetFrameLevel(btn:GetFrameLevel() + 5)
+                deleteX:SetScript("OnEnter", function(self)
+                    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+                    GameTooltip:SetText(DELETE)
+                    GameTooltip:Show()
+                end)
+                deleteX:SetScript("OnLeave", GameTooltip_Hide)
+                deleteX:SetScript("OnClick", function()
+                    if not btn.iconInfo or not btn:IsShown() then
+                        return
+                    end
+                    ConsumableTrackerAddon:RemoveTrackedEntry(rowIndex, ns.Pure.RowEditCellId(btn.iconInfo))
                     if getTrackedBuffs()[rowIndex] ~= rowConfig then
                         ConsumableTrackerAddon:CloseRowEditDialog()
                         return
                     end
                     frame.idStatus:SetText("")
                     rebuildIconGrid()
-                end
-            end)
+                end)
+                btn.deleteX = deleteX
+                grid.buttons[i] = btn
+            end
             -- Re-attach drag scripts every rebuild so their closures capture this open's
             -- dragSrcCell + swapCells + rebuildIconGrid (the previous open's locals would still
             -- be in scope of stale closures otherwise, causing swaps to mutate the wrong row).
@@ -3956,6 +4042,12 @@ function ConsumableTrackerAddon:ShowRowEditDialog(rowIndex)
                 grid.CELL_INSET + col * grid.STRIDE,
                 -grid.CELL_INSET - row * grid.STRIDE
             )
+            -- Disable the delete X when this is the only cell. Full-row deletion lives on the
+            -- modal's bottom-left button; the X is for "remove one of many". The Bliz
+            -- UIPanelCloseButton template renders its own greyed-out state on disable.
+            if btn.deleteX then
+                btn.deleteX:SetEnabled(#cells > 1)
+            end
             btn:Show()
         end
         for i = #cells + 1, #grid.buttons do
@@ -4412,6 +4504,11 @@ function ConsumableTrackerAddon:ShowRowEditDialog(rowIndex)
         PlaySound(SOUNDKIT.IG_MAINMENU_CLOSE)
         commit()
         ConsumableTrackerAddon:CloseRowEditDialog()
+    end)
+    frame.deleteRowBtn:SetScript("OnClick", function()
+        PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON)
+        ConsumableTrackerAddon:CloseRowEditDialog()
+        ConsumableTrackerAddon:RemoveTrackedRow(rowIndex)
     end)
     local function commitAndClearFocus(self)
         commit()

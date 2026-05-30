@@ -41,8 +41,8 @@ L.EDIT_TITLE = "Edit Mode"
 -- Bullets explain what the user can do. Keep them short, one screen line each.
 -- Drag = pulling an item/spell icon from bags/spellbook into the tracker.
 L.EDIT_BULLET_DRAG = "• Drag an item or spell in to add it."
--- "Shift+right-click" is the gesture; keep modifier names recognizable.
-L.EDIT_BULLET_DELETE_ROW = "• Shift+right-click a row to delete it."
+-- Click anywhere on the row's icon area in edit mode to open the row-edit modal.
+L.EDIT_BULLET_CONFIGURE = "• Click any row in edit mode to configure it."
 -- "clickable state" = whether the row's foldout icons can be left-clicked to use the item.
 L.EDIT_BULLET_TOGGLE = "• Toggle each row's visibility and clickable state."
 -- Drag-to-reorder gesture: drop one row onto another to swap their positions.
@@ -188,11 +188,9 @@ L.EDIT_ROW_WARNING = "Custom warning"
 -- to zero turns off the audible/visual alert for this specific row only.
 L.EDIT_ROW_WARNING_DESC = "Override the global warning threshold for this row. Set to 0 to disable the alert."
 -- Header above the icon-grid section in the row-edit modal.
-L.EDIT_ROW_ICONS_HEADER = "Icon Order"
--- Help text below the icon grid. Explains drag-to-reorder + shift+left-click delete.
--- Last sentence: removing every icon implicitly deletes the row from config.
-L.EDIT_ROW_ICONS_DESC =
-    "Drag an icon onto another to reorder them. Shift+left-click an icon to remove it. Remove all icons to delete the row."
+L.EDIT_ROW_ICONS_HEADER = "Row Content"
+-- Help text below the icon grid. Explains drag-to-reorder.
+L.EDIT_ROW_ICONS_DESC = "Drag an icon onto another to reorder them."
 -- Section header above the "Add by ID" input.
 L.EDIT_ROW_ADD_BY_ID = "Add by ID"
 -- Help text shown below the Add-by-ID input on ITEMS / ENCHANTS rows. Mentions both
@@ -300,6 +298,8 @@ L.WARN_EXPIRING = "%s %s is running out in %s."
 -- Generic buttons.
 L.BTN_SAVE = "Save"
 L.BTN_CLOSE = "Close"
+-- Bottom-left button on the row-edit modal: deletes the current row entirely.
+L.BTN_DELETE_ROW = "Delete row"
 -- Transient status text shown below the advanced editor while validation is pending.
 L.CFG_WAITING = "Waiting for config..."
 -- Status: validator is currently waiting for the client item cache to populate.

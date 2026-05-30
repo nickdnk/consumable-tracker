@@ -1629,3 +1629,28 @@ function ns.isDualSpecAvailable()
         and type(C_SpecializationInfo.GetActiveSpecGroup) == "function"
         and type(C_SpecializationInfo.SetActiveSpecGroup) == "function"
 end
+
+-- Return the icon (texture path or fileID) for the highest-points talent tab in the given
+-- talent group. Tab with the most points is treated as the character's "spec" for that group
+-- (Classic/TBC have no first-class spec ID). Returns nil when the talent API is unavailable
+-- or no tab has any points spent yet.
+---@param talentGroup integer  1 = primary, 2 = secondary
+---@return string|integer|nil
+function ns.specTabIcon(talentGroup)
+    if type(GetNumTalentTabs) ~= "function" or type(GetTalentTabInfo) ~= "function" then
+        return nil
+    end
+    local tabs = GetNumTalentTabs(false, false) or 0
+    local bestPts, bestIcon = -1, nil
+    for i = 1, tabs do
+        -- Current Classic/TBC clients return (id, name, description, icon, pointsSpent, ...)
+        -- with the first three positions often nil. Read positions 4 + 5 directly. Icon can be
+        -- a numeric fileID or a string path; |T...|t accepts both.
+        local rets = { GetTalentTabInfo(i, false, false, talentGroup) }
+        local icon, points = rets[4], rets[5]
+        if type(points) == "number" and points > bestPts then
+            bestPts, bestIcon = points, icon
+        end
+    end
+    return bestIcon
+end

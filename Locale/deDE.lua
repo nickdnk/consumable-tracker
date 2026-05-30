@@ -17,7 +17,7 @@ L.COLLAPSE_TITLE = "Einklappen / Ausklappen"
 L.COLLAPSE_DESC = "Alle verfolgten Zeilen auf einmal aus- oder einblenden."
 L.EDIT_TITLE = "Bearbeitungsmodus"
 L.EDIT_BULLET_DRAG = "• Gegenstand oder Zauber hineinziehen, um ihn hinzuzufügen."
-L.EDIT_BULLET_DELETE_ROW = "• Umschalt+Rechtsklick auf eine Zeile löscht sie."
+L.EDIT_BULLET_CONFIGURE = "• Im Bearbeitungsmodus auf eine Zeile klicken, um sie zu konfigurieren."
 L.EDIT_BULLET_TOGGLE = "• Sichtbarkeit und Klickbarkeit jeder Zeile umschalten."
 L.EDIT_BULLET_REORDER = "• Ziehe eine Zeile auf eine andere, um sie zu tauschen."
 
@@ -79,9 +79,8 @@ L.EDIT_ROW_HIDDEN_DESC = "Wenn aktiviert, wird diese Zeile im Tracker ausgeblend
 L.EDIT_ROW_WARNING = "Eigene Warnung"
 L.EDIT_ROW_WARNING_DESC =
     "Überschreibt den globalen Warn-Schwellwert für diese Zeile. Auf 0 setzen, um die Warnung zu deaktivieren."
-L.EDIT_ROW_ICONS_HEADER = "Symbolreihenfolge"
-L.EDIT_ROW_ICONS_DESC =
-    "Ziehe ein Symbol auf ein anderes, um die Reihenfolge zu ändern. Umschalt+Linksklick auf ein Symbol entfernt es. Entferne alle Symbole, um die Zeile zu löschen."
+L.EDIT_ROW_ICONS_HEADER = "Zeileninhalt"
+L.EDIT_ROW_ICONS_DESC = "Ziehe ein Symbol auf ein anderes, um die Reihenfolge zu ändern."
 L.EDIT_ROW_ADD_BY_ID = "Per ID hinzufügen"
 L.EDIT_ROW_ADD_BY_ID_DESC_ITEMS = "Item-ID eingeben oder einen Gegenstand auf das Feld ziehen."
 L.EDIT_ROW_ADD_BY_ID_DESC_BUFFS = "Zauber-ID eingeben oder einen Zauber auf das Feld ziehen."
@@ -132,6 +131,7 @@ L.WARN_EXPIRING = "%s %s läuft in %s ab."
 
 L.BTN_SAVE = "Speichern"
 L.BTN_CLOSE = "Schließen"
+L.BTN_DELETE_ROW = "Zeile löschen"
 L.CFG_WAITING = "Warte auf Konfiguration..."
 L.CFG_VALIDATING = "Überprüfe Gegenstände..."
 L.CFG_PARSE_ERR = "Unbekannter Analysefehler"

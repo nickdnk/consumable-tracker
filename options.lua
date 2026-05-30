@@ -1079,7 +1079,6 @@ local function buildProfilesPanel()
         PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON)
         local dialog = StaticPopup_Show("CONSUMABLE_TRACKER_COPY_PROFILE", ns.DisplayProfileName(selectedSource))
         if dialog then
-            ---@cast dialog table
             dialog.data = { source = selectedSource, onCopied = clearSelection }
         end
     end)
@@ -1109,7 +1108,6 @@ local function buildProfilesPanel()
         end
         local dialog = StaticPopup_Show("CONSUMABLE_TRACKER_DELETE_PROFILE", ns.DisplayProfileName(selectedSource))
         if dialog then
-            ---@cast dialog table
             dialog.data = { name = selectedSource, onDeleted = clearSelection }
         end
     end)

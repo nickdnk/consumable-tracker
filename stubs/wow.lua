@@ -574,6 +574,22 @@ end
 ---@param spec integer
 function SetActiveTalentGroup(spec) end
 
+---@param isInspect boolean?
+---@param isPet boolean?
+---@return integer
+function GetNumTalentTabs(isInspect, isPet)
+    return 3
+end
+
+---@param tab integer
+---@param isInspect boolean?
+---@param isPet boolean?
+---@param talentGroup integer?
+---@return string name, string|integer icon, integer pointsSpent, string fileName, string background
+function GetTalentTabInfo(tab, isInspect, isPet, talentGroup)
+    return "Tab" .. tab, "Interface\\Icons\\INV_Misc_QuestionMark", 0, "TabFile", "TabBg"
+end
+
 -- Newer API name for the same concept (Classic Era HC, Retail). 1 = primary, 2 = secondary.
 ---@return integer?
 function GetSpecialization() end
@@ -838,11 +854,14 @@ function HybridScrollFrame_UpdateScrollBarPadding(scrollFrame, top, bottom) end
 ---@param scrollFrame ScrollFrame
 function HybridScrollFrame_OnLoad(scrollFrame) end
 
+---@class StaticPopup : Frame
+---@field data any  @arbitrary payload the popup handlers (OnAccept, OnAlt, ...) can read back
+
 ---@param which string
 ---@param text_arg1 any?
 ---@param text_arg2 any?
 ---@param data any?
----@return Frame?
+---@return StaticPopup?
 function StaticPopup_Show(which, text_arg1, text_arg2, data)
     return nil
 end
