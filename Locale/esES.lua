@@ -68,13 +68,12 @@ L.EDIT_ROW_HIDDEN_DESC = "Cuando está activado, esta fila se oculta del seguido
 L.EDIT_ROW_WARNING = "Aviso personalizado"
 L.EDIT_ROW_WARNING_DESC = "Sustituye el umbral de aviso global para esta fila (10–600 segundos)."
 L.EDIT_ROW_ICONS_HEADER = "Orden de iconos"
-L.EDIT_ROW_ICONS_DESC = "Arrastra un icono sobre otro para reordenarlos."
+L.EDIT_ROW_ICONS_DESC =
+    "Arrastra un icono sobre otro para reordenarlos. Mayús+clic izquierdo en un icono para quitarlo. Quita todos los iconos para eliminar la fila."
 L.EDIT_ROW_ADD_BY_ID = "Añadir por ID"
 L.EDIT_ROW_ID_LOOKING = "Buscando..."
 L.EDIT_ROW_ID_INVALID = "ID no válido."
 L.EDIT_ROW_ID_NO_USE = "El objeto no tiene un efecto utilizable."
-L.EDIT_ROW_SHIFT_DELETE =
-    "Mayús+clic izquierdo en un icono para quitarlo. Quita todos los iconos para eliminar la fila."
 L.ROW_TYPE_BUFF = "Buff"
 L.ROW_TYPE_ITEM = "Objeto"
 L.ROW_TYPE_ENCHANT = "Encantamiento"

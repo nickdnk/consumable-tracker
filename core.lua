@@ -2848,15 +2848,6 @@ function ConsumableTrackerAddon:ShowRowEditDialog(rowIndex)
         styleDropZone(modalDropZone, L.DROPZONE_LABEL, nil, L.DROPZONE_HOVER)
         frame.modalDropZone = modalDropZone
 
-        -- Red, bold, small hint immediately under the grid wrapper. Tells the user that
-        -- shift+left-click on any cell removes it. Uses GameFontNormalSmall (semi-bold) tinted
-        -- red since there's no Bliz built-in "GameFontRedSmallBold".
-        local deleteHint = frame:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
-        deleteHint:SetTextColor(1, 0.25, 0.25)
-        deleteHint:SetJustifyH("LEFT")
-        deleteHint:SetText(L.EDIT_ROW_SHIFT_DELETE)
-        frame.deleteHint = deleteHint
-
         -- ID input field below the icon strip. User types a spell or item ID and hits Enter;
         -- the kind is resolved from the row (or auto-detected for empty rows) and the same
         -- pickup→AddCursorToRow path runs.
@@ -3385,9 +3376,6 @@ function ConsumableTrackerAddon:ShowRowEditDialog(rowIndex)
     frame.idStatus:SetPoint("TOPLEFT", frame.idBox, "BOTTOMLEFT", -6, -ns.layout.HELP_GAP_DEFAULT)
     frame.idStatus:SetPoint("RIGHT", frame, "RIGHT", -ns.layout.PANEL_LEFT_MARGIN, 0)
     frame.idStatus:SetText("")
-    frame.deleteHint:ClearAllPoints()
-    frame.deleteHint:SetPoint("TOPLEFT", frame.idStatus, "BOTTOMLEFT", 0, -ns.layout.HELP_GAP_DEFAULT)
-    frame.deleteHint:SetPoint("RIGHT", frame, "RIGHT", -ns.layout.PANEL_LEFT_MARGIN, 0)
 
     -- Track the last id we've attempted to resolve so a single failed lookup only retries once
     -- (after the client cache has had ~0.3s to populate). Subsequent Enter presses on the same

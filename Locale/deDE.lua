@@ -72,13 +72,12 @@ L.EDIT_ROW_HIDDEN_DESC = "Wenn aktiviert, wird diese Zeile im Tracker ausgeblend
 L.EDIT_ROW_WARNING = "Eigene Warnung"
 L.EDIT_ROW_WARNING_DESC = "Überschreibt den globalen Warn-Schwellwert für diese Zeile (10–600 Sekunden)."
 L.EDIT_ROW_ICONS_HEADER = "Symbolreihenfolge"
-L.EDIT_ROW_ICONS_DESC = "Ziehe ein Symbol auf ein anderes, um die Reihenfolge zu ändern."
+L.EDIT_ROW_ICONS_DESC =
+    "Ziehe ein Symbol auf ein anderes, um die Reihenfolge zu ändern. Umschalt+Linksklick auf ein Symbol entfernt es. Entferne alle Symbole, um die Zeile zu löschen."
 L.EDIT_ROW_ADD_BY_ID = "Per ID hinzufügen"
 L.EDIT_ROW_ID_LOOKING = "Suche läuft..."
 L.EDIT_ROW_ID_INVALID = "Ungültige ID."
 L.EDIT_ROW_ID_NO_USE = "Gegenstand hat keine verwendbare Wirkung."
-L.EDIT_ROW_SHIFT_DELETE =
-    "Umschalt+Linksklick auf ein Symbol entfernt es. Entferne alle Symbole, um die Zeile zu löschen."
 L.ROW_TYPE_BUFF = "Buff"
 L.ROW_TYPE_ITEM = "Gegenstand"
 L.ROW_TYPE_ENCHANT = "Verzauberung"

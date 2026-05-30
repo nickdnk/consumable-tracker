@@ -69,13 +69,12 @@ L.EDIT_ROW_HIDDEN_DESC = "Lorsque activé, cette ligne est masquée du tracker m
 L.EDIT_ROW_WARNING = "Alerte personnalisée"
 L.EDIT_ROW_WARNING_DESC = "Remplace le seuil d'alerte global pour cette ligne (10 à 600 secondes)."
 L.EDIT_ROW_ICONS_HEADER = "Ordre des icônes"
-L.EDIT_ROW_ICONS_DESC = "Glissez une icône sur une autre pour les réorganiser."
+L.EDIT_ROW_ICONS_DESC =
+    "Glissez une icône sur une autre pour les réorganiser. Maj+clic gauche sur une icône pour la supprimer. Supprimez toutes les icônes pour supprimer la ligne."
 L.EDIT_ROW_ADD_BY_ID = "Ajouter par ID"
 L.EDIT_ROW_ID_LOOKING = "Recherche..."
 L.EDIT_ROW_ID_INVALID = "ID invalide."
 L.EDIT_ROW_ID_NO_USE = "L'objet n'a pas d'effet utilisable."
-L.EDIT_ROW_SHIFT_DELETE =
-    "Maj+clic gauche sur une icône pour la supprimer. Supprimez toutes les icônes pour supprimer la ligne."
 L.ROW_TYPE_BUFF = "Buff"
 L.ROW_TYPE_ITEM = "Objet"
 L.ROW_TYPE_ENCHANT = "Enchantement"

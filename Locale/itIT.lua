@@ -65,13 +65,12 @@ L.EDIT_ROW_HIDDEN_DESC = "Quando attivo, questa riga è nascosta dal tracker anc
 L.EDIT_ROW_WARNING = "Avviso personalizzato"
 L.EDIT_ROW_WARNING_DESC = "Sovrascrive la soglia di avviso globale per questa riga (10–600 secondi)."
 L.EDIT_ROW_ICONS_HEADER = "Ordine icone"
-L.EDIT_ROW_ICONS_DESC = "Trascina un'icona su un'altra per riordinarle."
+L.EDIT_ROW_ICONS_DESC =
+    "Trascina un'icona su un'altra per riordinarle. Maiusc+clic sinistro su un'icona per rimuoverla. Rimuovi tutte le icone per eliminare la riga."
 L.EDIT_ROW_ADD_BY_ID = "Aggiungi tramite ID"
 L.EDIT_ROW_ID_LOOKING = "Ricerca..."
 L.EDIT_ROW_ID_INVALID = "ID non valido."
 L.EDIT_ROW_ID_NO_USE = "L'oggetto non ha un effetto utilizzabile."
-L.EDIT_ROW_SHIFT_DELETE =
-    "Maiusc+clic sinistro su un'icona per rimuoverla. Rimuovi tutte le icone per eliminare la riga."
 L.ROW_TYPE_BUFF = "Buff"
 L.ROW_TYPE_ITEM = "Oggetto"
 L.ROW_TYPE_ENCHANT = "Incantamento"
