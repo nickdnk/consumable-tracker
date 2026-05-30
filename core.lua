@@ -3364,12 +3364,14 @@ function ConsumableTrackerAddon:ShowRowEditDialog(rowIndex)
     frame.idBox:ClearAllPoints()
     frame.idBox:SetPoint("TOPLEFT", frame.idLabel, "BOTTOMLEFT", 6, -ns.layout.HELP_GAP_DEFAULT)
     frame.idBox:SetPoint("RIGHT", frame, "RIGHT", -ns.layout.PANEL_LEFT_MARGIN, 0)
+    -- Status line goes directly under the input; the delete hint stacks under the status
+    -- so they don't overlap when both are visible.
     frame.idStatus:ClearAllPoints()
-    frame.idStatus:SetPoint("TOPLEFT", frame.idBox, "BOTTOMLEFT", 0, -ns.layout.HELP_GAP_DEFAULT)
+    frame.idStatus:SetPoint("TOPLEFT", frame.idBox, "BOTTOMLEFT", -6, -ns.layout.HELP_GAP_DEFAULT)
     frame.idStatus:SetPoint("RIGHT", frame, "RIGHT", -ns.layout.PANEL_LEFT_MARGIN, 0)
     frame.idStatus:SetText("")
     frame.deleteHint:ClearAllPoints()
-    frame.deleteHint:SetPoint("TOPLEFT", frame.idBox, "BOTTOMLEFT", -6, -ns.layout.HELP_GAP_DEFAULT)
+    frame.deleteHint:SetPoint("TOPLEFT", frame.idStatus, "BOTTOMLEFT", 0, -ns.layout.HELP_GAP_DEFAULT)
     frame.deleteHint:SetPoint("RIGHT", frame, "RIGHT", -ns.layout.PANEL_LEFT_MARGIN, 0)
 
     -- Track the last id we've attempted to resolve so a single failed lookup only retries once
