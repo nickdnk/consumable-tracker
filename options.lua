@@ -1094,7 +1094,9 @@ local function buildProfilesPanel()
         local p = ConsumableTrackerAddon.db.profile
         local count = #p.profiles
         local canDelete = count > 1
-        listHeader:SetText(string.format(L.OPT_PROFILES_FOR, UnitName("player") or "?", count))
+        listHeader:SetText(
+            string.format(L.OPT_PROFILES_FOR, ns.ColorCurrentPlayerName(UnitName("player") or "?"), count)
+        )
         scrollChild:SetHeight(math.max(1, count * (PROFILES_ROW_H + PROFILES_ROW_GAP)))
         for index, entry in ipairs(p.profiles) do
             buildProfileRow(scrollChild, index, entry, count, canDelete, entry.id == p.active, rebuild)

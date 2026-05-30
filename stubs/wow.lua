@@ -373,6 +373,9 @@ function GetClassInfo(classID)
     return nil
 end
 
+---@type table<string,{r:number,g:number,b:number}>
+RAID_CLASS_COLORS = {}
+
 UIParent = nil
 ---@type GameTooltipFrame
 GameTooltip = nil

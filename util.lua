@@ -162,11 +162,34 @@ function ns.DisplayProfileName(profileName)
         return profileName
     end
     local id = tonumber(cId)
-    local localizedName = id and GetClassInfo and (GetClassInfo(id))
+    local localizedName, classFile
+    if id and GetClassInfo then
+        localizedName, classFile = GetClassInfo(id)
+    end
     if not localizedName then
         return profileName
     end
-    return string.format("%s - %s - %s", n, localizedName, r)
+    -- Color the localized class name in its class color so each row in the dropdown is
+    -- visually grouped by class. Character name + realm stay default to keep the table
+    -- readable against any backdrop.
+    local color = classFile and RAID_CLASS_COLORS and RAID_CLASS_COLORS[classFile]
+    local className = color and ns.utils.EncapsulateStringInColor(localizedName, color) or localizedName
+    return string.format("%s - %s - %s", n, className, r)
+end
+
+--- Wrap the current character's name in its class color. Used by the profile-list header.
+---@param name string
+---@return string
+function ns.ColorCurrentPlayerName(name)
+    local classFile
+    if UnitClass then
+        _, classFile = UnitClass("player")
+    end
+    local color = classFile and RAID_CLASS_COLORS and RAID_CLASS_COLORS[classFile]
+    if not color then
+        return name
+    end
+    return ns.utils.EncapsulateStringInColor(name, color)
 end
 
 -- Shared layout constants for native panels (options + row-edit modal). Single source so the
