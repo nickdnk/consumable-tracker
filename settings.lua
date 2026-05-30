@@ -136,10 +136,15 @@ function ConsumableTrackerAddon:OpenSettings()
         mainConfigPanel:SetScript("OnDragStart", mainConfigPanel.StartMoving)
         mainConfigPanel:SetScript("OnDragStop", mainConfigPanel.StopMovingOrSizing)
         mainConfigPanel:EnableKeyboard(true)
-        mainConfigPanel:SetScript("OnKeyDown", function(_, key)
+        mainConfigPanel:SetScript("OnKeyDown", function(self, key)
             if key == "ESCAPE" then
                 closeSettings(false)
+                return
             end
+            -- The editbox has its own focus + key handling; when it's focused the panel's
+            -- OnKeyDown doesn't fire. When it's NOT focused, propagate so action bars +
+            -- other game keybinds keep working while the modal is open.
+            self:SetPropagateKeyboardInput(true)
         end)
         mainConfigPanel.TitleText:SetText(L.MENU_ADVANCED)
         if mainConfigPanel.CloseButton then
