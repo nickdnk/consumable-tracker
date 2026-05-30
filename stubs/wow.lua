@@ -142,6 +142,7 @@
 ---@field SetShown fun(self:Texture, shown:boolean)
 ---@field SetTexCoord fun(self:Texture, left:number, right:number, top:number, bottom:number)
 ---@field SetBlendMode fun(self:Texture, mode:string)
+---@field SetVertexColor fun(self:Texture, r:number, g:number, b:number, a:number?)
 ---@field CreateAnimationGroup fun(self:Texture, name:string?, template:string?):AnimationGroup
 
 ---@class AnimationGroup

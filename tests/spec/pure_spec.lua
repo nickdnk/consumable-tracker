@@ -133,7 +133,7 @@ describe("Pure.DetermineIconForNonActiveSpell", function()
         }
         local icon, name, color, hasUseable = Pure.DetermineIconForNonActiveSpell(row)
         assert.equals(100, icon)
-        assert.equals("Greater Blessing of Kings", name)
+        assert.equals("Kings", name) -- row name wins; spell name no longer surfaced
         assert.same(WARNING, color)
         assert.is_true(hasUseable)
     end)

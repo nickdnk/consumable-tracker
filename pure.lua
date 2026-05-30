@@ -70,80 +70,63 @@ end
 function ns.Pure.DetermineIconForNonActiveSpell(resolvedRow)
     local warningColor = ns.utils.ActiveBarWarningColor
     local noItemColor = ns.utils.NoItemColor
-    ---@type integer,string,integer,Color
-    local icon, name, iconIfNoCount, textColor
 
-    local hasUseableSpell, itemCount, iconOfFirstUsableSpell = false, 0, nil
+    -- Name is always the user-configured row name (with the enchant-slot prefix if any).
+    -- Old logic synthesized a name from buff entries; that's legacy from before rows had a
+    -- required name field.
+    local name = resolvedRow.name
+    if resolvedRow.enchantSlot then
+        name = ns.utils.AddEnchantPrefix(resolvedRow.enchantSlot, name)
+    end
+
+    -- Pick an icon: first useable spell, else first item with stock, else first item at all
+    -- so the row always has something to render.
+    local hasUseableSpell, iconOfFirstUsableSpell = false, nil
+    local icon, iconIfNoCount
     for _, v in ipairs(resolvedRow.buffs) do
-        if v.item then
-            itemCount = itemCount + 1
-        end
         if not hasUseableSpell and v.spell and v.spell.isUseable then
             hasUseableSpell = true
             iconOfFirstUsableSpell = v.spell.icon
         end
-    end
-
-    if #resolvedRow.buffs > 1 and itemCount == 0 then
-        name = resolvedRow.name
-        icon = iconOfFirstUsableSpell or resolvedRow.buffs[1].spell.icon
-        -- textColor left nil so the unified block below applies the count/minimum rules
-        -- (e.g. ingredient-backed multi-spell rows go red at count 0).
-    else
-        for i, buff in ipairs(resolvedRow.buffs) do
-            if icon ~= nil then
-                break
-            end
-            if not buff.item then
-                icon = buff.spell.icon
-                name = buff.spell.name
-            elseif buff.isMultiItem then
-                for ii, item in ipairs(buff.item) do
+        if not icon then
+            if not v.item then
+                -- spell-only buff entry; defer to useable-spell icon below
+            elseif v.isMultiItem then
+                for _, item in ipairs(v.item) do
                     if item.count > 0 then
                         icon = item.icon
                         break
                     end
-                    if i == 1 and ii == 1 then
-                        iconIfNoCount = item.icon
-                    end
+                    iconIfNoCount = iconIfNoCount or item.icon
                 end
-            elseif buff.item.count > 0 then
-                icon = buff.item.icon
-            elseif i == 1 then
-                iconIfNoCount = buff.item.icon
+            elseif v.item.count > 0 then
+                icon = v.item.icon
+            else
+                iconIfNoCount = iconIfNoCount or v.item.icon
             end
         end
     end
+    -- Validator guarantees at least one buff entry with a spell, so buffs[1].spell.icon is
+    -- always available as the final fallback.
+    icon = icon or iconOfFirstUsableSpell or iconIfNoCount or resolvedRow.buffs[1].spell.icon
+    ---@cast icon integer
 
-    if not icon then
-        icon = iconIfNoCount
-        name = resolvedRow.name
-    end
-    if not name or (itemCount > 1 or (itemCount > 0 and hasUseableSpell)) then
-        name = resolvedRow.name
-    end
-    if not textColor then
-        local count = resolvedRow.totalItemCount
-        -- Priority order:
-        --  1. Tracked count of 0 → red. Wins over hasUseableSpell so an ingredient-backed
-        --     buff row with no reagents reads "out".
-        --  2. A `minimum` set and count >= minimum → green (stocked-up).
-        --  3. Useable spell or any tracked count > 0 → yellow (have something, possibly
-        --     under-minimum — under-minimum is a warning, not "out").
-        --  4. Otherwise red.
-        if count ~= nil and count == 0 then
-            textColor = noItemColor
-        elseif resolvedRow.minimum and count and count >= resolvedRow.minimum then
-            textColor = ns.utils.ActiveLabelColor
-        elseif hasUseableSpell or (count ~= nil and count > 0) then
-            textColor = warningColor
-        else
-            textColor = noItemColor
-        end
-    end
-
-    if resolvedRow.enchantSlot then
-        name = ns.utils.AddEnchantPrefix(resolvedRow.enchantSlot, name)
+    local count = resolvedRow.totalItemCount
+    local textColor
+    -- Priority order:
+    --  1. Tracked count of 0 → red. Wins over hasUseableSpell so ingredient-backed buff
+    --     rows with no reagents read "out".
+    --  2. count >= minimum → green (stocked-up).
+    --  3. Useable spell or any tracked count > 0 → yellow.
+    --  4. Otherwise red.
+    if count ~= nil and count == 0 then
+        textColor = noItemColor
+    elseif resolvedRow.minimum and count and count >= resolvedRow.minimum then
+        textColor = ns.utils.ActiveLabelColor
+    elseif hasUseableSpell or (count ~= nil and count > 0) then
+        textColor = warningColor
+    else
+        textColor = noItemColor
     end
 
     return icon, name, textColor, hasUseableSpell
