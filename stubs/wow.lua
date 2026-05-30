@@ -941,11 +941,20 @@ C_Container = {
 
 ---@class C_AddOns
 ---@field GetAddOnMetadata fun(addon:string, field:string):string?
+---@field IsAddOnLoaded fun(addon:string):boolean
 C_AddOns = {
     GetAddOnMetadata = function()
         return nil
     end,
+    IsAddOnLoaded = function()
+        return false
+    end,
 }
+
+---@type fun(addon:string):boolean
+IsAddOnLoaded = function()
+    return false
+end
 
 ---@class C_Engraving
 ---@field IsEngravingEnabled fun():boolean
