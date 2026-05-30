@@ -318,8 +318,6 @@ end
 ---@field state BarState
 ---@field index integer
 ---@field hoverFrame Frame
----@field rightAlign boolean
----@field showProtectionBar boolean
 ---@field selectionToggle SelectionToggle
 ---@field iconGlow Texture           @edit-mode only: pulsing border on the row icon
 ---@field iconGlowAnim AnimationGroup
@@ -387,9 +385,6 @@ local function setConstraintsForProtectionBar(wrapper, rightAlign, showProtectio
         wrapper.absorbBar:SetHeight(0)
         wrapper.absorbBar:Hide()
     end
-
-    wrapper.rightAlign = rightAlign
-    wrapper.showProtectionBar = showProtectionBar
 end
 
 -- Edit mode: master switch for the add/remove/reorder UI. Session-only (not persisted),
@@ -1024,15 +1019,14 @@ local function createBar(index)
         GameTooltip:Hide()
     end)
 
-    wrapper.rightAlign = rightAlign
     setConstraintsForProtectionBar(wrapper, rightAlign, false)
 
     return wrapper
 end
 
 -- Re-anchor every frame whose position depends on rightAlign. Cheap idempotent ClearAllPoints
--- + SetPoint; safe to call from updateBar even when nothing changed (we still gate on the
--- cached wrapper.rightAlign in updateBar to avoid the work).
+-- + SetPoint; called from updateBar on every load (caching the previous value here led to
+-- desync with setConstraintsForProtectionBar's own re-anchoring of bar/absorbBar).
 ---@param wrapper BuffBarWrapper
 ---@param rightAlign boolean
 local function reanchorForRightAlign(wrapper, rightAlign)
@@ -1088,7 +1082,6 @@ local function updateBar(wrapper, resolvedRow, barCount, rightAlign)
     -- to stay perfectly in sync with setConstraintsForProtectionBar's own re-anchoring.
     -- Sync mismatches stranded text + duration on the old side when rightAlign flipped.
     reanchorForRightAlign(wrapper, rightAlign)
-    wrapper.rightAlign = rightAlign
 
     local k = applyBarButtons(wrapper, resolvedRow)
 
@@ -1147,6 +1140,38 @@ local function setBuffContainerSize()
     else
         frames.headerRow:SetPoint("TOPLEFT", frames.mainConsumablesContainer, "TOPLEFT", 0, 0)
         frames.headerRow:SetPoint("TOPRIGHT", frames.mainConsumablesContainer, "TOPRIGHT", 0, 0)
+    end
+
+    -- Resize grabber goes on the corner opposite the header so it doesn't overlap the header
+    -- buttons (settings / minimize / edit). The grabber texture points bottom-right by
+    -- default; flip it vertically via SetTexCoord when it lives in the top corner so the
+    -- arrow visually points the right way.
+    frames.resizeButton:ClearAllPoints()
+    local resizeNormal = frames.resizeButton:GetNormalTexture()
+    local resizeHighlight = frames.resizeButton:GetHighlightTexture()
+    local resizePushed = frames.resizeButton:GetPushedTexture()
+    if bottomAnchor then
+        frames.resizeButton:SetPoint("TOPRIGHT", frames.mainConsumablesContainer, "TOPRIGHT", 2, 2)
+        if resizeNormal then
+            resizeNormal:SetTexCoord(0, 1, 1, 0)
+        end
+        if resizeHighlight then
+            resizeHighlight:SetTexCoord(0, 1, 1, 0)
+        end
+        if resizePushed then
+            resizePushed:SetTexCoord(0, 1, 1, 0)
+        end
+    else
+        frames.resizeButton:SetPoint("BOTTOMRIGHT", frames.mainConsumablesContainer, "BOTTOMRIGHT", 2, -2)
+        if resizeNormal then
+            resizeNormal:SetTexCoord(0, 1, 0, 1)
+        end
+        if resizeHighlight then
+            resizeHighlight:SetTexCoord(0, 1, 0, 1)
+        end
+        if resizePushed then
+            resizePushed:SetTexCoord(0, 1, 0, 1)
+        end
     end
 
     -- Drop zones sit on the opposite edge from the header so they extend the row stack rather
@@ -1664,7 +1689,9 @@ local function buildMainContainers()
 
     local resizeButton = CreateFrame("Button", nil, mainConsumablesContainer)
     resizeButton:SetSize(11, 11)
-    resizeButton:SetPoint("BOTTOMRIGHT", 2, -2)
+    -- Anchor is set by setBuffContainerSize per bottomAnchor (header-on-top puts the grabber
+    -- at BOTTOMRIGHT, header-on-bottom puts it at TOPRIGHT so it doesn't clash with the
+    -- header's options button).
     resizeButton:SetNormalTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Up")
     resizeButton:SetHighlightTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Highlight")
     resizeButton:SetPushedTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Down")
@@ -1978,8 +2005,23 @@ local function addProfileMenuButtons(level)
     UIDropDownMenu_AddButton(manage, level)
 end
 
+---@type Frame?
+local settingsMenuFrame
+
 function ConsumableTrackerAddon:ShowSettingsDropdownMenu()
-    local menuFrame = CreateFrame("Frame", nil, UIParent, "UIDropDownMenuTemplate")
+    -- Lazy singleton: keep one UIDropDownMenuTemplate frame around for the session. Bliz
+    -- Frames can't be freed, and the user clicks this dropdown repeatedly — recreating per
+    -- click would leak a frame each time.
+    if not settingsMenuFrame then
+        settingsMenuFrame = CreateFrame("Frame", nil, UIParent, "UIDropDownMenuTemplate")
+    end
+    local menuFrame = settingsMenuFrame
+    -- Clicking the gear icon while our dropdown is already open dismisses it instead of
+    -- re-opening on top of itself.
+    if UIDROPDOWNMENU_OPEN_MENU == menuFrame then
+        CloseDropDownMenus()
+        return
+    end
 
     ---@param _ any
     ---@param level integer
@@ -2010,8 +2052,7 @@ function ConsumableTrackerAddon:ShowSettingsDropdownMenu()
         settings.text = L.MENU_SETTINGS
         settings.func = function()
             ConsumableTrackerAddon:OpenBlizzardSettings()
-            menuFrame:ClearAllPoints()
-            menuFrame:SetParent(nil)
+            CloseDropDownMenus()
         end
         settings.notCheckable = true
         UIDropDownMenu_AddButton(settings, level)
@@ -2032,8 +2073,7 @@ function ConsumableTrackerAddon:ShowSettingsDropdownMenu()
         local conf = UIDropDownMenu_CreateInfo()
         conf.text = L.MENU_ADVANCED
         conf.func = function()
-            menuFrame:ClearAllPoints()
-            menuFrame:SetParent(nil)
+            CloseDropDownMenus()
             ConsumableTrackerAddon:OpenSettings()
         end
         conf.notCheckable = true

@@ -8,6 +8,7 @@
 ---@field editBox EditBox
 ---@field SetTextChangedHandler fun(callback: fun(text: string))
 ---@field KillTimer fun()
+---@field ResetForReuse fun(newText: string)  @reset editbox text + undo stack between opens
 
 ---@type string
 local _, ns = ...
@@ -77,6 +78,24 @@ function ns.CreateUndoEditBox(parent, topAnchor, bottomAnchor, initialText)
 
     local editBox = CreateFrame("EditBox", nil, scrollFrame, "BackdropTemplate")
     scrollContainer.editBox = editBox
+
+    ---@param newText string
+    function scrollContainer.ResetForReuse(newText)
+        scrollContainer.KillTimer()
+        scrollContainer.undoStack = {}
+        scrollContainer.isUndoing = false
+        scrollContainer.previousText = newText
+        scrollContainer.previousCursor = 0
+        scrollContainer.previousOffset = 0
+        editBox:SetText(newText)
+        editBox:ClearFocus()
+        editBox:SetCursorPosition(0)
+        -- Reset scroll after the editbox finishes laying out the new text (the EditBox's
+        -- content height isn't authoritative immediately after SetText).
+        C_Timer.After(0, function()
+            scrollFrame:SetVerticalScroll(0)
+        end)
+    end
     editBox:SetSize(scrollFrame:GetWidth(), scrollFrame:GetHeight())
     editBox:SetBackdrop({
         bgFile = "Interface\\Buttons\\WHITE8x8",

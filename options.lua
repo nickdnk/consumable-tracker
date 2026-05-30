@@ -694,30 +694,28 @@ local PROFILES_SPEC_DROPDOWN_W = 180
 -- instead of stretching across the whole panel.
 local PROFILES_LIST_W = 470
 
+---@class ProfileRowSlot
+---@field row Frame
+---@field selectBtn Button
+---@field nameBox EditBox
+---@field delBtn Button
+---@field upArrow Button
+---@field downArrow Button
+
+---One-time per pool slot: build the row's frames + child widgets. Anchors, text, enabled-
+---state, and OnClick handlers are all (re)applied by updateProfileRow each rebuild.
 ---@param scrollChild Frame
----@param index integer            @1-based position in the profile list (for vertical offset)
----@param entry CTProfileEntry
----@param count integer            @total number of profiles (drives delete-button enable state too)
----@param canDelete boolean
----@param isActive boolean
----@param rebuild fun()            @callback to re-render the list after a mutation
-local function buildProfileRow(scrollChild, index, entry, count, canDelete, isActive, rebuild)
+---@return ProfileRowSlot
+local function createProfileRowSlot(scrollChild)
     local row = CreateFrame("Frame", nil, scrollChild)
     row:SetSize(scrollChild:GetWidth(), PROFILES_ROW_H)
-    row:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", 0, -((index - 1) * (PROFILES_ROW_H + PROFILES_ROW_GAP)))
 
-    local id = entry.id
     local rx = 0
 
     local selectBtn = CreateFrame("Button", nil, row, "UIPanelButtonTemplate")
     selectBtn:SetSize(PROFILES_COL_SELECT_W, 22)
     selectBtn:SetPoint("LEFT", row, "LEFT", rx, 0)
     selectBtn:SetText(L.SELECT)
-    selectBtn:SetEnabled(not isActive)
-    selectBtn:SetScript("OnClick", function()
-        PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON)
-        ConsumableTrackerAddon:SetActiveConfig(id)
-    end)
     rx = rx + PROFILES_COL_SELECT_W + PROFILES_COL_GAP
 
     local nameBox = CreateFrame("EditBox", nil, row, "InputBoxTemplate")
@@ -725,12 +723,61 @@ local function buildProfileRow(scrollChild, index, entry, count, canDelete, isAc
     nameBox:SetPoint("LEFT", row, "LEFT", rx + 6, 0)
     nameBox:SetAutoFocus(false)
     nameBox:SetMaxLetters(64)
-    nameBox:SetText(entry.name)
-    nameBox:SetScript("OnEscapePressed", function(self)
+    rx = rx + PROFILES_COL_NAME_W + PROFILES_COL_GAP
+
+    local delBtn = CreateFrame("Button", nil, row, "UIPanelButtonTemplate")
+    delBtn:SetSize(PROFILES_COL_DELETE_W, 22)
+    delBtn:SetPoint("LEFT", row, "LEFT", rx, 0)
+    delBtn:SetText(DELETE)
+    rx = rx + PROFILES_COL_DELETE_W + PROFILES_COL_GAP
+
+    local function makeArrow(yOffset, texture)
+        local btn = CreateFrame("Button", nil, row)
+        btn:SetSize(16, 12)
+        btn:SetPoint("LEFT", row, "LEFT", rx, yOffset)
+        btn:SetNormalTexture(texture)
+        btn:SetHighlightTexture(texture)
+        btn:GetHighlightTexture():SetBlendMode("ADD")
+        return btn
+    end
+    local upArrow = makeArrow(6, "Interface\\ChatFrame\\UI-ChatIcon-ScrollUp-Up")
+    local downArrow = makeArrow(-6, "Interface\\ChatFrame\\UI-ChatIcon-ScrollDown-Up")
+
+    return {
+        row = row,
+        selectBtn = selectBtn,
+        nameBox = nameBox,
+        delBtn = delBtn,
+        upArrow = upArrow,
+        downArrow = downArrow,
+    }
+end
+
+---@param slot ProfileRowSlot
+---@param index integer
+---@param entry CTProfileEntry
+---@param count integer
+---@param canDelete boolean
+---@param isActive boolean
+---@param rebuild fun()
+local function updateProfileRow(slot, index, entry, count, canDelete, isActive, rebuild)
+    local id = entry.id
+    local parent = slot.row:GetParent()
+    slot.row:ClearAllPoints()
+    slot.row:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, -((index - 1) * (PROFILES_ROW_H + PROFILES_ROW_GAP)))
+
+    slot.selectBtn:SetEnabled(not isActive)
+    slot.selectBtn:SetScript("OnClick", function()
+        PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON)
+        ConsumableTrackerAddon:SetActiveConfig(id)
+    end)
+
+    slot.nameBox:SetText(entry.name)
+    slot.nameBox:SetScript("OnEscapePressed", function(self)
         self:SetText(entry.name)
         self:ClearFocus()
     end)
-    nameBox:SetScript("OnEnterPressed", function(self)
+    slot.nameBox:SetScript("OnEnterPressed", function(self)
         local v = self:GetText()
         v = v and v:gsub("^%s+", ""):gsub("%s+$", "") or ""
         if v ~= "" and v ~= entry.name then
@@ -739,27 +786,15 @@ local function buildProfileRow(scrollChild, index, entry, count, canDelete, isAc
         end
         self:ClearFocus()
     end)
-    rx = rx + PROFILES_COL_NAME_W + PROFILES_COL_GAP
 
-    local delBtn = CreateFrame("Button", nil, row, "UIPanelButtonTemplate")
-    delBtn:SetSize(PROFILES_COL_DELETE_W, 22)
-    delBtn:SetPoint("LEFT", row, "LEFT", rx, 0)
-    delBtn:SetText(DELETE)
-    delBtn:SetEnabled(canDelete)
-    delBtn:SetScript("OnClick", function()
+    slot.delBtn:SetEnabled(canDelete)
+    slot.delBtn:SetScript("OnClick", function()
         PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON)
         ConsumableTrackerAddon:DeleteConfig(id)
         rebuild()
     end)
-    rx = rx + PROFILES_COL_DELETE_W + PROFILES_COL_GAP
 
-    local function makeArrow(yOffset, texture, enabled, delta)
-        local btn = CreateFrame("Button", nil, row)
-        btn:SetSize(16, 12)
-        btn:SetPoint("LEFT", row, "LEFT", rx, yOffset)
-        btn:SetNormalTexture(texture)
-        btn:SetHighlightTexture(texture)
-        btn:GetHighlightTexture():SetBlendMode("ADD")
+    local function applyArrow(btn, enabled, delta)
         btn:GetNormalTexture():SetDesaturated(not enabled)
         btn:SetEnabled(enabled)
         if enabled then
@@ -768,10 +803,14 @@ local function buildProfileRow(scrollChild, index, entry, count, canDelete, isAc
                 ConsumableTrackerAddon:MoveConfig(id, delta)
                 rebuild()
             end)
+        else
+            btn:SetScript("OnClick", nil)
         end
     end
-    makeArrow(6, "Interface\\ChatFrame\\UI-ChatIcon-ScrollUp-Up", index > 1, -1)
-    makeArrow(-6, "Interface\\ChatFrame\\UI-ChatIcon-ScrollDown-Up", index < count, 1)
+    applyArrow(slot.upArrow, index > 1, -1)
+    applyArrow(slot.downArrow, index < count, 1)
+
+    slot.row:Show()
 end
 
 ---@return CTOptionsPanel
@@ -1087,12 +1126,10 @@ local function buildProfilesPanel()
         scrollChild:SetWidth(w)
     end)
 
+    ---@type ProfileRowSlot[]
+    local rowPool = {}
+
     function rebuild()
-        for _, child in ipairs({ scrollChild:GetChildren() }) do
-            child:Hide()
-            child:SetParent(nil)
-            child:ClearAllPoints()
-        end
         local p = ConsumableTrackerAddon.db.profile
         local count = #p.profiles
         local canDelete = count > 1
@@ -1101,7 +1138,15 @@ local function buildProfilesPanel()
         )
         scrollChild:SetHeight(math.max(1, count * (PROFILES_ROW_H + PROFILES_ROW_GAP)))
         for index, entry in ipairs(p.profiles) do
-            buildProfileRow(scrollChild, index, entry, count, canDelete, entry.id == p.active, rebuild)
+            local slot = rowPool[index]
+            if not slot then
+                slot = createProfileRowSlot(scrollChild)
+                rowPool[index] = slot
+            end
+            updateProfileRow(slot, index, entry, count, canDelete, entry.id == p.active, rebuild)
+        end
+        for i = count + 1, #rowPool do
+            rowPool[i].row:Hide()
         end
 
         local available = ns.isDualSpecAvailable()

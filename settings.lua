@@ -64,7 +64,7 @@ end
 
 ---@param save boolean
 local function closeSettings(save)
-    if not mainConfigPanel then
+    if not mainConfigPanel or not mainConfigPanel:IsShown() then
         return
     end
 
@@ -88,17 +88,12 @@ local function closeSettings(save)
     mainConfigPanel.undoEditBox:KillTimer()
     mainConfigPanel:Hide()
 
-    for _, child in pairs({ mainConfigPanel:GetChildren() }) do
-        child:Hide()
-        child:SetParent(nil)
-    end
-
-    mainConfigPanel, rowsToLoad, configurationToSave, isWaiting = nil, nil, nil, false
+    rowsToLoad, configurationToSave, isWaiting = nil, nil, false
 end
 
 ---@return boolean
 function ConsumableTrackerAddon:IsConfigOpen()
-    return mainConfigPanel ~= nil
+    return mainConfigPanel ~= nil and mainConfigPanel:IsShown()
 end
 
 -- Close both config surfaces (advanced editor + the Bliz Settings panel) when combat starts.
@@ -112,8 +107,11 @@ function ConsumableTrackerAddon:CloseConfigForCombat()
     self:CloseRowEditDialog()
 end
 
+---@type fun(text:string)?  @cached per-open validation kickoff, lives across Show/Hide cycles
+local checkConfigCallback
+
 function ConsumableTrackerAddon:OpenSettings()
-    if mainConfigPanel then
+    if mainConfigPanel and mainConfigPanel:IsShown() then
         closeSettings(false)
         return
     end
@@ -122,137 +120,140 @@ function ConsumableTrackerAddon:OpenSettings()
         ConsumableTrackerAddon:ToggleEditMode()
     end
 
-    mainConfigPanel = CreateFrame("Frame", "ConsumableTrackerAdvancedConfig", UIParent, "BasicFrameTemplateWithInset")
-    ns.applySkin(mainConfigPanel, { "HandleFrame" })
-    mainConfigPanel:SetSize(600, 620)
-    mainConfigPanel:SetPoint("CENTER")
-    mainConfigPanel:SetFrameStrata("DIALOG")
-    mainConfigPanel:SetToplevel(true)
-    mainConfigPanel:SetMovable(true)
-    mainConfigPanel:EnableMouse(true)
-    mainConfigPanel:RegisterForDrag("LeftButton")
-    mainConfigPanel:SetClampedToScreen(true)
-    mainConfigPanel:SetScript("OnDragStart", mainConfigPanel.StartMoving)
-    mainConfigPanel:SetScript("OnDragStop", mainConfigPanel.StopMovingOrSizing)
-    mainConfigPanel:EnableKeyboard(true)
-    mainConfigPanel:SetScript("OnKeyDown", function(s, key)
-        if key == "ESCAPE" then
-            closeSettings(false)
-            if not InCombatLockdown() then
-                s:SetPropagateKeyboardInput(false)
+    if not mainConfigPanel then
+        -- One-time build. Bliz Frames can't be freed; reuse across Open/Close cycles.
+        mainConfigPanel =
+            CreateFrame("Frame", "ConsumableTrackerAdvancedConfig", UIParent, "BasicFrameTemplateWithInset")
+        ns.applySkin(mainConfigPanel, { "HandleFrame" })
+        mainConfigPanel:SetSize(600, 620)
+        mainConfigPanel:SetPoint("CENTER")
+        mainConfigPanel:SetFrameStrata("DIALOG")
+        mainConfigPanel:SetToplevel(true)
+        mainConfigPanel:SetMovable(true)
+        mainConfigPanel:EnableMouse(true)
+        mainConfigPanel:RegisterForDrag("LeftButton")
+        mainConfigPanel:SetClampedToScreen(true)
+        mainConfigPanel:SetScript("OnDragStart", mainConfigPanel.StartMoving)
+        mainConfigPanel:SetScript("OnDragStop", mainConfigPanel.StopMovingOrSizing)
+        mainConfigPanel:EnableKeyboard(true)
+        mainConfigPanel:SetScript("OnKeyDown", function(s, key)
+            if key == "ESCAPE" then
+                closeSettings(false)
+                if not InCombatLockdown() then
+                    s:SetPropagateKeyboardInput(false)
+                end
+            else
+                if not InCombatLockdown() then
+                    s:SetPropagateKeyboardInput(true)
+                end
             end
-        else
-            if not InCombatLockdown() then
-                s:SetPropagateKeyboardInput(true)
+        end)
+        mainConfigPanel.TitleText:SetText(L.MENU_ADVANCED)
+        if mainConfigPanel.CloseButton then
+            mainConfigPanel.CloseButton:SetScript("OnClick", function()
+                closeSettings(false)
+            end)
+        end
+
+        -- Muted helper text below the title strip explaining what this modal is for. Left
+        -- edge shifts in by 20px (CreateUndoEditBox's internal indent) so it lines up with
+        -- the editor's text start instead of the modal's left edge.
+        local helperText = mainConfigPanel:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
+        helperText:SetPoint("TOPLEFT", mainConfigPanel, "TOPLEFT", 28, -32)
+        helperText:SetPoint("RIGHT", mainConfigPanel, "RIGHT", -16, 0)
+        helperText:SetJustifyH("LEFT")
+        helperText:SetJustifyV("TOP")
+        helperText:SetText(L.CFG_ADV_DESC)
+
+        local topAnchor = CreateFrame("Frame", nil, mainConfigPanel)
+        topAnchor:SetPoint("TOP", helperText, "BOTTOM", 0, 12)
+        topAnchor:SetPoint("LEFT", mainConfigPanel, "LEFT", 0, 0)
+        topAnchor:SetPoint("RIGHT", mainConfigPanel, "RIGHT", 0, 0)
+        topAnchor:SetHeight(1)
+
+        local scrollContainer = ns.CreateUndoEditBox(
+            mainConfigPanel,
+            topAnchor,
+            mainConfigPanel,
+            utils.PrettyPrintTable(ns.getTrackedBuffs() or {})
+        )
+        ns.applySkin(scrollContainer, { "HandleEditBox", "HandleFrame" })
+        mainConfigPanel.undoEditBox = scrollContainer
+
+        local footer = CreateFrame("Frame", nil, mainConfigPanel)
+        footer:SetPoint("TOPLEFT", scrollContainer, "BOTTOMLEFT", 0, -6)
+        footer:SetPoint("RIGHT", scrollContainer, "RIGHT", 0, 0)
+        footer:SetPoint("BOTTOM", mainConfigPanel, "BOTTOM", 0, 14)
+
+        local saveBtn = CreateFrame("Button", nil, footer, "UIPanelButtonTemplate")
+        saveBtn:SetSize(80, 22)
+        saveBtn:SetText(L.BTN_SAVE)
+        saveBtn:SetPoint("BOTTOMRIGHT", footer, "BOTTOMRIGHT", 0, 0)
+        saveBtn:SetEnabled(false)
+        saveBtn:SetScript("OnClick", function()
+            closeSettings(true)
+        end)
+        ns.applySkin(saveBtn, { "HandleButton" })
+
+        local resultText = footer:CreateFontString(nil, "OVERLAY")
+        resultText:SetFont(utils.NotoSans, 9, "")
+        resultText:SetPoint("TOPLEFT", footer, "TOPLEFT", 3, 0)
+        resultText:SetPoint("BOTTOMRIGHT", saveBtn, "BOTTOMLEFT", -10)
+        resultText:SetText("")
+        resultText:SetJustifyH("LEFT")
+        resultText:SetJustifyV("TOP")
+        resultText:SetMaxLines(3)
+
+        mainConfigPanel.saveButton = saveBtn
+        mainConfigPanel.resultText = resultText
+
+        checkConfigCallback = function(text)
+            isWaiting = false
+            local loadedObject, error = utils.ParseLuaInput(text)
+            if error or not loadedObject then
+                resultText:SetText(error or L.CFG_PARSE_ERR)
+                resultText:SetTextColor(1, 0, 0)
+            else
+                checkConfiguration(loadedObject, true)
             end
         end
-    end)
-    mainConfigPanel.TitleText:SetText(L.MENU_ADVANCED)
-    -- Built-in close button on the template just Hide()s; route it through closeSettings so the
-    -- session state (debounce timer, pending text, etc.) tears down properly.
-    if mainConfigPanel.CloseButton then
-        mainConfigPanel.CloseButton:SetScript("OnClick", function()
-            closeSettings(false)
+
+        scrollContainer.SetTextChangedHandler(function(text)
+            if not isWaiting then
+                isWaiting = true
+                resultText:SetText(L.CFG_WAITING)
+                resultText:SetTextColor(0.7, 0.7, 0.7)
+                saveBtn:SetEnabled(false)
+            end
+
+            if debounceTimer then
+                debounceTimer:Cancel()
+            end
+
+            debounceTimer = C_Timer.NewTimer(1.5, function()
+                checkConfigCallback(text)
+            end)
+        end)
+
+        mainConfigPanel:SetScript("OnMouseDown", function()
+            scrollContainer.editBox:ClearFocus()
         end)
     end
 
-    -- Muted helper text below the title strip explaining what this modal is for. Left edge
-    -- shifts in by 20px (CreateUndoEditBox's internal indent) so it lines up with the editor's
-    -- text start instead of the modal's left edge.
-    local helperText = mainConfigPanel:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
-    helperText:SetPoint("TOPLEFT", mainConfigPanel, "TOPLEFT", 28, -32)
-    helperText:SetPoint("RIGHT", mainConfigPanel, "RIGHT", -16, 0)
-    helperText:SetJustifyH("LEFT")
-    helperText:SetJustifyV("TOP")
-    helperText:SetText(L.CFG_ADV_DESC)
-
-    -- Invisible top anchor: TOP follows the helper text (12px buffer cancels CreateUndoEditBox's
-    -- internal -18 to land the editor ~6px below the help line); LEFT/RIGHT pin to the modal so
-    -- the helper text's own left shift doesn't bleed into the editor's position.
-    local topAnchor = CreateFrame("Frame", nil, mainConfigPanel)
-    topAnchor:SetPoint("TOP", helperText, "BOTTOM", 0, 12)
-    topAnchor:SetPoint("LEFT", mainConfigPanel, "LEFT", 0, 0)
-    topAnchor:SetPoint("RIGHT", mainConfigPanel, "RIGHT", 0, 0)
-    topAnchor:SetHeight(1)
-
-    local scrollContainer = ns.CreateUndoEditBox(
-        mainConfigPanel,
-        topAnchor,
-        mainConfigPanel,
-        utils.PrettyPrintTable(ns.getTrackedBuffs() or {})
-    )
-    ns.applySkin(scrollContainer, { "HandleEditBox", "HandleFrame" })
-
-    mainConfigPanel.undoEditBox = scrollContainer
-
-    local footer = CreateFrame("Frame", nil, mainConfigPanel)
-    footer:SetPoint("TOPLEFT", scrollContainer, "BOTTOMLEFT", 0, -6)
-    footer:SetPoint("RIGHT", scrollContainer, "RIGHT", 0, 0)
-    footer:SetPoint("BOTTOM", mainConfigPanel, "BOTTOM", 0, 14)
-
-    local saveBtn = CreateFrame("Button", nil, footer, "UIPanelButtonTemplate")
-    saveBtn:SetSize(80, 22)
-    saveBtn:SetText(L.BTN_SAVE)
-    saveBtn:SetPoint("BOTTOMRIGHT", footer, "BOTTOMRIGHT", 0, 0)
-    saveBtn:SetEnabled(false)
-    saveBtn:SetScript("OnClick", function()
-        closeSettings(true)
-    end)
-    ns.applySkin(saveBtn, { "HandleButton" })
-
-    local resultText = footer:CreateFontString(nil, "OVERLAY")
-    resultText:SetFont(utils.NotoSans, 9, "")
-    resultText:SetPoint("TOPLEFT", footer, "TOPLEFT", 3, 0)
-    resultText:SetPoint("BOTTOMRIGHT", saveBtn, "BOTTOMLEFT", -10)
-    resultText:SetText("")
-    resultText:SetJustifyH("LEFT")
-    resultText:SetJustifyV("TOP")
-    resultText:SetMaxLines(3)
-
-    mainConfigPanel.saveButton = saveBtn
-    mainConfigPanel.resultText = resultText
-
-    --- @param text string
-    local function checkConfigCallback(text)
-        isWaiting = false
-        local loadedObject, error = utils.ParseLuaInput(text)
-        if error or not loadedObject then
-            resultText:SetText(error or L.CFG_PARSE_ERR)
-            resultText:SetTextColor(1, 0, 0)
-        else
-            checkConfiguration(loadedObject, true)
-        end
+    -- Per-open: reset editbox content to the latest tracked buffs, clear undo history, kick
+    -- off validation, and show the panel.
+    isWaiting = false
+    configurationToSave, rowsToLoad = nil, nil
+    if mainConfigPanel.resultText then
+        mainConfigPanel.resultText:SetText("")
     end
-
-    scrollContainer.SetTextChangedHandler(function(text)
-        if not isWaiting then
-            isWaiting = true
-            resultText:SetText(L.CFG_WAITING)
-            resultText:SetTextColor(0.7, 0.7, 0.7)
-            saveBtn:SetEnabled(false)
-        end
-
-        if debounceTimer then
-            debounceTimer:Cancel()
-        end
-
-        debounceTimer = C_Timer.NewTimer(1.5, function()
-            checkConfigCallback(text)
-        end)
-    end)
-
-    mainConfigPanel:SetScript("OnMouseDown", function()
-        scrollContainer.editBox:ClearFocus()
-    end)
-
-    checkConfigCallback(scrollContainer.editBox:GetText())
-
-    --[[if ElvUI then
-    local E = unpack(ElvUI)
-    local S = E:GetModule("Skins")
-    S:HandleFrame(mainConfigPanel)
-    --S:HandleButton(saveBtn)
-   -- S:HandleButton(closeBtn)
-   -- S:HandleButton(settingsBtn)
-  end]]
+    if mainConfigPanel.saveButton then
+        mainConfigPanel.saveButton:SetEnabled(false)
+    end
+    local newText = utils.PrettyPrintTable(ns.getTrackedBuffs() or {})
+    mainConfigPanel.undoEditBox.ResetForReuse(newText)
+    if checkConfigCallback then
+        checkConfigCallback(newText)
+    end
+    mainConfigPanel:Show()
 end

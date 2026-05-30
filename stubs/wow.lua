@@ -82,8 +82,11 @@
 ---@field GetText fun(self:Button):string
 ---@field SetHighlightTexture fun(self:Button, tex:string|Texture)
 ---@field ClearHighlightTexture fun(self:Button)
+---@field GetHighlightTexture fun(self:Button):Texture?
 ---@field SetNormalTexture fun(self:Button, tex:string|Texture)
----@field GetNormalTexture fun(self:Button):Texture
+---@field GetNormalTexture fun(self:Button):Texture?
+---@field SetPushedTexture fun(self:Button, tex:string|Texture)
+---@field GetPushedTexture fun(self:Button):Texture?
 ---@field SetEnabled fun(self:Button, enabled:boolean)
 ---@field RegisterForClicks fun(self:Button, ...)
 
@@ -666,6 +669,8 @@ function CloseDropDownMenus() end
 
 ---@type any
 UIDROPDOWNMENU_MENU_VALUE = nil
+---@type Frame?
+UIDROPDOWNMENU_OPEN_MENU = nil
 
 ---@param frame Frame
 ---@param width number
