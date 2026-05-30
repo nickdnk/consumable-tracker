@@ -140,7 +140,7 @@ L.CFG_UNKNOWN_ERR = "Unknown error"
 L.CFG_VALID_ONE = "Configuration is valid. Tracking %d buff."
 L.CFG_VALID_MANY = "Configuration is valid. Tracking %d buffs."
 L.CFG_ADV_DESC =
-    "You can manually edit the current profile's configuration. This is for advanced users and is typically not required for basic use."
+    "Raw editor for the active profile. Useful for advanced tweaks or for sharing — paste another player's profile here to import it."
 
 -- ===== Options panel =====
 L.OPT_GENERAL = "General"

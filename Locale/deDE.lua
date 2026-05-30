@@ -135,7 +135,7 @@ L.CFG_UNKNOWN_ERR = "Unbekannter Fehler"
 L.CFG_VALID_ONE = "Konfiguration ist gültig. Verfolge %d Buff."
 L.CFG_VALID_MANY = "Konfiguration ist gültig. Verfolge %d Buffs."
 L.CFG_ADV_DESC =
-    "Du kannst die Konfiguration des aktiven Profils manuell bearbeiten. Dies ist für fortgeschrittene Nutzer und für den normalen Gebrauch in der Regel nicht erforderlich."
+    "Roh-Editor für das aktive Profil. Nützlich für fortgeschrittene Anpassungen oder zum Teilen — füge hier das Profil eines anderen Spielers ein, um es zu importieren."
 
 L.OPT_GENERAL = "Allgemein"
 L.VAL_PROTMODE_AUTO = "Automatisch"

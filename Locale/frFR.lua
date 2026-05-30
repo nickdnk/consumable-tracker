@@ -131,7 +131,7 @@ L.CFG_UNKNOWN_ERR = "Erreur inconnue"
 L.CFG_VALID_ONE = "Configuration valide. %d buff suivi."
 L.CFG_VALID_MANY = "Configuration valide. %d buffs suivis."
 L.CFG_ADV_DESC =
-    "Vous pouvez modifier manuellement la configuration du profil actif. Réservé aux utilisateurs avancés, ce n'est généralement pas nécessaire pour un usage de base."
+    "Éditeur brut du profil actif. Utile pour des ajustements avancés ou le partage — collez ici le profil d'un autre joueur pour l'importer."
 
 L.OPT_GENERAL = "Général"
 L.VAL_PROTMODE_AUTO = "Automatique"
