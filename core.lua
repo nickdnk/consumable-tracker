@@ -1008,7 +1008,11 @@ local function setBuffContainerSize()
             frames.mainConsumablesContainer:SetHeight(frames.headerRow:GetHeight())
         end
         frames.buffContainer:SetClipsChildren(false)
-        frames.resizeButton:Show()
+        if ConsumableTrackerConfiguration.lockTracker then
+            frames.resizeButton:Hide()
+        else
+            frames.resizeButton:Show()
+        end
     end
     ConsumableTrackerAddon.addonState.requiresFrameUpdates = false
 end
@@ -1747,6 +1751,19 @@ function ConsumableTrackerAddon:ShowSettingsDropdownMenu()
         end
         settings.notCheckable = true
         UIDropDownMenu_AddButton(settings, level)
+
+        -- Quick lock toggle — mirrors the options-panel `lockTracker` checkbox so users can
+        -- flip it without opening the settings panel. Hides the resize grabber too.
+        local lock = UIDropDownMenu_CreateInfo()
+        lock.text = L.OPT_LOCK_NAME
+        lock.checked = ConsumableTrackerConfiguration.lockTracker == true
+        lock.keepShownOnClick = true
+        lock.isNotRadio = true
+        lock.func = function(self)
+            ConsumableTrackerConfiguration.lockTracker = self.checked and true or false
+            setBuffContainerSize()
+        end
+        UIDropDownMenu_AddButton(lock, level)
 
         local conf = UIDropDownMenu_CreateInfo()
         conf.text = L.MENU_ADVANCED
