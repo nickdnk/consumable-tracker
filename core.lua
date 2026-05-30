@@ -104,49 +104,24 @@ local function getGroupType()
     return ns.Pure.GetGroupType(IsInRaid(), IsInGroup())
 end
 
+-- Row wrappers are pooled by index across the entire session. Each pool slot is created
+-- once and reused for whichever resolvedRow ends up at that index after a config reload.
+-- The pool survives resetState; the addonState.bars field aliases this table so existing
+-- iteration code keeps working unchanged. WoW Frames can't be freed, so reusing them is
+-- the only way to avoid leaking on every config edit.
+---@type BuffBarWrapper[]
+local rowPool = {}
+
 function ConsumableTrackerAddon:resetState()
     if ConsumableTrackerAddon.addonState then
         local s = ConsumableTrackerAddon.addonState
-        -- Clean up existing bars, if any.
+        -- Stop per-bar tickers + pulse animation but keep the frames alive in the pool.
         for _, b in pairs(s.bars) do
-            for _, btn in pairs(b.itemContainer.buttons) do
-                btn:Hide()
-                btn:ClearAllPoints()
-                btn:SetParent(nil)
-            end
-
             b.bar:SetScript("OnUpdate", nil)
-            b.bar:Hide()
-            b.bar:ClearAllPoints()
-            b.bar:SetParent(nil)
-
-            b.selectionToggle:Hide()
-            b.selectionToggle:ClearAllPoints()
-            b.selectionToggle:SetParent(nil)
-
-            if b.iconGlow then
-                if b.iconGlowAnim then
-                    b.iconGlowAnim:Stop()
-                end
-                b.iconGlow:Hide()
-                b.iconGlow:ClearAllPoints()
+            if b.iconGlowAnim then
+                b.iconGlowAnim:Stop()
             end
-
-            b.absorbBar:Hide()
-            b.absorbBar:ClearAllPoints()
-            b.absorbBar:SetParent(nil)
-
-            b.itemContainer:Hide()
-            b.itemContainer:ClearAllPoints()
-            b.itemContainer:SetParent(nil)
-
-            b.hoverFrame:Hide()
-            b.hoverFrame:ClearAllPoints()
-            b.hoverFrame:SetParent(nil)
-
             b:Hide()
-            b:ClearAllPoints()
-            b:SetParent(nil)
         end
 
         if s.countDebounce then
@@ -170,7 +145,7 @@ function ConsumableTrackerAddon:resetState()
         requiresFrameUpdates = false,
         requiresVisibilityUpdate = false,
         auraInstances = {},
-        bars = {},
+        bars = rowPool,
         spellIdToResolvedBuff = {},
         enchantIdIdToResolvedBuff = {
             [utils.ENCHANT_SLOT_MAINHAND] = {},
@@ -345,11 +320,18 @@ end
 ---@field hoverFrame Frame
 ---@field rightAlign boolean
 ---@field showProtectionBar boolean
----@field selectionToggle Button
+---@field selectionToggle SelectionToggle
 ---@field iconGlow Texture           @edit-mode only: pulsing border on the row icon
 ---@field iconGlowAnim AnimationGroup
 ---@field iconHolder Frame
 ---@field hoverTint Texture           @edit-mode only: white wash on the bar to signal "clickable row"
+---@field activeRow ResolvedRow       @live row data set by updateBar; used by button closures
+---@field lastBarCount integer?       @last barCount we baked into the secure _onenter/_onleave snippets
+
+---@class SelectionToggle : Button
+---@field slash Texture               @"off" overlay; visibility flipped by SetSlashShown
+---@field isOn boolean                @latest value handed in by updateBar; read by the tooltip handler
+---@field setSlashShown fun(self:SelectionToggle, on:boolean)
 
 ---@class BuffStatusBar : StatusBar
 ---@field text FontString
@@ -360,9 +342,11 @@ end
 ---@field countString FontString?
 ---@field icon Texture
 ---@field cooldown Cooldown
+---@field EnableHighlight fun(self:BarButton)
 
 ---@class ItemContainer : Frame
----@field buttons BarButton[]
+---@field buttons table<integer, BarButton>  @current-load lookup keyed by itemID/spellID; rebuilt per updateBar
+---@field btnPool BarButton[]                @sub-pool of buttons indexed by slot; reused across loads
 
 local function determineVisibility()
     local visible = ns.Pure.ShouldBeVisible(
@@ -381,10 +365,6 @@ end
 ---@param rightAlign boolean
 ---@param showProtectionBar boolean
 local function setConstraintsForProtectionBar(wrapper, rightAlign, showProtectionBar)
-    if ns.Pure.ShouldSkipConstraintUpdate(wrapper, rightAlign, showProtectionBar) then
-        return
-    end
-
     wrapper.bar:ClearAllPoints()
     wrapper.absorbBar:ClearAllPoints()
 
@@ -473,51 +453,295 @@ local function styleDropZone(frame, labelText, color, hoverText)
 end
 
 -- Drag-to-reorder state. The source index is the row currently being dragged (nil between
--- drags). The ghost frame is created fresh on drag start and torn down on stop, so nothing
--- lingers between drags.
+-- drags). The ghost frame is lazy-created on first drag and reused; we only hide/show + swap
+-- the icon texture between drags so we don't churn frames on every reorder.
 ---@type integer?
 local rowDragSrcIndex
 ---@type Frame?
 local rowDragGhost
+---@type Texture?
+local rowDragGhostTex
 
-local function destroyRowDragGhost()
+local function hideRowDragGhost()
+    if rowDragGhost then
+        rowDragGhost:Hide()
+    end
+end
+
+local function showRowDragGhost(iconTex)
     if not rowDragGhost then
-        return
+        local ghost = CreateFrame("Frame", nil, UIParent)
+        ghost:SetFrameStrata("TOOLTIP")
+        ghost:SetSize(32, 32)
+        local tex = ghost:CreateTexture(nil, "ARTWORK")
+        tex:SetAllPoints(true)
+        tex:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+        tex:SetVertexColor(0.8, 0.8, 0.8, 0.75)
+        ghost:SetScript("OnUpdate", function(self)
+            local x, y = GetCursorPosition()
+            local scale = UIParent:GetEffectiveScale()
+            self:ClearAllPoints()
+            self:SetPoint("CENTER", UIParent, "BOTTOMLEFT", x / scale, y / scale)
+        end)
+        rowDragGhost = ghost
+        rowDragGhostTex = tex
     end
-    rowDragGhost:Hide()
-    rowDragGhost:SetScript("OnUpdate", nil)
-    rowDragGhost:SetParent(nil)
-    rowDragGhost = nil
+    if iconTex and rowDragGhostTex then
+        rowDragGhostTex:SetTexture(iconTex)
+    end
+    rowDragGhost:Show()
 end
 
-local function createRowDragGhost(iconTex)
-    destroyRowDragGhost()
-    local ghost = CreateFrame("Frame", nil, UIParent)
-    ghost:SetFrameStrata("TOOLTIP")
-    ghost:SetSize(32, 32)
-    local tex = ghost:CreateTexture(nil, "ARTWORK")
-    tex:SetAllPoints(true)
-    tex:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-    tex:SetVertexColor(0.8, 0.8, 0.8, 0.75)
-    if iconTex then
-        tex:SetTexture(iconTex)
+-- Module-scope button helpers. These take `wrapper` as a leading param and read live
+-- per-load state from `wrapper.activeRow` (the ResolvedRow set by updateBar). The wrapper
+-- + pool slot index are stable across config reloads, so any closure that captures the
+-- wrapper or its index keeps working when the pool reuses a slot for a different row.
+
+---@param wrapper BuffBarWrapper
+---@param idx integer
+---@return BarButton
+local function createBtnPoolSlot(wrapper, idx)
+    ---@class BarButton
+    ---@field editBlocker Frame
+    ---@field wrapper BuffBarWrapper
+    local parent = wrapper.iconHolder
+    local btn = CreateFrame("Button", nil, parent, "SecureActionButtonTemplate")
+    btn.wrapper = wrapper
+    local itemSize = ConsumableTrackerConfiguration.itemIconSize
+    btn:SetSize(itemSize, itemSize)
+    local yOffset = math.floor((idx - 1) / 3) * itemSize
+    local xOffset = ((idx - 1) % 3) * itemSize
+    btn:SetPoint("TOPLEFT", parent, "TOPLEFT", xOffset, -yOffset)
+    btn:EnableMouse(true)
+    -- Left-down uses the item/spell (secure type1); right-up is for shift+right removal.
+    btn:RegisterForClicks("LeftButtonDown", "RightButtonUp")
+    btn:SetFrameStrata("HIGH")
+
+    btn.cooldown = CreateFrame("Cooldown", nil, btn, "CooldownFrameTemplate")
+    btn.cooldown:SetAllPoints()
+
+    function btn:EnableHighlight()
+        btn:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square")
     end
-    ghost:SetScript("OnUpdate", function(self)
-        local x, y = GetCursorPosition()
-        local scale = UIParent:GetEffectiveScale()
-        self:ClearAllPoints()
-        self:SetPoint("CENTER", UIParent, "BOTTOMLEFT", x / scale, y / scale)
+
+    local i = btn:CreateTexture(nil, "ARTWORK")
+    i:SetAllPoints()
+    btn.icon = i
+
+    local countText = btn:CreateFontString(nil, "OVERLAY")
+    countText:SetFont(utils.NotoSans, 11, "OUTLINE")
+    countText:SetPoint("BOTTOMRIGHT", -3, 2)
+    countText:SetJustifyH("RIGHT")
+    countText:SetShadowOffset(-1, -1)
+    countText:SetShadowColor(0, 0, 0, 1)
+    countText:Hide()
+    btn.countString = countText
+
+    -- Edit-mode click blocker: a mouse-grabbing overlay shown in edit mode so the secure
+    -- button underneath can't be triggered while editing. Non-secure, so it's safe to
+    -- show/hide in combat (unlike changing the button's secure attributes). Left-click on
+    -- the blocker opens the row's edit modal — gives the foldout icons the same edit
+    -- affordance as the row icon itself. Wrapper's pool index is stable across loads.
+    local blocker = CreateFrame("Frame", nil, btn)
+    blocker:SetAllPoints(btn)
+    blocker:SetFrameStrata("HIGH")
+    blocker:EnableMouse(true)
+    blocker:Hide()
+    blocker:SetScript("OnMouseUp", function(_, button)
+        if button == "LeftButton" and editModeActive then
+            ConsumableTrackerAddon:ShowRowEditDialog(wrapper.index)
+        end
     end)
-    rowDragGhost = ghost
+    btn.editBlocker = blocker
+
+    return btn
 end
 
----Creates a new bar frame.
----@param index integer The row index
+-- A plain left-click on a non-clickable row prints the disabled notice. Hooked (not set) so
+-- the secure use action on clickable buttons still runs. Hooked only once per pool slot;
+-- the handler reads live activeRow/index off the wrapper, so it stays correct across reloads.
+---@param btn BarButton
+local function attachButtonClicks(btn)
+    btn:HookScript("OnClick", function(self, button)
+        if button == "LeftButton" then
+            local wrapper = self.wrapper
+            local row = wrapper.activeRow
+            if row and not row.clickable then
+                ConsumableTrackerAddon:Print(
+                    string.format(L.MSG_CLICKABLE_DISABLED, row.name or tostring(wrapper.index))
+                )
+            end
+        end
+    end)
+end
+
+---@param btn BarButton
+---@param idx integer
+---@param item ResolvedItem
+---@param enchantSlot 16|17|nil
+---@param clickable boolean
+local function applyItemBtn(btn, idx, item, enchantSlot, clickable)
+    -- Reposition for this slot (idx may shift between loads even for the same pool entry).
+    local itemSize = ConsumableTrackerConfiguration.itemIconSize
+    btn:SetSize(itemSize, itemSize)
+    btn:ClearAllPoints()
+    local yOffset = math.floor((idx - 1) / 3) * itemSize
+    local xOffset = ((idx - 1) % 3) * itemSize
+    btn:SetPoint("TOPLEFT", btn.wrapper.iconHolder, "TOPLEFT", xOffset, -yOffset)
+
+    -- Wipe secure attrs from any previous use of this pool slot, then re-apply.
+    btn:SetAttribute("type1", nil)
+    btn:SetAttribute("macrotext", nil)
+    btn:SetAttribute("spell", nil)
+    btn:SetAttribute("item", nil)
+
+    if clickable then
+        btn:SetAttribute("type1", "macro")
+        local macro = "/use item:" .. item.itemID
+        if enchantSlot ~= nil then
+            macro = macro .. "\n/use " .. enchantSlot
+        end
+        btn:SetAttribute("macrotext", macro)
+    end
+    btn:SetAttribute("item", item.itemID) -- used to fetch cooldown for item, not for using it!
+
+    btn.icon:SetTexture(item.icon)
+    btn.icon:SetDesaturated(false)
+    btn.countString:SetText(tostring(item.count or 0))
+    btn.countString:Show()
+
+    btn:ClearHighlightTexture()
+
+    local itemID = item.itemID
+    btn:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_TOPLEFT")
+        GameTooltip:SetItemByID(itemID)
+        GameTooltip:Show()
+    end)
+    btn:SetScript("OnLeave", function()
+        GameTooltip:Hide()
+    end)
+end
+
+---@param btn BarButton
+---@param idx integer
+---@param spell ResolvedSpell
+---@param clickable boolean
+local function applySpellBtn(btn, idx, spell, clickable)
+    local itemSize = ConsumableTrackerConfiguration.itemIconSize
+    btn:SetSize(itemSize, itemSize)
+    btn:ClearAllPoints()
+    local yOffset = math.floor((idx - 1) / 3) * itemSize
+    local xOffset = ((idx - 1) % 3) * itemSize
+    btn:SetPoint("TOPLEFT", btn.wrapper.iconHolder, "TOPLEFT", xOffset, -yOffset)
+
+    btn:SetAttribute("type1", nil)
+    btn:SetAttribute("macrotext", nil)
+    btn:SetAttribute("spell", nil)
+    btn:SetAttribute("item", nil)
+
+    if clickable then
+        btn:SetAttribute("type1", "spell")
+        btn:SetAttribute("spell", spell.knownById and spell.spellID or spell.name)
+    end
+
+    btn.icon:SetTexture(spell.icon)
+    btn.icon:SetDesaturated(false)
+    btn.countString:Hide()
+    btn:EnableHighlight()
+
+    local spellID = spell.spellID
+    btn:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_TOPLEFT")
+        GameTooltip:SetSpellByID(spellID)
+        GameTooltip:Show()
+    end)
+    btn:SetScript("OnLeave", function()
+        GameTooltip:Hide()
+    end)
+end
+
+-- Per-load button rebuild. Walks the row's buffs in the same order as before, reusing
+-- pool slots from wrapper.itemContainer.btnPool and creating new ones lazily.
+---@param wrapper BuffBarWrapper
 ---@param resolvedRow ResolvedRow
----@param barCount integer
----@param rightAlign boolean
+---@return integer btnCount  @number of slots actually populated
+local function applyBarButtons(wrapper, resolvedRow)
+    local itemContainer = wrapper.itemContainer
+    local btnPool = itemContainer.btnPool
+    -- Per-load lookup is rebuilt from scratch; reuse the existing table so any held
+    -- references stay valid (e.g. inside refreshEditMode iteration).
+    local buttonsLookup = itemContainer.buttons
+    for k in pairs(buttonsLookup) do
+        buttonsLookup[k] = nil
+    end
+
+    local k = 0
+    for _, buff in ipairs(resolvedRow.buffs) do
+        if buff.item ~= nil then
+            if buff.isMultiItem then
+                ---@cast buff ResolvedBuff
+                for _, item in ipairs(buff.item) do
+                    k = k + 1
+                    local btn = btnPool[k]
+                    if not btn then
+                        btn = createBtnPoolSlot(wrapper, k)
+                        attachButtonClicks(btn)
+                        btnPool[k] = btn
+                    end
+                    applyItemBtn(btn, k, item, resolvedRow.enchantSlot or item.equipmentSlot, resolvedRow.clickable)
+                    buttonsLookup[item.itemID] = btn
+                    btn:Show()
+                end
+            else
+                k = k + 1
+                local btn = btnPool[k]
+                if not btn then
+                    btn = createBtnPoolSlot(wrapper, k)
+                    attachButtonClicks(btn)
+                    btnPool[k] = btn
+                end
+                ---@cast buff ResolvedBuff
+                local item = buff.item
+                ---@cast item ResolvedItem
+                applyItemBtn(btn, k, item, resolvedRow.enchantSlot or item.equipmentSlot, resolvedRow.clickable)
+                buttonsLookup[item.itemID] = btn
+                btn:Show()
+            end
+        elseif buff.spell and buff.spell.isUseable then
+            k = k + 1
+            local btn = btnPool[k]
+            if not btn then
+                btn = createBtnPoolSlot(wrapper, k)
+                attachButtonClicks(btn)
+                btnPool[k] = btn
+            end
+            applySpellBtn(btn, k, buff.spell, resolvedRow.clickable)
+            buttonsLookup[buff.spell.spellID] = btn
+            btn:Show()
+        end
+    end
+
+    -- Hide leftover pool slots from larger previous loads. They keep their frames + secure
+    -- attrs (wiped on next reuse), so future loads don't leak.
+    for i = k + 1, #btnPool do
+        local btn = btnPool[i]
+        btn:Hide()
+        btn:ClearHighlightTexture()
+        btn:SetScript("OnEnter", nil)
+        btn:SetScript("OnLeave", nil)
+    end
+
+    return k
+end
+
+---One-time creation of a pool slot wrapper. Builds every persistent frame + texture that
+---a row uses; per-load mutation lives in updateBar. Initial right-align-dependent anchors
+---use the current config as a default, and updateBar re-anchors when rightAlign flips.
+---@param index integer The pool slot index (also the row index it's used for at any load)
 ---@return BuffBarWrapper
-local function createBar(index, resolvedRow, barCount, rightAlign)
+local function createBar(index)
+    local rightAlign = ConsumableTrackerConfiguration.rightAlign
     ---@type BuffBarWrapper
     local wrapper = CreateFrame("Frame", nil, ConsumableTrackerAddon.frames.buffContainer)
     wrapper.index = index
@@ -601,61 +825,49 @@ local function createBar(index, resolvedRow, barCount, rightAlign)
     wrapper.absorbBar.durationText:SetJustifyH("RIGHT")
     wrapper.absorbBar.durationText:SetTextColor(1, 1, 1, 1)
 
-    -- Edit-mode per-row toggle buttons. State is shown by swapping between two distinct
-    -- textures, with a red slash overlaid when off. Tooltip shows a colored state label.
-    ---@param iconOffset number    distance from the bar's far edge
-    ---@param baseTexture string    the icon shown in both states
-    ---@param preamble string       static description line(s) shown above the status
-    ---@param onLabel string        colored status label when on
-    ---@param offLabel string       colored status label when off
-    ---@param isOn boolean          state (rebuilt on every toggle, so always current)
-    ---@param onClick fun()
-    ---@return Button
-    local function createStateToggle(iconOffset, baseTexture, preamble, onLabel, offLabel, isOn, onClick)
-        local btn = CreateFrame("Button", nil, wrapper)
-        btn:SetSize(ConsumableTrackerConfiguration.rowSize - 1, ConsumableTrackerConfiguration.rowSize - 1)
-        -- Toggle sits on the same side as the fold-out (left when !rightAlign, right when
-        -- rightAlign). The fold-out is disabled in edit mode (see hoverFrame mouse-enable), so
-        -- the two never compete for clicks.
-        if rightAlign then
-            btn:SetPoint("LEFT", wrapper, "RIGHT", iconOffset, 0)
-        else
-            btn:SetPoint("RIGHT", wrapper, "LEFT", -iconOffset, 0)
-        end
-        local tex = btn:CreateTexture(nil, "ARTWORK")
-        tex:SetAllPoints()
-        tex:SetTexture(baseTexture)
-        if not isOn then
-            local slash = btn:CreateTexture(nil, "OVERLAY")
-            slash:SetAllPoints()
-            slash:SetTexture(ICON_SLASH)
-        end
-        btn:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square")
-        btn:SetScript("OnClick", onClick)
-        btn:SetScript("OnEnter", function()
-            GameTooltip:SetOwner(btn, "ANCHOR_RIGHT")
-            GameTooltip:SetText(preamble, 1, 1, 1, 1, true)
-            GameTooltip:AddLine(isOn and onLabel or offLabel)
-            GameTooltip:Show()
-        end)
-        btn:SetScript("OnLeave", GameTooltip_Hide)
-        btn:Hide()
-        return btn
-    end
-
-    -- Visibility (looking glass, slashed when hidden): sits outermost, past the reorder arrows.
+    -- Edit-mode visibility toggle. Created once with the slash overlay always present (Hide
+    -- when on, Show when off). updateBar flips the visual + tooltip state via setSlashShown
+    -- + isOn. The OnClick captures the stable pool-slot index.
     local toggleOffset = 3 + ConsumableTrackerConfiguration.rowSize / 2 + 3
-    wrapper.selectionToggle = createStateToggle(
-        toggleOffset,
-        ICON_VISIBILITY,
-        L.VISIBILITY_TOGGLE_DESC,
-        utils.EncapsulateStringInColor(L.STATE_VISIBLE, utils.ActiveLabelColor),
-        utils.EncapsulateStringInColor(L.STATE_HIDDEN, TOGGLE_GREY),
-        resolvedRow.isSelected,
-        function()
-            ConsumableTrackerAddon:ToggleRowHidden(index)
+    ---@type SelectionToggle
+    local toggle = CreateFrame("Button", nil, wrapper)
+    toggle:SetSize(ConsumableTrackerConfiguration.rowSize - 1, ConsumableTrackerConfiguration.rowSize - 1)
+    if rightAlign then
+        toggle:SetPoint("LEFT", wrapper, "RIGHT", toggleOffset, 0)
+    else
+        toggle:SetPoint("RIGHT", wrapper, "LEFT", -toggleOffset, 0)
+    end
+    local toggleBaseTex = toggle:CreateTexture(nil, "ARTWORK")
+    toggleBaseTex:SetAllPoints()
+    toggleBaseTex:SetTexture(ICON_VISIBILITY)
+    local toggleSlash = toggle:CreateTexture(nil, "OVERLAY")
+    toggleSlash:SetAllPoints()
+    toggleSlash:SetTexture(ICON_SLASH)
+    toggleSlash:Hide()
+    toggle.slash = toggleSlash
+    toggle.isOn = true
+    function toggle:setSlashShown(on)
+        if on then
+            self.slash:Show()
+        else
+            self.slash:Hide()
         end
-    )
+    end
+    toggle:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square")
+    toggle:SetScript("OnClick", function()
+        ConsumableTrackerAddon:ToggleRowHidden(wrapper.index)
+    end)
+    toggle:SetScript("OnEnter", function()
+        GameTooltip:SetOwner(toggle, "ANCHOR_RIGHT")
+        GameTooltip:SetText(L.VISIBILITY_TOGGLE_DESC, 1, 1, 1, 1, true)
+        local label = toggle.isOn and utils.EncapsulateStringInColor(L.STATE_VISIBLE, utils.ActiveLabelColor)
+            or utils.EncapsulateStringInColor(L.STATE_HIDDEN, TOGGLE_GREY)
+        GameTooltip:AddLine(label)
+        GameTooltip:Show()
+    end)
+    toggle:SetScript("OnLeave", GameTooltip_Hide)
+    toggle:Hide()
+    wrapper.selectionToggle = toggle
 
     -- Per-row edit affordance: a pulsing glow texture (same SpellActivationOverlay style as the
     -- global edit-mode button) shown only in edit mode. The click handler lives on hoverFrame
@@ -685,136 +897,6 @@ local function createBar(index, resolvedRow, barCount, rightAlign)
         wrapper.iconGlowAnim = anim
     end
 
-    ---@param idx integer
-    ---@param parent Frame
-    ---@param icon integer
-    ---@return BarButton
-    local function createBtn(idx, parent, icon)
-        ---@class BarButton
-        ---@field editBlocker Frame
-        local btn = CreateFrame("Button", nil, parent, "SecureActionButtonTemplate")
-        local itemSize = ConsumableTrackerConfiguration.itemIconSize
-        btn:SetSize(itemSize, itemSize)
-        local yOffset = math.floor((idx - 1) / 3) * itemSize
-        local xOffset = ((idx - 1) % 3) * itemSize
-        btn:SetPoint("TOPLEFT", parent, "TOPLEFT", xOffset, -yOffset)
-        btn:EnableMouse(true)
-        -- Left-down uses the item/spell (secure type1); right-up is for shift+right removal.
-        btn:RegisterForClicks("LeftButtonDown", "RightButtonUp")
-        btn:SetFrameStrata("HIGH")
-
-        btn.cooldown = CreateFrame("Cooldown", nil, btn, "CooldownFrameTemplate")
-        btn.cooldown:SetAllPoints()
-
-        function btn:EnableHighlight()
-            btn:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square")
-        end
-
-        local i = btn:CreateTexture(nil, "ARTWORK")
-        i:SetAllPoints()
-        i:SetTexture(icon)
-
-        btn.icon = i
-
-        -- Edit-mode click blocker: a mouse-grabbing overlay shown in edit mode so the secure
-        -- button underneath can't be triggered while editing. Non-secure, so it's safe to
-        -- show/hide in combat (unlike changing the button's secure attributes). Left-click on
-        -- the blocker opens the row's edit modal — gives the foldout icons the same edit
-        -- affordance as the row icon itself.
-        local blocker = CreateFrame("Frame", nil, btn)
-        blocker:SetAllPoints(btn)
-        blocker:SetFrameStrata("HIGH")
-        blocker:EnableMouse(true)
-        blocker:Hide()
-        blocker:SetScript("OnMouseUp", function(_, button)
-            if button == "LeftButton" and editModeActive then
-                ConsumableTrackerAddon:ShowRowEditDialog(index)
-            end
-        end)
-        btn.editBlocker = blocker
-
-        return btn
-    end
-
-    -- A plain left-click on a non-clickable row prints the disabled notice. Hooked (not set) so
-    -- the secure use action on clickable buttons still runs.
-    ---@param btn BarButton
-    local function attachButtonClicks(btn)
-        btn:HookScript("OnClick", function(_, button)
-            if button == "LeftButton" and not resolvedRow.clickable then
-                ConsumableTrackerAddon:Print(
-                    string.format(L.MSG_CLICKABLE_DISABLED, resolvedRow.name or tostring(index))
-                )
-            end
-        end)
-    end
-
-    ---@param idx integer
-    ---@param parent Frame
-    ---@param item ResolvedItem
-    ---@param enchantSlot 16|17|nil
-    ---@return BarButton
-    local function createItemBtn(idx, parent, item, enchantSlot)
-        local btn = createBtn(idx, parent, item.icon)
-
-        if resolvedRow.clickable then
-            btn:SetAttribute("type1", "macro")
-            local macro = "/use item:" .. item.itemID
-            if enchantSlot ~= nil then
-                macro = macro .. "\n/use " .. enchantSlot
-            end
-            btn:SetAttribute("macrotext", macro)
-        end
-        attachButtonClicks(btn)
-        btn:SetAttribute("item", item.itemID) -- used to fetch cooldown for item, not for using it!
-
-        btn:SetScript("OnEnter", function(self)
-            GameTooltip:SetOwner(self, "ANCHOR_TOPLEFT")
-            GameTooltip:SetItemByID(item.itemID)
-            GameTooltip:Show()
-        end)
-        btn:SetScript("OnLeave", function()
-            GameTooltip:Hide()
-        end)
-
-        local countText = btn:CreateFontString(nil, "OVERLAY")
-        countText:SetFont(utils.NotoSans, 11, "OUTLINE")
-        countText:SetPoint("BOTTOMRIGHT", -3, 2)
-        countText:SetText(tostring(item.count))
-        countText:SetJustifyH("RIGHT")
-        countText:SetShadowOffset(-1, -1)
-        countText:SetShadowColor(0, 0, 0, 1)
-
-        btn.countString = countText
-
-        return btn
-    end
-
-    ---@param idx integer
-    ---@param parent Frame
-    ---@param spell ResolvedSpell
-    ---@return BarButton
-    local function createSpellBtn(idx, parent, spell)
-        local btn = createBtn(idx, parent, spell.icon)
-        if resolvedRow.clickable then
-            btn:SetAttribute("type1", "spell")
-            btn:SetAttribute("spell", spell.knownById and spell.spellID or spell.name)
-        end
-        attachButtonClicks(btn)
-        btn:EnableHighlight()
-        btn:SetScript("OnEnter", function(self)
-            GameTooltip:SetOwner(self, "ANCHOR_TOPLEFT")
-            GameTooltip:SetSpellByID(spell.spellID)
-            GameTooltip:Show()
-        end)
-        btn:SetScript("OnLeave", function()
-            GameTooltip:Hide()
-        end)
-        return btn
-    end
-
-    local iconSize = ConsumableTrackerConfiguration.itemIconSize
-
     -- Fold-out: a transparent secure frame that drives show/hide + auto-hide. It is sized to
     -- span BOTH the icon holder and the per-row drop zone, so its own rect (and thus the
     -- secure 0.3s auto-hide) covers the drop zone — hovering the zone no longer collapses it.
@@ -828,6 +910,7 @@ local function createBar(index, resolvedRow, barCount, rightAlign)
     end
     itemContainer:SetAttribute("foldout", false)
     itemContainer.buttons = {}
+    itemContainer.btnPool = {}
     itemContainer:Hide()
     itemContainer:SetAttribute(
         "_onattributechanged",
@@ -860,28 +943,9 @@ local function createBar(index, resolvedRow, barCount, rightAlign)
     containerBg:SetAllPoints()
     containerBg:SetColorTexture(0, 0, 0, 0.5)
 
-    local btnIndex = 1
-    for _, buff in ipairs(resolvedRow.buffs) do
-        if buff.item ~= nil then
-            if buff.isMultiItem then
-                for _, item in ipairs(buff.item) do
-                    itemContainer.buttons[item.itemID] =
-                        createItemBtn(btnIndex, iconHolder, item, resolvedRow.enchantSlot or item.equipmentSlot)
-                    btnIndex = btnIndex + 1
-                end
-            else
-                itemContainer.buttons[buff.item.itemID] =
-                    createItemBtn(btnIndex, iconHolder, buff.item, resolvedRow.enchantSlot or buff.item.equipmentSlot)
-                btnIndex = btnIndex + 1
-            end
-        elseif buff.spell.isUseable then
-            itemContainer.buttons[buff.spell.spellID] = createSpellBtn(btnIndex, iconHolder, buff.spell)
-            btnIndex = btnIndex + 1
-        end
-    end
-
     local hoverFrame = CreateFrame("Frame", nil, wrapper, "SecureHandlerEnterLeaveTemplate")
-    -- Cover the icon, but add 5 poins of protusion on the left side to bridge the gap to the item container
+    -- Cover the icon, but add 5 points of protrusion on the bar-side to bridge the gap to the
+    -- item container. Initial anchor uses the current config's rightAlign; updateBar flips it.
     if rightAlign then
         hoverFrame:SetPoint("RIGHT", wrapper, "RIGHT", 5, 0)
     else
@@ -889,16 +953,14 @@ local function createBar(index, resolvedRow, barCount, rightAlign)
     end
     hoverFrame:SetSize(ConsumableTrackerConfiguration.rowSize + 5, ConsumableTrackerConfiguration.rowSize)
     hoverFrame:EnableMouse(true)
-
-    -- used outside to create all the itemrefs after all bars have been created
     wrapper.hoverFrame = hoverFrame
 
     local function rowClick(_, button)
         if button == "RightButton" and IsShiftKeyDown() then
-            ConsumableTrackerAddon:RemoveTrackedRow(index)
+            ConsumableTrackerAddon:RemoveTrackedRow(wrapper.index)
         elseif editModeActive and (button == "LeftButton" or button == "RightButton") then
             PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON)
-            ConsumableTrackerAddon:ShowRowEditDialog(index)
+            ConsumableTrackerAddon:ShowRowEditDialog(wrapper.index)
         end
     end
     wrapper.bar:SetScript("OnMouseUp", rowClick)
@@ -922,45 +984,18 @@ local function createBar(index, resolvedRow, barCount, rightAlign)
         end
         rowDragSrcIndex = wrapper.index
         local iconTex = wrapper.bar.texture and wrapper.bar.texture:GetTexture()
-        createRowDragGhost(iconTex)
+        showRowDragGhost(iconTex)
     end)
-    wrapper.bar:SetScript("OnDragStop", destroyRowDragGhost)
+    wrapper.bar:SetScript("OnDragStop", hideRowDragGhost)
     wrapper.bar:SetScript("OnReceiveDrag", function()
         local src = rowDragSrcIndex
         rowDragSrcIndex = nil
-        destroyRowDragGhost()
+        hideRowDragGhost()
         if not editModeActive or not src or src == wrapper.index then
             return
         end
         ConsumableTrackerAddon:SwapRows(src, wrapper.index)
     end)
-
-    -- Icon grid size. Zero when the row has no usable buttons (e.g. spells you can't cast); in
-    -- edit mode such a row still gets a fold-out holding just the drop zone (see refreshEditMode),
-    -- so you can still drop more onto it.
-    local gridWidth = min(btnIndex - 1, 3) * iconSize
-    local gridHeight = math.ceil((btnIndex - 1) / 3) * iconSize
-    iconHolder:SetSize(gridWidth, gridHeight)
-    itemContainer:SetSize(gridWidth, gridHeight) -- base (icon-only) size; refreshEditMode adjusts
-
-    -- Wire hover open/close for every row. We can't loop inside the secure template, so emit
-    -- one line per row. In edit mode the fold-out is suppressed (reorder arrows + hidden toggle
-    -- share that side); the ctEditMode attribute is updated by setBuffContainerSize.
-    local showActions = "if self:GetAttribute('ctEditMode') == 'true' then return end;"
-    for i = 1, barCount do
-        showActions = showActions
-            .. string.format("self:GetFrameRef('row_%d'):SetAttribute('foldout', %s);", i, tostring(i == index))
-    end
-    hoverFrame:SetAttribute("_onenter", showActions)
-    -- Hide on leave unless the mouse is still over the container, which spans the icons AND the
-    -- drop zone, so hovering the zone keeps it open.
-    hoverFrame:SetAttribute(
-        "_onleave",
-        string.format(
-            "local ic = self:GetFrameRef('row_%d');if ic:IsUnderMouse(true) then return end;ic:SetAttribute('foldout', false)",
-            index
-        )
-    )
 
     -- init bar state
     wrapper.state = {
@@ -989,9 +1024,109 @@ local function createBar(index, resolvedRow, barCount, rightAlign)
         GameTooltip:Hide()
     end)
 
+    wrapper.rightAlign = rightAlign
     setConstraintsForProtectionBar(wrapper, rightAlign, false)
 
     return wrapper
+end
+
+-- Re-anchor every frame whose position depends on rightAlign. Cheap idempotent ClearAllPoints
+-- + SetPoint; safe to call from updateBar even when nothing changed (we still gate on the
+-- cached wrapper.rightAlign in updateBar to avoid the work).
+---@param wrapper BuffBarWrapper
+---@param rightAlign boolean
+local function reanchorForRightAlign(wrapper, rightAlign)
+    wrapper.bar.texture:ClearAllPoints()
+    if rightAlign then
+        wrapper.bar.texture:SetPoint("RIGHT", wrapper, "RIGHT")
+    else
+        wrapper.bar.texture:SetPoint("LEFT", wrapper, "LEFT")
+    end
+
+    local toggleOffset = 3 + ConsumableTrackerConfiguration.rowSize / 2 + 3
+    wrapper.selectionToggle:ClearAllPoints()
+    if rightAlign then
+        wrapper.selectionToggle:SetPoint("LEFT", wrapper, "RIGHT", toggleOffset, 0)
+    else
+        wrapper.selectionToggle:SetPoint("RIGHT", wrapper, "LEFT", -toggleOffset, 0)
+    end
+
+    wrapper.itemContainer:ClearAllPoints()
+    if rightAlign then
+        wrapper.itemContainer:SetPoint("LEFT", wrapper, "RIGHT", 3, 0)
+    else
+        wrapper.itemContainer:SetPoint("RIGHT", wrapper, "LEFT", -3, 0)
+    end
+
+    wrapper.iconHolder:ClearAllPoints()
+    if rightAlign then
+        wrapper.iconHolder:SetPoint("TOPLEFT", wrapper.itemContainer, "TOPLEFT")
+    else
+        wrapper.iconHolder:SetPoint("TOPRIGHT", wrapper.itemContainer, "TOPRIGHT")
+    end
+
+    wrapper.hoverFrame:ClearAllPoints()
+    if rightAlign then
+        wrapper.hoverFrame:SetPoint("RIGHT", wrapper, "RIGHT", 5, 0)
+    else
+        wrapper.hoverFrame:SetPoint("LEFT", wrapper, "LEFT", -5, 0)
+    end
+end
+
+---Apply per-load row state to a pooled wrapper. Rebuilds buttons, re-anchors when
+---rightAlign flipped, re-emits the hoverFrame secure snippets when barCount changed,
+---and updates the visibility toggle's slash + tooltip state. Assumed to run out of
+---combat (LoadConfiguration defers via init when in lockdown).
+---@param wrapper BuffBarWrapper
+---@param resolvedRow ResolvedRow
+---@param barCount integer
+---@param rightAlign boolean
+local function updateBar(wrapper, resolvedRow, barCount, rightAlign)
+    wrapper.activeRow = resolvedRow
+
+    -- Always re-anchor: SetPoint/ClearAllPoints are cheap, and any cache gating here has
+    -- to stay perfectly in sync with setConstraintsForProtectionBar's own re-anchoring.
+    -- Sync mismatches stranded text + duration on the old side when rightAlign flipped.
+    reanchorForRightAlign(wrapper, rightAlign)
+    wrapper.rightAlign = rightAlign
+
+    local k = applyBarButtons(wrapper, resolvedRow)
+
+    -- Icon grid size. Zero when the row has no usable buttons (e.g. spells you can't cast); in
+    -- edit mode such a row still gets a fold-out holding just the drop zone (see refreshEditMode),
+    -- so you can still drop more onto it.
+    local iconSize = ConsumableTrackerConfiguration.itemIconSize
+    local gridWidth = math.min(k, 3) * iconSize
+    local gridHeight = math.ceil(k / 3) * iconSize
+    wrapper.iconHolder:SetSize(gridWidth, gridHeight)
+    wrapper.itemContainer:SetSize(gridWidth, gridHeight) -- base (icon-only) size; refreshEditMode adjusts
+
+    -- Re-emit the secure hover snippets when barCount changes (rows added/removed across
+    -- reloads). The index inside the row_%d lookups is wrapper.index, which is the pool slot
+    -- (== row index for the current load by virtue of how LoadConfiguration walks the pool).
+    if wrapper.lastBarCount ~= barCount then
+        local index = wrapper.index
+        local showActions = "if self:GetAttribute('ctEditMode') == 'true' then return end;"
+        for i = 1, barCount do
+            showActions = showActions
+                .. string.format("self:GetFrameRef('row_%d'):SetAttribute('foldout', %s);", i, tostring(i == index))
+        end
+        wrapper.hoverFrame:SetAttribute("_onenter", showActions)
+        wrapper.hoverFrame:SetAttribute(
+            "_onleave",
+            string.format(
+                "local ic = self:GetFrameRef('row_%d');if ic:IsUnderMouse(true) then return end;ic:SetAttribute('foldout', false)",
+                index
+            )
+        )
+        wrapper.lastBarCount = barCount
+    end
+
+    -- Visibility toggle: slash visible when the row is NOT selected (hidden state).
+    wrapper.selectionToggle.isOn = resolvedRow.isSelected
+    wrapper.selectionToggle:setSlashShown(not resolvedRow.isSelected)
+
+    setConstraintsForProtectionBar(wrapper, rightAlign, false)
 end
 
 local function setBuffContainerSize()
@@ -2321,9 +2456,17 @@ function ConsumableTrackerAddon:LoadConfiguration(configuration)
     local state = ConsumableTrackerAddon.addonState
 
     state.resolvedConfiguration = configuration or existingConfig
+    local rowCount = #state.resolvedConfiguration
     for row, rowData in ipairs(state.resolvedConfiguration) do
-        local bar = createBar(row, rowData, #state.resolvedConfiguration, ConsumableTrackerConfiguration.rightAlign)
-        state.bars[row] = bar
+        local wrapper = rowPool[row]
+        if not wrapper then
+            wrapper = createBar(row)
+            rowPool[row] = wrapper
+        end
+        updateBar(wrapper, rowData, rowCount, ConsumableTrackerConfiguration.rightAlign)
+        wrapper:Show()
+        -- state.bars aliases rowPool, but keep the assignment explicit for clarity.
+        state.bars[row] = wrapper
         for _, v in ipairs(rowData.buffs) do
             if rowData.enchantSlot then
                 state.enchantIdIdToResolvedBuff[rowData.enchantSlot][v.enchant.id] = v
@@ -2333,10 +2476,24 @@ function ConsumableTrackerAddon:LoadConfiguration(configuration)
         end
     end
 
-    -- set all the frame references so each bar knows how to access others.
+    -- Hide any leftover pool slots from larger previous loads. Wipe their buttons lookup
+    -- so iteration code (cooldown polling, edit-mode blocker toggling) doesn't operate on
+    -- stale buttons that belonged to a different row at a previous load.
+    for i = rowCount + 1, #rowPool do
+        local orphan = rowPool[i]
+        orphan:Hide()
+        for k in pairs(orphan.itemContainer.buttons) do
+            orphan.itemContainer.buttons[k] = nil
+        end
+    end
+
+    -- set all the frame references so each bar knows how to access others, limited to the
+    -- live rows (pool slots beyond rowCount stay hidden and don't need cross-refs).
     -- This is used to hide item containers of other rows when hovering a row.
-    for _, parentBar in pairs(state.bars) do
-        for _, barToMap in pairs(state.bars) do
+    for i = 1, rowCount do
+        local parentBar = rowPool[i]
+        for j = 1, rowCount do
+            local barToMap = rowPool[j]
             parentBar.hoverFrame:SetFrameRef("row_" .. barToMap.index, barToMap.itemContainer)
         end
     end

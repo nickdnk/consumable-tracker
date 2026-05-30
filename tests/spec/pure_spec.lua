@@ -22,24 +22,6 @@ local WARNING = ns.utils.ActiveBarWarningColor
 local NO_ITEM = ns.utils.NoItemColor
 local GREEN = ns.utils.ActiveLabelColor
 
-describe("Pure.ShouldSkipConstraintUpdate", function()
-    it("false when wrapper has never been configured (nil fields)", function()
-        assert.is_false(Pure.ShouldSkipConstraintUpdate({}, true, true))
-        assert.is_false(Pure.ShouldSkipConstraintUpdate({ rightAlign = true }, true, true))
-        assert.is_false(Pure.ShouldSkipConstraintUpdate({ showProtectionBar = true }, true, true))
-    end)
-    it("true when both fields match", function()
-        assert.is_true(Pure.ShouldSkipConstraintUpdate({ rightAlign = true, showProtectionBar = false }, true, false))
-        assert.is_true(Pure.ShouldSkipConstraintUpdate({ rightAlign = false, showProtectionBar = true }, false, true))
-    end)
-    it("false when rightAlign differs", function()
-        assert.is_false(Pure.ShouldSkipConstraintUpdate({ rightAlign = true, showProtectionBar = true }, false, true))
-    end)
-    it("false when showProtectionBar differs", function()
-        assert.is_false(Pure.ShouldSkipConstraintUpdate({ rightAlign = true, showProtectionBar = true }, true, false))
-    end)
-end)
-
 describe("Pure.GetGroupType", function()
     it("returns 'raid' when in raid", function()
         assert.equals("raid", Pure.GetGroupType(true, true))

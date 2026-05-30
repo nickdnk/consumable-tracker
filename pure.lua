@@ -137,19 +137,6 @@ end
 ---@field shouldResetAbsorbed boolean
 ---@field absorbedAfter integer
 
----True if a wrapper's current rightAlign/showProtectionBar already match the
----requested values, so the constraint update can be skipped.
----@param wrapper BuffBarWrapper
----@param rightAlign boolean
----@param showProtectionBar boolean
----@return boolean
-function ns.Pure.ShouldSkipConstraintUpdate(wrapper, rightAlign, showProtectionBar)
-    if wrapper.rightAlign == nil or wrapper.showProtectionBar == nil then
-        return false
-    end
-    return rightAlign == wrapper.rightAlign and showProtectionBar == wrapper.showProtectionBar
-end
-
 ---@param resolvedRow ResolvedRow
 ---@param resolvedBuff ResolvedBuff
 ---@param auraData AuraData
