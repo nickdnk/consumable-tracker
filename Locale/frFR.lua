@@ -105,11 +105,7 @@ L.HELP_PROFILES = "Ouvrir le gestionnaire de profils."
 
 L.TOOLTIP_ITEM_ID = "ID d'objet : %d"
 L.TOOLTIP_SPELL_ID = "ID de sort : %d"
-
-L.MINIMAP_LEFT = "%s | Ouvrir l'éditeur de configuration avancé"
-L.MINIMAP_RIGHT = "%s | Ouvrir les réglages de l'addon"
-L.CLICK_LEFT = "Clic gauche"
-L.CLICK_RIGHT = "Clic droit"
+L.MINIMAP_OPEN_HINT = "Clic gauche pour ouvrir les options"
 
 L.ENCHANT_MH = "Enchantement main droite"
 L.ENCHANT_OH = "Enchantement main gauche"

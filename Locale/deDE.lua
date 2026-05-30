@@ -109,11 +109,7 @@ L.HELP_PROFILES = "Die Profilverwaltung öffnen."
 
 L.TOOLTIP_ITEM_ID = "Gegenstands-ID: %d"
 L.TOOLTIP_SPELL_ID = "Zauber-ID: %d"
-
-L.MINIMAP_LEFT = "%s | Erweiterten Konfigurationseditor öffnen"
-L.MINIMAP_RIGHT = "%s | Addon-Einstellungen öffnen"
-L.CLICK_LEFT = "Linksklick"
-L.CLICK_RIGHT = "Rechtsklick"
+L.MINIMAP_OPEN_HINT = "Linksklick öffnet die Einstellungen"
 
 L.ENCHANT_MH = "Waffenhand-Verzauberung"
 L.ENCHANT_OH = "Schildhand-Verzauberung"

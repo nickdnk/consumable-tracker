@@ -112,10 +112,7 @@ L.TOOLTIP_ITEM_ID = "Item ID: %d"
 L.TOOLTIP_SPELL_ID = "Spell ID: %d"
 
 -- Minimap launcher
-L.MINIMAP_LEFT = "%s | Open advanced config editor"
-L.MINIMAP_RIGHT = "%s | Open addon settings"
-L.CLICK_LEFT = "Left-click"
-L.CLICK_RIGHT = "Right-click"
+L.MINIMAP_OPEN_HINT = "Left click to open options"
 
 -- Util display
 L.ENCHANT_MH = "Main-hand Enchant"

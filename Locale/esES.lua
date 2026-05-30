@@ -104,11 +104,7 @@ L.HELP_PROFILES = "Abrir el gestor de perfiles."
 
 L.TOOLTIP_ITEM_ID = "ID de objeto: %d"
 L.TOOLTIP_SPELL_ID = "ID de hechizo: %d"
-
-L.MINIMAP_LEFT = "%s | Abrir el editor de configuración avanzado"
-L.MINIMAP_RIGHT = "%s | Abrir los ajustes del addon"
-L.CLICK_LEFT = "Clic izquierdo"
-L.CLICK_RIGHT = "Clic derecho"
+L.MINIMAP_OPEN_HINT = "Clic izquierdo para abrir las opciones"
 
 L.ENCHANT_MH = "Encantamiento de mano derecha"
 L.ENCHANT_OH = "Encantamiento de mano izquierda"

@@ -1594,7 +1594,7 @@ local function buildMainContainers()
 
     local buttonTexture = settingsBtn:CreateTexture()
     buttonTexture:SetAllPoints(settingsBtn)
-    buttonTexture:SetTexture("Interface\\Icons\\trade_engineering")
+    buttonTexture:SetTexture(ns.icons.SETTINGS_BUTTON)
 
     local minimizeButton = CreateFrame("Button", nil, buttonFrame)
     minimizeButton:SetSize(15, 15)
@@ -1633,7 +1633,7 @@ local function buildMainContainers()
     editButton:SetScript("OnLeave", GameTooltip_Hide)
 
     local editTexture = editButton:CreateTexture()
-    editTexture:SetTexture("Interface\\Icons\\INV_Misc_Note_05")
+    editTexture:SetTexture(ns.icons.EDIT_BUTTON)
     editTexture:SetAllPoints(editButton)
 
     -- "Active spell" style glowing border, shown only in edit mode (see refreshEditMode).
@@ -3088,7 +3088,7 @@ function ConsumableTrackerAddon:ShowRowEditDialog(rowIndex)
             local id = ns.Pure.RowEditCellId(cell)
             if cell.sourceArray == rowConfig.buffs then
                 local name, _, icon = GetSpellInfo(id)
-                cell.icon = icon or "Interface\\Icons\\INV_Misc_QuestionMark"
+                cell.icon = icon or ns.icons.UNKNOWN
                 cell.name = name or tostring(id)
                 cell.rank = GetSpellSubtext(id)
             elseif cell.sourceArray == rowConfig.enchants then
@@ -3101,11 +3101,11 @@ function ConsumableTrackerAddon:ShowRowEditDialog(rowIndex)
                     displayName = spellName
                     icon = spellIcon
                 end
-                cell.icon = icon or "Interface\\Icons\\INV_Misc_QuestionMark"
+                cell.icon = icon or ns.icons.UNKNOWN
                 cell.name = displayName or tostring(id)
             else
                 local name = GetItemInfo(id)
-                cell.icon = GetItemIcon(id) or "Interface\\Icons\\INV_Misc_QuestionMark"
+                cell.icon = GetItemIcon(id) or ns.icons.UNKNOWN
                 cell.name = name or tostring(id)
             end
         end
@@ -4232,23 +4232,14 @@ function ConsumableTrackerAddon:OnInitialize()
     -- Create data object
     local minimapButton = LDB:NewDataObject("ConsumableTracker", {
         type = "launcher",
-        icon = "Interface\\Icons\\Ability_paladin_beaconoflight",
-        OnClick = function(_, button)
-            if button == "RightButton" then
-                ConsumableTrackerAddon:OpenBlizzardSettings()
-            else
-                ConsumableTrackerAddon:OpenSettings()
-            end
+        icon = ns.icons.BRAND,
+        OnClick = function()
+            ConsumableTrackerAddon:OpenBlizzardSettings()
         end,
         OnTooltipShow = function(tooltip)
-            tooltip:AddLine(string.format("%s %s", addonName, C_AddOns.GetAddOnMetadata(addonName, "Version")))
-            tooltip:AddLine("")
-            tooltip:AddLine(
-                string.format(L.MINIMAP_LEFT, utils.EncapsulateStringInColor(L.CLICK_LEFT, { r = 0, g = 1, b = 1 }))
-            )
-            tooltip:AddLine(
-                string.format(L.MINIMAP_RIGHT, utils.EncapsulateStringInColor(L.CLICK_RIGHT, { r = 0, g = 1, b = 1 }))
-            )
+            tooltip:AddLine(addonName)
+            tooltip:AddLine(C_AddOns.GetAddOnMetadata(addonName, "Version"), 0.8, 0.8, 0.8)
+            tooltip:AddLine(L.MINIMAP_OPEN_HINT, 1, 1, 1)
         end,
     })
 

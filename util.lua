@@ -192,6 +192,16 @@ function ns.ColorCurrentPlayerName(name)
     return ns.utils.EncapsulateStringInColor(name, color)
 end
 
+-- Canonical Blizzard icon texture paths used by the addon. Keeps the strings in one place so
+-- "the brand icon" or "the unknown-item fallback" can be changed without hunting for the
+-- literal across files. Brand icon mirrors the TOC's IconTexture.
+ns.icons = {
+    BRAND = "Interface\\Icons\\INV_Potion_135",
+    SETTINGS_BUTTON = "Interface\\Icons\\trade_engineering",
+    EDIT_BUTTON = "Interface\\Icons\\INV_Misc_Note_05",
+    UNKNOWN = "Interface\\Icons\\INV_Misc_QuestionMark",
+}
+
 -- Shared layout constants for native panels (options + row-edit modal). Single source so the
 -- options panel and other native frames pad/space widgets identically.
 ---@class CTLayout
