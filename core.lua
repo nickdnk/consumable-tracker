@@ -126,15 +126,23 @@ function ConsumableTrackerAddon:resetState()
     if ConsumableTrackerAddon.addonState then
         local s = ConsumableTrackerAddon.addonState
         -- Stop per-bar tickers + pulse animation but keep the frames alive in the pool.
-        -- Also clear the duration snapshot: updateState's reattach branch compares the
-        -- incoming aura against wrapper.state.duration. Without clearing, the same live
-        -- aura is treated as unchanged and OnUpdate is never reattached, so the bar
-        -- stops ticking after any settings change.
+        -- Also clear the cached display state. updateState gates redraws (icon, name,
+        -- tooltip, duration, ...) by comparing incoming values against the cache, so a
+        -- pool slot reused for a different row at the same index would otherwise keep
+        -- stale data (e.g. the previous row's tooltip text or charges count) until
+        -- something happens to overwrite each field individually.
         for _, b in pairs(s.bars) do
             b.bar:SetScript("OnUpdate", nil)
             b.state.duration = nil
             b.state.lastWholeSecond = 0
             b.state.belowThreshold = nil
+            b.state.tooltipText = nil
+            b.state.itemCount = nil
+            b.state.charges = nil
+            b.state.protection = nil
+            b.state.name = ""
+            b.state.icon = nil
+            b.state.value = 0
             if b.iconGlowAnim then
                 b.iconGlowAnim:Stop()
             end
@@ -1011,7 +1019,6 @@ local function createBar(index)
 
     -- init bar state
     wrapper.state = {
-        fullBar = false,
         name = "",
         value = 0,
         lastWholeSecond = 0,
