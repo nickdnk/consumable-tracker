@@ -350,6 +350,7 @@ end
 ---@field hoverTint Texture           @edit-mode only: white wash on the bar to signal "clickable row"
 ---@field activeRow ResolvedRow       @live row data set by updateBar; used by button closures
 ---@field lastBarCount integer?       @last barCount we baked into the secure _onenter/_onleave snippets
+---@field lastClickable boolean?      @last clickable state baked into the secure hover snippets; gates foldout
 
 ---@class SelectionToggle : Button
 ---@field slash Texture               @"off" overlay; visibility flipped by SetSlashShown
@@ -599,24 +600,6 @@ local function createBtnPoolSlot(wrapper, idx)
     return btn
 end
 
--- A plain left-click on a non-clickable row prints the disabled notice. Hooked (not set) so
--- the secure use action on clickable buttons still runs. Hooked only once per pool slot;
--- the handler reads live activeRow/index off the wrapper, so it stays correct across reloads.
----@param btn BarButton
-local function attachButtonClicks(btn)
-    btn:HookScript("OnClick", function(self, button)
-        if button == "LeftButton" then
-            local wrapper = self.wrapper
-            local row = wrapper.activeRow
-            if row and not row.clickable then
-                ConsumableTrackerAddon:Print(
-                    string.format(L.MSG_CLICKABLE_DISABLED, row.name or tostring(wrapper.index))
-                )
-            end
-        end
-    end)
-end
-
 ---@param btn BarButton
 ---@param idx integer
 ---@param item ResolvedItem
@@ -728,7 +711,6 @@ local function applyBarButtons(wrapper, resolvedRow)
                     local btn = btnPool[k]
                     if not btn then
                         btn = createBtnPoolSlot(wrapper, k)
-                        attachButtonClicks(btn)
                         btnPool[k] = btn
                     end
                     applyItemBtn(btn, k, item, resolvedRow.enchantSlot or item.equipmentSlot, resolvedRow.clickable)
@@ -740,7 +722,6 @@ local function applyBarButtons(wrapper, resolvedRow)
                 local btn = btnPool[k]
                 if not btn then
                     btn = createBtnPoolSlot(wrapper, k)
-                    attachButtonClicks(btn)
                     btnPool[k] = btn
                 end
                 ---@cast buff ResolvedBuff
@@ -755,7 +736,6 @@ local function applyBarButtons(wrapper, resolvedRow)
             local btn = btnPool[k]
             if not btn then
                 btn = createBtnPoolSlot(wrapper, k)
-                attachButtonClicks(btn)
                 btnPool[k] = btn
             end
             applySpellBtn(btn, k, buff.spell, resolvedRow.clickable)
@@ -1148,25 +1128,32 @@ local function updateBar(wrapper, resolvedRow, barCount, rightAlign)
     wrapper.iconHolder:SetSize(gridWidth, gridHeight)
     wrapper.itemContainer:SetSize(gridWidth, gridHeight) -- base (icon-only) size; refreshEditMode adjusts
 
-    -- Re-emit the secure hover snippets when barCount changes (rows added/removed across
-    -- reloads). The index inside the row_%d lookups is wrapper.index, which is the pool slot
-    -- (== row index for the current load by virtue of how LoadConfiguration walks the pool).
-    if wrapper.lastBarCount ~= barCount then
+    -- Re-emit the secure hover snippets when barCount or this row's clickable state changes.
+    -- Non-clickable rows skip the show-foldout snippet entirely: there is nothing to click in
+    -- the foldout, so opening it just adds visual noise.
+    local clickable = resolvedRow.clickable ~= false
+    if wrapper.lastBarCount ~= barCount or wrapper.lastClickable ~= clickable then
         local index = wrapper.index
-        local showActions = "if self:GetAttribute('ctEditMode') == 'true' then return end;"
-        for i = 1, barCount do
-            showActions = showActions
-                .. string.format("self:GetFrameRef('row_%d'):SetAttribute('foldout', %s);", i, tostring(i == index))
-        end
-        wrapper.hoverFrame:SetAttribute("_onenter", showActions)
-        wrapper.hoverFrame:SetAttribute(
-            "_onleave",
-            string.format(
+        local enterSnippet, leaveSnippet
+        if clickable then
+            local showActions = "if self:GetAttribute('ctEditMode') == 'true' then return end;"
+            for i = 1, barCount do
+                showActions = showActions
+                    .. string.format("self:GetFrameRef('row_%d'):SetAttribute('foldout', %s);", i, tostring(i == index))
+            end
+            enterSnippet = showActions
+            leaveSnippet = string.format(
                 "local ic = self:GetFrameRef('row_%d');if ic:IsUnderMouse(true) then return end;ic:SetAttribute('foldout', false)",
                 index
             )
-        )
+        else
+            enterSnippet = ""
+            leaveSnippet = string.format("self:GetFrameRef('row_%d'):SetAttribute('foldout', false)", index)
+        end
+        wrapper.hoverFrame:SetAttribute("_onenter", enterSnippet)
+        wrapper.hoverFrame:SetAttribute("_onleave", leaveSnippet)
         wrapper.lastBarCount = barCount
+        wrapper.lastClickable = clickable
     end
 
     -- Visibility toggle: slash visible when the row is NOT selected (hidden state).

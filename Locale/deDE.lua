@@ -73,8 +73,7 @@ L.EDIT_ROW_INGREDIENT_DESC =
 L.EDIT_ROW_MINIMUM_DESC =
     "Wenn die Gesamtanzahl der Items dieser Zeile diesen Wert erreicht oder übersteigt, gilt die Zeile als in Ordnung."
 L.EDIT_ROW_CLICKABLE = "Anklickbar"
-L.EDIT_ROW_CLICKABLE_DESC =
-    "Wenn aktiviert, können die Symbole im Ausklappmenü dieser Zeile per Linksklick verwendet werden, um den Gegenstand oder den Zauber zu nutzen."
+L.EDIT_ROW_CLICKABLE_DESC = "Wenn deaktiviert, ist die Zeile nicht anklickbar und ihr Ausklappmenü ist deaktiviert."
 L.EDIT_ROW_HIDDEN = "Versteckt"
 L.EDIT_ROW_HIDDEN_DESC = "Wenn aktiviert, wird diese Zeile im Tracker ausgeblendet, auch wenn der Buff fehlt."
 L.EDIT_ROW_WARNING = "Eigene Warnung"
@@ -108,7 +107,6 @@ L.ERR_PROFILE_EXISTS = "Ein Profil namens '%s' existiert bereits."
 L.MSG_ACTIVE_PROFILE = "Aktives Profil: %s"
 L.MSG_ALREADY_TRACKED = "'%s' wird bereits verfolgt (Zeile %d)."
 L.MSG_INVALID_CONFIG = "ungültige Konfiguration."
-L.MSG_CLICKABLE_DISABLED = "Klickbarkeit für '%s' deaktiviert."
 L.MSG_DROP_TYPE_MISMATCH = "Falscher Typ für diese Zeile."
 L.MSG_CONFIG_RESET = "Konfiguration auf Standard für %s zurückgesetzt."
 L.HELP_HEADER = "ConsumableTracker-Befehle:"

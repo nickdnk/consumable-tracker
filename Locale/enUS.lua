@@ -173,11 +173,10 @@ L.EDIT_ROW_INGREDIENT_DESC = "Item consumed when this buff is applied. Drop an i
 -- "treated as healthy" = the row goes green / no warning.
 L.EDIT_ROW_MINIMUM_DESC =
     "When the total stack of this row's items is at or above this value, the row is treated as healthy."
--- Checkbox label: when checked, the foldout icons are left-clickable to use items / cast spells.
+-- Checkbox label: when checked, the row's foldout menu opens on hover and its icons can be used.
 L.EDIT_ROW_CLICKABLE = "Clickable"
 -- Help text under the Clickable checkbox.
-L.EDIT_ROW_CLICKABLE_DESC =
-    "When enabled, the icons in this row's foldout menu can be left-clicked to use the item or cast the spell."
+L.EDIT_ROW_CLICKABLE_DESC = "When disabled, the row is not clickable and its foldout menu is disabled."
 -- Checkbox label: hides the row entirely from the tracker, even when the buff is missing.
 L.EDIT_ROW_HIDDEN = "Hidden"
 -- Help text under the Hidden checkbox.
@@ -246,9 +245,6 @@ L.MSG_ALREADY_TRACKED = "'%s' is already tracked (row %d)."
 -- Bare-fragment used inside other error messages when validator returns no detail.
 -- Note the leading lowercase: it's appended to a "Could not add 'X': " prefix.
 L.MSG_INVALID_CONFIG = "invalid configuration."
--- Printed when the user left-clicks a foldout icon for a row marked non-clickable.
--- %s = item/spell name.
-L.MSG_CLICKABLE_DISABLED = "Clickable disabled for '%s'."
 -- Error label shown when the user drops something of the wrong kind on a row
 -- (e.g. a spell onto an items-only row). Shown in the modal's id-status surface.
 L.MSG_DROP_TYPE_MISMATCH = "Wrong type for this row."
