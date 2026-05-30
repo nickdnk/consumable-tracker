@@ -126,8 +126,15 @@ function ConsumableTrackerAddon:resetState()
     if ConsumableTrackerAddon.addonState then
         local s = ConsumableTrackerAddon.addonState
         -- Stop per-bar tickers + pulse animation but keep the frames alive in the pool.
+        -- Also clear the duration snapshot: updateState's reattach branch compares the
+        -- incoming aura against wrapper.state.duration. Without clearing, the same live
+        -- aura is treated as unchanged and OnUpdate is never reattached, so the bar
+        -- stops ticking after any settings change.
         for _, b in pairs(s.bars) do
             b.bar:SetScript("OnUpdate", nil)
+            b.state.duration = nil
+            b.state.lastWholeSecond = 0
+            b.state.belowThreshold = nil
             if b.iconGlowAnim then
                 b.iconGlowAnim:Stop()
             end
@@ -4286,6 +4293,17 @@ function ConsumableTrackerAddon:ShowRowEditDialog(rowIndex)
     -- Commit row state from the live widgets. Auto-saves: there's no manual Save step — every
     -- field change (text focus loss, Enter, checkbox click) fires this. The close button just
     -- hides the modal.
+    -- Resolve the display name of the first item/spell/enchant on the row. Used as a
+    -- fallback when the user submits an empty name field — every row must have a name
+    -- (validator enforces this), so we synthesise one rather than reject the save.
+    local function firstEntryName()
+        local cells = collectCells()
+        if cells[1] and cells[1].name and cells[1].name ~= "" then
+            return cells[1].name
+        end
+        return nil
+    end
+
     local function commit()
         if InCombatLockdown() then
             ConsumableTrackerAddon:Print(L.ERR_EDIT_COMBAT)
@@ -4293,6 +4311,13 @@ function ConsumableTrackerAddon:ShowRowEditDialog(rowIndex)
         end
         local newName = frame.nameBox:GetText()
         newName = newName and newName:gsub("^%s+", ""):gsub("%s+$", "") or ""
+        if newName == "" then
+            local fallback = firstEntryName()
+            if fallback then
+                newName = fallback
+                frame.nameBox:SetText(fallback)
+            end
+        end
         if newName ~= "" then
             rowConfig.name = newName
         end
