@@ -320,6 +320,22 @@ end
 ---@field lastWholeSecond nil -- cannot be passed as update
 ---@field belowThreshold nil -- cannot be passed as update
 
+--- Per-input async-resolve state used by the row-edit modal's resolveWithRetry helper.
+--- Both the ID input and the ingredient input keep their own instance so retries don't
+--- collide across fields.
+---@class ResolveState
+---@field lastAttempt integer?      @id of the last attempt; set after first failed sync resolve
+---@field retryTimer FunctionContainer?  @scheduled retry, cleared when fired or aborted
+
+--- Opts bag for resolveWithRetry.
+---@class ResolveOpts
+---@field id integer
+---@field state ResolveState
+---@field tryFn fun(id:integer):any, string?  @returns (value, errKind?); both nil = retry signal
+---@field onResolved fun(value:any)
+---@field onError fun(err:string?)            @nil err = "exhausted retries / invalid", non-nil = specific kind
+---@field onLooking fun()
+
 ---@class BuffBarWrapper : Frame
 ---@field bar BuffStatusBar
 ---@field absorbBar BuffStatusBar
@@ -2812,7 +2828,7 @@ function ConsumableTrackerAddon:ShowRowEditDialog(rowIndex)
 
         local minBox = CreateFrame("EditBox", nil, frame, "InputBoxTemplate")
         minBox:SetPoint("TOPLEFT", minLabel, "BOTTOMLEFT", 6, -ns.layout.HELP_GAP_DEFAULT)
-        minBox:SetSize(80, 22)
+        minBox:SetSize(60, 22)
         minBox:SetAutoFocus(false)
         minBox:SetNumeric(true)
         minBox:SetMaxLetters(6)
@@ -2923,14 +2939,6 @@ function ConsumableTrackerAddon:ShowRowEditDialog(rowIndex)
         iconLabel:SetTextColor(1, 0.82, 0)
         frame.iconLabel = iconLabel
 
-        -- Modal dropzone (right of the grid). Drop a real cursor-held item or spell here to add
-        -- it to the row. Type must match the row's kind (items / buffs / enchants); mismatches
-        -- silently reject.
-        local modalDropZone = CreateFrame("Frame", nil, frame, "BackdropTemplate")
-        modalDropZone:SetFrameStrata("DIALOG")
-        styleDropZone(modalDropZone, L.DROPZONE_LABEL, nil, L.DROPZONE_HOVER)
-        frame.modalDropZone = modalDropZone
-
         -- ID input field below the icon strip. User types a spell or item ID and hits Enter;
         -- the kind is resolved from the row (or auto-detected for empty rows) and the same
         -- pickup→AddCursorToRow path runs.
@@ -2940,7 +2948,8 @@ function ConsumableTrackerAddon:ShowRowEditDialog(rowIndex)
         frame.idLabel = idLabel
 
         local idBox = CreateFrame("EditBox", nil, frame, "InputBoxTemplate")
-        idBox:SetSize(120, 22)
+        idBox:SetSize(60, 22)
+        idBox:SetPoint("TOPLEFT", idLabel, "BOTTOMLEFT", 6, -ns.layout.HELP_GAP_DEFAULT)
         idBox:SetAutoFocus(false)
         idBox:SetNumeric(true)
         idBox:SetMaxLetters(10)
@@ -2952,9 +2961,59 @@ function ConsumableTrackerAddon:ShowRowEditDialog(rowIndex)
         applySkin(idBox, { "HandleEditBox" })
         frame.idBox = idBox
 
-        -- Feedback label under the ID input. Used to show "Looking up..." while the client
-        -- caches the item/spell, then either clears on success or flips to an error message.
+        -- Shared cursor-type validator used by both the ID input and the icon grid drop
+        -- borders. Mirrors what tryAcceptCursor's strict path will accept: buffs rows take
+        -- spells only, items rows take items only, enchants rows take either, and empty
+        -- (kind-less) rows pre-row-creation accept either.
+        local function validCursorForActiveRow(c)
+            if c ~= "item" and c ~= "spell" then
+                return false
+            end
+            local row = frame.activeRow
+            if not row then
+                return true
+            end
+            local rk = ns.Pure.RowKind(row)
+            if rk == ns.rowKey.BUFFS then
+                return c == "spell"
+            end
+            if rk == ns.rowKey.ITEMS or rk == ns.rowKey.ENCHANTS then
+                return c == "item"
+            end
+            return false
+        end
+
+        -- One-shot drop-affordance + drag plumbing for the Add-by-ID input. Same kind of
+        -- thing as the modal dropzone — drop validates kind/duplicate then forwards to
+        -- AddCursorToRow. The accept closure is per-open (captures rowIndex/rowConfig).
+        -- IMPORTANT: AttachItemDropBorder HookScripts must run AFTER any SetScript on the
+        -- same handler — HookScript before SetScript installs the hook as the primary, and
+        -- SetScript then wipes it.
+        idBox:RegisterForDrag("LeftButton")
+        local function dispatchIdAccept()
+            if frame.idAcceptCursor then
+                frame.idAcceptCursor()
+            end
+        end
+        idBox:SetScript("OnReceiveDrag", dispatchIdAccept)
+        idBox:HookScript("OnMouseUp", dispatchIdAccept)
+        ns.utils.AttachItemDropBorder(idBox, validCursorForActiveRow)
+
+        -- Help text in the space the dropzone used to occupy. Tells the user that drag/drop
+        -- onto the input works in addition to typing an ID. Text is applied per-open based
+        -- on row kind (buffs vs items/enchants).
+        local idDesc = frame:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
+        idDesc:SetPoint("TOPLEFT", idBox, "BOTTOMLEFT", -6, -ns.layout.HELP_GAP_DEFAULT)
+        idDesc:SetPoint("RIGHT", frame, "RIGHT", -ns.layout.PANEL_LEFT_MARGIN, 0)
+        idDesc:SetJustifyH("LEFT")
+        idDesc:SetJustifyV("TOP")
+        frame.idDesc = idDesc
+
+        -- Feedback label under the help text. Shows "Looking up..." while the client caches
+        -- the item/spell, then either clears on success or flips to an error message.
         local idStatus = frame:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
+        idStatus:SetPoint("TOPLEFT", idDesc, "BOTTOMLEFT", 0, -ns.layout.HELP_GAP_CHECKBOX)
+        idStatus:SetPoint("RIGHT", frame, "RIGHT", -ns.layout.PANEL_LEFT_MARGIN, 0)
         idStatus:SetJustifyH("LEFT")
         idStatus:SetText("")
         frame.idStatus = idStatus
@@ -2978,6 +3037,22 @@ function ConsumableTrackerAddon:ShowRowEditDialog(rowIndex)
         -- frame bottom so UI scale / addon font sizes don't push content off-screen.
         gridWrap:SetWidth(gridViewportW + WRAP_INSET * 2 + SCROLLBAR_W)
         applySkin(gridWrap, { "HandleFrame" })
+        -- idLabel sits in the right column, top-aligned with the grid.
+        idLabel:SetPoint("TOPLEFT", gridWrap, "TOPRIGHT", 8, 0)
+
+        -- Grid wrap also accepts cursor drops — same validation pipeline as the ID input.
+        -- Click events on icon buttons (children of the scroll's content) are consumed by
+        -- those buttons; only clicks landing on empty grid area reach gridWrap.
+        gridWrap:EnableMouse(true)
+        gridWrap:RegisterForDrag("LeftButton")
+        local function dispatchGridAccept()
+            if frame.idAcceptCursor then
+                frame.idAcceptCursor()
+            end
+        end
+        gridWrap:SetScript("OnReceiveDrag", dispatchGridAccept)
+        gridWrap:HookScript("OnMouseUp", dispatchGridAccept)
+        ns.utils.AttachItemDropBorder(gridWrap, validCursorForActiveRow, { l = 4, r = 4, v = 4 })
 
         local gridScroll =
             CreateFrame("ScrollFrame", "ConsumableTrackerRowEditGrid", gridWrap, "UIPanelScrollFrameTemplate")
@@ -3061,7 +3136,7 @@ function ConsumableTrackerAddon:ShowRowEditDialog(rowIndex)
         frame.typeLabel:SetTextColor(1, 0.82, 0)
     end
     frame.nameBox:SetText(rowConfig.name or "")
-    frame.minBox:SetText(tostring(rowConfig.minimum or 0))
+    frame.minBox:SetText(rowConfig.minimum and tostring(rowConfig.minimum) or "")
     -- Clear the ID input so a typed entry from the previous open doesn't carry into a new row.
     -- The modal is reused (Hide on close, not destroyed) so input state survives by default.
     frame.idBox:SetText("")
@@ -3205,6 +3280,7 @@ function ConsumableTrackerAddon:ShowRowEditDialog(rowIndex)
                         ConsumableTrackerAddon:CloseRowEditDialog()
                         return
                     end
+                    frame.idStatus:SetText("")
                     rebuildIconGrid()
                 end
             end)
@@ -3297,7 +3373,7 @@ function ConsumableTrackerAddon:ShowRowEditDialog(rowIndex)
             frame.ingLabel = ingLabel
 
             local ingBox = CreateFrame("EditBox", nil, frame, "InputBoxTemplate")
-            ingBox:SetSize(80, 22)
+            ingBox:SetSize(60, 22)
             ingBox:SetAutoFocus(false)
             ingBox:SetNumeric(true)
             ingBox:SetMaxLetters(10)
@@ -3321,6 +3397,34 @@ function ConsumableTrackerAddon:ShowRowEditDialog(rowIndex)
             ingName:SetJustifyH("LEFT")
             ingName:SetWordWrap(false)
             frame.ingName = ingName
+
+            local ingDesc = frame:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
+            ingDesc:SetJustifyH("LEFT")
+            ingDesc:SetJustifyV("TOP")
+            ingDesc:SetText(L.EDIT_ROW_INGREDIENT_DESC)
+            frame.ingDesc = ingDesc
+
+            -- One-shot drop-affordance + drag plumbing for the ingredient input. The actual
+            -- accept-cursor closure varies per open (it captures the current rowConfig), so
+            -- we route through `frame.ingAcceptCursor` set by each open. AttachItemDropBorder
+            -- runs LAST so its HookScripts append after the dispatcher SetScript (otherwise
+            -- the SetScript wipes them).
+            ingBox:RegisterForDrag("LeftButton")
+            local function dispatchIngAccept()
+                if frame.ingAcceptCursor then
+                    frame.ingAcceptCursor()
+                end
+            end
+            ingBox:SetScript("OnReceiveDrag", dispatchIngAccept)
+            ingBox:HookScript("OnMouseUp", dispatchIngAccept)
+            ns.utils.AttachItemDropBorder(ingBox, function(c, itemID)
+                -- Items already tracked as a buff/enchant source can never legitimately
+                -- double as an ingredient — show red so the user knows not to drop them.
+                if c ~= "item" or type(itemID) ~= "number" then
+                    return false
+                end
+                return not (ns.mappedItemBuffs[itemID] or ns.mappedEnchantItems[itemID])
+            end)
         end
 
         -- Layout: minLabel ◽ minBox  ingLabel ◽ ingBox  [icon] [name].
@@ -3333,6 +3437,16 @@ function ConsumableTrackerAddon:ShowRowEditDialog(rowIndex)
         frame.ingName:ClearAllPoints()
         frame.ingName:SetPoint("LEFT", frame.ingIcon, "RIGHT", 4, 0)
         frame.ingName:SetPoint("RIGHT", frame, "RIGHT", -ns.layout.PANEL_LEFT_MARGIN, 0)
+
+        -- Constrain minDesc so it doesn't run under the ingredient column.
+        frame.minDesc:ClearAllPoints()
+        frame.minDesc:SetPoint("TOPLEFT", frame.minBox, "BOTTOMLEFT", -6, -ns.layout.HELP_GAP_DEFAULT)
+        frame.minDesc:SetPoint("RIGHT", frame.ingBox, "LEFT", -16, 0)
+
+        frame.ingDesc:ClearAllPoints()
+        frame.ingDesc:SetPoint("TOPLEFT", frame.ingBox, "BOTTOMLEFT", -6, -ns.layout.HELP_GAP_DEFAULT)
+        frame.ingDesc:SetPoint("RIGHT", frame, "RIGHT", -ns.layout.PANEL_LEFT_MARGIN, 0)
+        frame.ingDesc:Show()
 
         frame.ingLabel:Show()
         frame.ingBox:Show()
@@ -3359,6 +3473,14 @@ function ConsumableTrackerAddon:ShowRowEditDialog(rowIndex)
         frame.ingBox:Hide()
         frame.ingIcon:Hide()
         frame.ingName:SetText("")
+        frame.ingDesc:Hide()
+    end
+    -- Non-buff rows (or when ingredient widgets never existed) need minDesc spanning the
+    -- full remaining width. Re-apply each open so a switch from buff→non-buff resets it.
+    if not isBuffRow then
+        frame.minDesc:ClearAllPoints()
+        frame.minDesc:SetPoint("TOPLEFT", frame.minBox, "BOTTOMLEFT", -6, -ns.layout.HELP_GAP_DEFAULT)
+        frame.minDesc:SetPoint("RIGHT", frame, "RIGHT", -ns.layout.PANEL_LEFT_MARGIN, 0)
     end
     local lastBottomAnchor = frame.minDesc
     -- Clickable + Hidden share one row: clickable on the left half, hidden on the right half.
@@ -3384,12 +3506,11 @@ function ConsumableTrackerAddon:ShowRowEditDialog(rowIndex)
     frame.warnDesc:SetPoint("TOPLEFT", frame.warnBox, "BOTTOMLEFT", 0, -ns.layout.HELP_GAP_CHECKBOX)
     frame.warnDesc:SetPoint("RIGHT", frame, "RIGHT", -ns.layout.PANEL_LEFT_MARGIN, 0)
 
-    -- Icon strip is always present so the dropzone + ID input remain reachable even on empty
-    -- rows. The grid wrapper just renders as an empty bordered box when there are no cells.
-    -- Right of the grid we stack: dropzone (short, full width), ID label + input, delete hint.
+    -- Icon strip is always present so the ID input remains reachable even on empty rows.
+    -- The grid wrapper just renders as an empty bordered box when there are no cells.
+    -- Right of the grid we stack: ID label + input, status, help text, delete hint.
     frame.iconLabel:Show()
     frame.iconDesc:Show()
-    frame.modalDropZone:Show()
     grid.wrap:ClearAllPoints()
     frame.iconLabel:ClearAllPoints()
     -- TOP follows the warning row's desc (deepest section above the icon strip); LEFT goes back
@@ -3405,13 +3526,14 @@ function ConsumableTrackerAddon:ShowRowEditDialog(rowIndex)
     -- whatever's left between the icon header and the close row. Independent of fixed
     -- icon-row counts; resilient to UI-scale and font-size changes.
     grid.wrap:SetPoint("BOTTOM", frame.saveBtn, "TOP", 0, ns.layout.GAP_BEFORE_CHECKBOX)
-    frame.modalDropZone:ClearAllPoints()
-    frame.modalDropZone:SetPoint("TOPLEFT", grid.wrap, "TOPRIGHT", 8, 0)
-    frame.modalDropZone:SetPoint("RIGHT", frame, "RIGHT", -ns.layout.PANEL_LEFT_MARGIN, 0)
-    frame.modalDropZone:SetHeight(32)
 
-    -- Re-attach modal drop handlers each open so they close over this open's rowConfig +
-    -- rowIndex. Rejects mismatched cursor kinds (e.g. spell dropped onto an items row).
+    -- Forward declaration so tryAcceptCursor can surface mismatch errors through the same
+    -- id-status label used by the Add-by-ID flow. Assigned below where the closure has
+    -- access to frame.idStatus.
+    ---@type fun(textKey:string?)
+    local setIdError
+    -- Re-built each open so it closes over this open's rowConfig + rowIndex. Rejects
+    -- mismatched cursor kinds (e.g. spell dropped onto an items row) and dup-ids.
     local function tryAcceptCursor()
         local cursorType, arg1, _, arg3 = GetCursorInfo()
         if cursorType ~= "item" and cursorType ~= "spell" then
@@ -3437,34 +3559,42 @@ function ConsumableTrackerAddon:ShowRowEditDialog(rowIndex)
         end
         if rowKind and rowKind ~= cursorKind then
             ClearCursor()
-            ConsumableTrackerAddon:Print(L.MSG_DROP_TYPE_MISMATCH)
+            setIdError(L.MSG_DROP_TYPE_MISMATCH)
             return
         end
+        ---@type integer?
+        local cursorId
+        if cursorType == "item" then
+            cursorId = type(arg1) == "number" and arg1 or nil
+        elseif cursorType == "spell" then
+            cursorId = type(arg3) == "number" and arg3 or nil
+        end
+        if cursorId then
+            local foundIndex, foundName = ns.Pure.FindRowContainingId(getTrackedBuffs(), cursorId)
+            if foundIndex then
+                ClearCursor()
+                if foundIndex == rowIndex then
+                    setIdError(L.EDIT_ROW_ID_DUPLICATE)
+                else
+                    setIdError(string.format(L.EDIT_ROW_ID_DUPLICATE_OTHER, foundName))
+                end
+                return
+            end
+        end
+        frame.idStatus:SetText("")
         ConsumableTrackerAddon:AddCursorToRow(rowIndex)
         rowConfig = getTrackedBuffs()[rowIndex] or rowConfig
         rebuildIconGrid()
     end
-    frame.modalDropZone:SetScript("OnReceiveDrag", tryAcceptCursor)
-    frame.modalDropZone:SetScript("OnMouseUp", tryAcceptCursor)
-
-    -- Right column under the dropzone: idLabel + idBox row, then delete hint.
-    frame.idLabel:ClearAllPoints()
-    frame.idLabel:SetPoint("TOPLEFT", frame.modalDropZone, "BOTTOMLEFT", 0, -ns.layout.GAP_BEFORE_CHECKBOX)
-    frame.idBox:ClearAllPoints()
-    frame.idBox:SetPoint("TOPLEFT", frame.idLabel, "BOTTOMLEFT", 6, -ns.layout.HELP_GAP_DEFAULT)
-    frame.idBox:SetPoint("RIGHT", frame, "RIGHT", -ns.layout.PANEL_LEFT_MARGIN, 0)
-    -- Status line goes directly under the input; the delete hint stacks under the status
-    -- so they don't overlap when both are visible.
-    frame.idStatus:ClearAllPoints()
-    frame.idStatus:SetPoint("TOPLEFT", frame.idBox, "BOTTOMLEFT", -6, -ns.layout.HELP_GAP_DEFAULT)
-    frame.idStatus:SetPoint("RIGHT", frame, "RIGHT", -ns.layout.PANEL_LEFT_MARGIN, 0)
+    -- Right column anchors are static (set once in the lazy block); only the help-text
+    -- string and status text vary per open.
+    frame.idDesc:SetText(isBuffRow and L.EDIT_ROW_ADD_BY_ID_DESC_BUFFS or L.EDIT_ROW_ADD_BY_ID_DESC_ITEMS)
     frame.idStatus:SetText("")
 
-    -- Track the last id we've attempted to resolve so a single failed lookup only retries once
-    -- (after the client cache has had ~0.3s to populate). Subsequent Enter presses on the same
-    -- id while the retry is in flight are no-ops.
-    local lastAttempt
-    local retryTimer
+    -- State for the shared resolveWithRetry helper. Mutable table so the helper can update
+    -- lastAttempt/retryTimer and have those updates persist across calls.
+    ---@type ResolveState
+    local idResolveState = { lastAttempt = nil, retryTimer = nil }
 
     ---@param id integer
     ---@param key BuffConfigKind
@@ -3472,17 +3602,66 @@ function ConsumableTrackerAddon:ShowRowEditDialog(rowIndex)
     local function commitIdResolution(id, key, label)
         ConsumableTrackerAddon:AddIdToRow(rowIndex, key, id, label)
         rowConfig = getTrackedBuffs()[rowIndex] or rowConfig
+        frame.activeRow = rowConfig
         frame.idBox:SetText("")
         frame.idBox:ClearFocus()
         frame.idStatus:SetText("")
-        lastAttempt = nil
+        idResolveState.lastAttempt = nil
         rebuildIconGrid()
     end
 
     ---@param textKey string?  @localized error string; nil falls back to L.EDIT_ROW_ID_INVALID
-    local function setIdError(textKey)
+    setIdError = function(textKey)
         frame.idStatus:SetText(textKey or L.EDIT_ROW_ID_INVALID)
         frame.idStatus:SetTextColor(1, 0.3, 0.3)
+    end
+
+    -- Shared async ID-lookup pattern: try → on cache miss, retry once after 0.3s → resolve
+    -- or error. Each call site supplies its own resolve fn + callbacks; the helper owns the
+    -- retry-once timing + the stale-row guard.
+    --
+    -- `tryFn(id) → (resolved, errKind)`:
+    --   resolved non-nil → success.
+    --   resolved nil + errKind nil → cache miss (retry).
+    --   resolved nil + errKind non-nil → definitive error (no retry).
+    ---@param opts ResolveOpts
+    local function resolveWithRetry(opts)
+        if opts.state.retryTimer then
+            return
+        end
+        local function attempt(isRetry)
+            local resolved, errKind = opts.tryFn(opts.id)
+            if errKind then
+                opts.onError(errKind)
+                return true
+            end
+            if resolved ~= nil then
+                opts.onResolved(resolved)
+                return true
+            end
+            if isRetry then
+                opts.onError(nil)
+                return true
+            end
+            return false
+        end
+        if attempt(false) then
+            return
+        end
+        if opts.state.lastAttempt == opts.id then
+            opts.onError(nil)
+            return
+        end
+        opts.state.lastAttempt = opts.id
+        opts.onLooking()
+        opts.state.retryTimer = C_Timer.NewTimer(0.3, function()
+            opts.state.retryTimer = nil
+            -- Modal closed or reopened on a different row → drop the pending commit.
+            if not frame:IsShown() or frame.activeRow ~= rowConfig then
+                return
+            end
+            attempt(true)
+        end)
     end
 
     ---@param id integer?
@@ -3490,56 +3669,54 @@ function ConsumableTrackerAddon:ShowRowEditDialog(rowIndex)
         if not id or id <= 0 then
             return
         end
-        if retryTimer then
-            return
-        end
-        local label, err = ns.Pure.ResolveIdLookup(rowConfig, id)
-        if err == "type_mismatch" then
-            setIdError(L.MSG_DROP_TYPE_MISMATCH)
-            return
-        elseif err == "no_use" then
-            setIdError(L.EDIT_ROW_ID_NO_USE)
-            return
-        end
-        if label then
-            commitIdResolution(id, ns.Pure.RowKind(rowConfig), label)
-            return
-        end
-        -- Cache miss: retry once after a short delay so the item/spell cache can populate.
-        if lastAttempt == id then
-            setIdError()
-            return
-        end
-        lastAttempt = id
-        frame.idStatus:SetText(L.EDIT_ROW_ID_LOOKING)
-        frame.idStatus:SetTextColor(1, 0.82, 0)
-        retryTimer = C_Timer.NewTimer(0.3, function()
-            retryTimer = nil
-            -- Guard the deferred commit: bail if the modal has been closed/reopened on a
-            -- different row in the meantime. frame.activeRow is overwritten on each open,
-            -- so compare it against this closure's captured rowConfig (the row that was
-            -- active when the timer was scheduled).
-            if not frame:IsShown() or frame.activeRow ~= rowConfig then
-                return
-            end
-            local lbl, e = ns.Pure.ResolveIdLookup(rowConfig, id)
-            if e == "type_mismatch" then
-                setIdError(L.MSG_DROP_TYPE_MISMATCH)
-                return
-            elseif e == "no_use" then
-                setIdError(L.EDIT_ROW_ID_NO_USE)
-                return
-            end
-            if lbl then
-                commitIdResolution(id, ns.Pure.RowKind(rowConfig), lbl)
+        local foundIndex, foundName = ns.Pure.FindRowContainingId(getTrackedBuffs(), id)
+        if foundIndex then
+            if foundIndex == rowIndex then
+                setIdError(L.EDIT_ROW_ID_DUPLICATE)
             else
-                setIdError()
+                setIdError(string.format(L.EDIT_ROW_ID_DUPLICATE_OTHER, foundName))
             end
-        end)
+            return
+        end
+        resolveWithRetry({
+            id = id,
+            state = idResolveState,
+            tryFn = function(i)
+                return ns.Pure.ResolveIdLookup(rowConfig, i)
+            end,
+            onResolved = function(label)
+                commitIdResolution(id, ns.Pure.RowKind(rowConfig), label)
+            end,
+            onError = function(err)
+                if err == "type_mismatch" then
+                    setIdError(L.MSG_DROP_TYPE_MISMATCH)
+                elseif err == "no_use" then
+                    setIdError(L.EDIT_ROW_ID_NO_USE)
+                else
+                    setIdError()
+                end
+            end,
+            onLooking = function()
+                frame.idStatus:SetText(L.EDIT_ROW_ID_LOOKING)
+                frame.idStatus:SetTextColor(1, 0.82, 0)
+            end,
+        })
     end
-    frame.idBox:SetScript("OnEnterPressed", function()
-        addById(tonumber(frame.idBox:GetText()))
+    frame.idBox:SetScript("OnEnterPressed", function(self)
+        addById(tonumber(self:GetText()))
+        self:ClearFocus()
     end)
+    -- Any keystroke in the ID box clears stale error / "looking up" text. The isUserInput
+    -- flag distinguishes user edits from programmatic SetText (which we use to reset the
+    -- field between opens and shouldn't clobber the status pipeline).
+    frame.idBox:SetScript("OnTextChanged", function(_, isUserInput)
+        if isUserInput then
+            frame.idStatus:SetText("")
+        end
+    end)
+    -- Per-open accept closure for the ID input: runs the same dropzone validation pipeline.
+    -- The drop border auto-hides via CURSOR_UPDATE inside AttachItemDropBorder.
+    frame.idAcceptCursor = tryAcceptCursor
 
     -- Fixed modal height: title strip + each form section (~60) + a minimum icon-strip
     -- height + save row. The icon grid itself anchors to the bottom (see grid.wrap layout
@@ -3618,10 +3795,8 @@ function ConsumableTrackerAddon:ShowRowEditDialog(rowIndex)
     -- least once). Mirrors addById's async pattern: try once, if the item isn't in the
     -- local cache yet, retry after 0.3s. Empty input clears the binding.
     if frame.ingBox then
-        local lastIngredientAttempt
-        local ingredientRetryTimer
-        -- ingName doubles as the status surface: shows item name when resolved, the looking-up /
-        -- invalid messages otherwise. Icon stays hidden until an item resolves.
+        ---@type ResolveState
+        local ingResolveState = { lastAttempt = nil, retryTimer = nil }
         local function setIngredientName(text, r, g, b)
             frame.ingName:SetText(text or "")
             frame.ingName:SetTextColor(r or 1, g or 1, b or 1)
@@ -3635,68 +3810,92 @@ function ConsumableTrackerAddon:ShowRowEditDialog(rowIndex)
             frame.ingIcon:Hide()
             setIngredientName("")
         end
-        local function commitIngredient(id, item)
-            rowConfig.ingredient = id
+        ---@param textKey string?  @localized error string; nil falls back to L.EDIT_ROW_ID_INVALID
+        local function setIngredientError(textKey)
+            frame.ingIcon:Hide()
+            setIngredientName(textKey or L.EDIT_ROW_ID_INVALID, 1, 0.3, 0.3)
+        end
+        ---@param item ResolvedItem
+        local function commitIngredient(item)
+            -- Items mapped as a tracked buff/enchant source can never legitimately serve as
+            -- an ingredient too. Silently clear the input + preview; the red drop-border
+            -- already telegraphed why this won't stick.
+            if ns.mappedItemBuffs[item.itemID] or ns.mappedEnchantItems[item.itemID] then
+                rowConfig.ingredient = nil
+                frame.ingBox:SetText("")
+                clearPreview()
+                ingResolveState.lastAttempt = nil
+                init(true)
+                return
+            end
+            rowConfig.ingredient = item.itemID
             showResolved(item)
-            lastIngredientAttempt = nil
+            ingResolveState.lastAttempt = nil
             init(true)
         end
         local function resolveIngredient()
-            if ingredientRetryTimer then
-                return
-            end
             local text = frame.ingBox:GetText() or ""
             if text == "" then
                 -- Empty input clears the binding.
                 if rowConfig.ingredient ~= nil then
                     rowConfig.ingredient = nil
                     clearPreview()
-                    lastIngredientAttempt = nil
+                    ingResolveState.lastAttempt = nil
                     init(true)
                 end
                 return
             end
             local id = tonumber(text)
             if not id or id <= 0 then
-                frame.ingIcon:Hide()
-                setIngredientName(L.EDIT_ROW_ID_INVALID, 1, 0.3, 0.3)
+                setIngredientError()
                 return
             end
-            local item = ns.utils.ValidateItem(id)
-            if item then
-                commitIngredient(id, item)
-                return
-            end
-            if lastIngredientAttempt == id then
-                frame.ingIcon:Hide()
-                setIngredientName(L.EDIT_ROW_ID_INVALID, 1, 0.3, 0.3)
-                return
-            end
-            lastIngredientAttempt = id
-            -- Hide stale preview while we wait for the cache.
-            frame.ingIcon:Hide()
-            setIngredientName(L.EDIT_ROW_ID_LOOKING, 1, 0.82, 0)
-            ingredientRetryTimer = C_Timer.NewTimer(0.3, function()
-                ingredientRetryTimer = nil
-                -- frame.activeRow gets overwritten on each open; compare against this closure's
-                -- captured rowConfig to detect a modal switch mid-flight.
-                if not frame:IsShown() or frame.activeRow ~= rowConfig then
-                    return
-                end
-                local resolved = ns.utils.ValidateItem(id)
-                if resolved then
-                    commitIngredient(id, resolved)
-                else
+            resolveWithRetry({
+                id = id,
+                state = ingResolveState,
+                tryFn = function(i)
+                    return ns.utils.ValidateItem(i)
+                end,
+                onResolved = function(item)
+                    commitIngredient(item)
+                end,
+                onError = function()
+                    setIngredientError()
+                end,
+                onLooking = function()
                     frame.ingIcon:Hide()
-                    setIngredientName(L.EDIT_ROW_ID_INVALID, 1, 0.3, 0.3)
-                end
-            end)
+                    setIngredientName(L.EDIT_ROW_ID_LOOKING, 1, 0.82, 0)
+                end,
+            })
         end
         frame.ingBox:SetScript("OnEnterPressed", function(self)
             resolveIngredient()
             self:ClearFocus()
         end)
         frame.ingBox:SetScript("OnEditFocusLost", resolveIngredient)
+
+        -- Per-open accept closure for the ingredient input. References this open's
+        -- rowConfig/commitIngredient/setIngredientError via upvalues; lazy-block drag scripts
+        -- (registered once) dispatch to it via `frame.ingAcceptCursor`.
+        frame.ingAcceptCursor = function()
+            local cursorType, itemID = GetCursorInfo()
+            if not cursorType then
+                return
+            end
+            if cursorType ~= "item" or not itemID then
+                ClearCursor()
+                return
+            end
+            local item = ns.utils.ValidateItem(itemID)
+            ClearCursor()
+            if not item then
+                setIngredientError()
+                return
+            end
+            frame.ingBox:SetText(tostring(item.itemID))
+            frame.ingBox:ClearFocus()
+            commitIngredient(item)
+        end
     end
     frame.clickBox:SetScript("OnClick", commit)
     frame.hideBox:SetScript("OnClick", commit)
@@ -3793,11 +3992,6 @@ local function commitDrop(config, placement, rowIndex, label)
     end
     setTrackedBuffs(config)
     init(true)
-    if placement == "merged" then
-        ConsumableTrackerAddon:Print(string.format(L.MSG_ADDED_TO_ROW, label, rowIndex))
-    else
-        ConsumableTrackerAddon:Print(string.format(L.MSG_NOW_TRACKING, label))
-    end
 end
 
 -- Bottom zone: add (or merge) a tracked entry from the cursor's item/spell.

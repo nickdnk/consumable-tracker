@@ -270,6 +270,68 @@ function ns.utils.EncapsulateIconString(icon, size)
     return string.format("|T%d:%d|t", icon, size)
 end
 
+-- Drop-affordance border for a Frame (typically an InputBoxTemplate EditBox or the row-edit
+-- icon grid). Shows a tooltip-style green edge while the user hovers the target AND the
+-- cursor carries something `isValidCursor` says is OK to drop here; shows a red edge for
+-- unsupported cursor contents; hides on leave plus on the drop event itself. Fully self-
+-- contained — callers don't get a handle back.
+--
+-- `pads` lets the caller override the anchor offsets when the default InputBoxTemplate
+-- chrome compensation doesn't fit (e.g. a plain backdrop frame wants flush 0/0/0).
+---@param target Frame
+---@param isValidCursor fun(cursorType:string?, arg1:any, arg2:any, arg3:any):boolean
+---@param pads {l:number, r:number, v:number}?
+function ns.utils.AttachItemDropBorder(target, isValidCursor, pads)
+    local lPad, rPad, vPad
+    if pads then
+        lPad, rPad, vPad = pads.l, pads.r, pads.v
+    else
+        -- Default offsets are tuned for InputBoxTemplate. ElvUI strips InputBoxTemplate
+        -- chrome and resizes the visible input tight to the EditBox region; default Bliz
+        -- keeps side artwork that overhangs by ~10px.
+        local elvuiLoaded = (C_AddOns and C_AddOns.IsAddOnLoaded and C_AddOns.IsAddOnLoaded("ElvUI"))
+            or (IsAddOnLoaded and IsAddOnLoaded("ElvUI"))
+            or false
+        lPad = elvuiLoaded and 8 or 8
+        rPad = elvuiLoaded and 8 or 3
+        vPad = elvuiLoaded and 4 or 2
+    end
+
+    local border = CreateFrame("Frame", nil, target, "BackdropTemplate")
+    border:SetBackdrop({
+        edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+        edgeSize = 12,
+    })
+    border:SetBackdropBorderColor(0.3, 1, 0.3, 1)
+    border:Hide()
+    border:SetPoint("TOPLEFT", target, "TOPLEFT", -lPad, vPad)
+    border:SetPoint("BOTTOMRIGHT", target, "BOTTOMRIGHT", rPad, -vPad)
+
+    target:HookScript("OnEnter", function()
+        local cursorType, arg1, arg2, arg3 = GetCursorInfo()
+        if not cursorType then
+            return
+        end
+        if isValidCursor(cursorType, arg1, arg2, arg3) then
+            border:SetBackdropBorderColor(0.3, 1, 0.3, 1)
+        else
+            border:SetBackdropBorderColor(1, 0.2, 0.2, 1)
+        end
+        border:Show()
+    end)
+    target:HookScript("OnLeave", function()
+        border:Hide()
+    end)
+    -- Drops always come through OnMouseUp (click-to-pick / click-to-place) or OnReceiveDrag
+    -- (true drag-release). Either path means the cursor is about to change, so hide here
+    -- and the border won't linger after the drop closure consumes the cursor.
+    local function hideBorder()
+        border:Hide()
+    end
+    target:HookScript("OnMouseUp", hideBorder)
+    target:HookScript("OnReceiveDrag", hideBorder)
+end
+
 ---@param seconds integer
 ---@return string
 function ns.utils.FormatDuration(seconds)

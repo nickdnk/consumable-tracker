@@ -531,10 +531,49 @@ function ns.Pure.RowKind(rowConfig)
     return rk.ITEMS
 end
 
----   "type_mismatch": id resolves to a kind that doesn't fit this row (definitive — no retry)
----   "no_use"       : items row, item has no usable spell/buff mapping (definitive)
---- A nil/nil return means the client cache hasn't populated yet (caller may retry).
----
+--- First row in `config` that already contains `id`. Callers compare the returned index to
+--- the row they're editing to decide between the "same row" and "other row" duplicate
+--- messages.
+
+---@param config BuffConfig[]
+---@param id integer
+---@return integer? index
+---@return string? rowName
+function ns.Pure.FindRowContainingId(config, id)
+    local rk = ns.rowKey
+    for i, row in ipairs(config) do
+        local rowKind = ns.Pure.RowKind(row)
+        if rowKind == rk.BUFFS then
+            for _, entry in ipairs(row.buffs or {}) do
+                if entry == id then
+                    return i, row.name
+                end
+            end
+        elseif rowKind == rk.ENCHANTS then
+            for _, entry in ipairs(row.enchants or {}) do
+                if entry == id then
+                    return i, row.name
+                end
+            end
+        else
+            for _, entry in ipairs(row.items or {}) do
+                if type(entry) == "number" then
+                    if entry == id then
+                        return i, row.name
+                    end
+                elseif type(entry) == "table" and entry.ids then
+                    for _, sub in ipairs(entry.ids) do
+                        if sub == id then
+                            return i, row.name
+                        end
+                    end
+                end
+            end
+        end
+    end
+    return nil, nil
+end
+
 --- Spell IDs and item IDs share the integer namespace, so each branch only checks its own
 --- namespace; cross-namespace "but it could be the other kind" is never used as evidence.
 ---
