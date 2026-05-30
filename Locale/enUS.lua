@@ -132,7 +132,16 @@ L.OPT_RECEIVE_PROFILE_CONFIRM = "Player: %s\nProfile name: %s\nRows in config: %
 L.OPT_IGNORE_SENDER = "Ignore sender"
 -- Chat confirmation printed after the user accepts a shared profile import.
 -- %s = the final profile name after dedupe (may include " <from sender>" suffix).
+-- Template used when storing an imported profile. %s = original name, %s = sender. Kept
+-- intentionally compact (no parentheses) so it nests cleanly inside the dedupe "(n)" suffix.
+L.PROFILE_FROM_FORMAT = "%s <from %s>"
 L.MSG_PROFILE_IMPORTED = "Profile imported as '%s'."
+-- Printed when an incoming shared profile fails validation. %s = the proposed import name,
+-- %s = validator error / fallback (`MSG_INVALID_CONFIG`).
+L.MSG_PROFILE_IMPORT_FAILED = "Could not import profile '%s': %s"
+-- Printed when a share link click can't be parsed. %s = an internal error code (no_match,
+-- missing_sender, missing_profile, not_string) — used for debugging malformed links.
+L.SHARE_LINK_INVALID = "Could not read share link (%s)."
 -- Header above the profile list. %s = colored player name, %d = profile count.
 L.OPT_PROFILES_FOR = "Profiles for %s (%d)"
 -- Section header for the dual-spec binding controls on the Profiles panel.

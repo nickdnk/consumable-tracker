@@ -2080,8 +2080,12 @@ local function onShareDataReceived(prefix, payload, distribution, sender)
     if result == 2 then
         return
     end
-    local importName = string.format("%s <from %s>", obj.name, sender)
-    local dialog = StaticPopup_Show("CONSUMABLE_TRACKER_RECEIVE_PROFILE", sender, obj.name, #cleanBuffs)
+    local importName = string.format(L.PROFILE_FROM_FORMAT, obj.name, sender)
+    -- StaticPopup_Show only forwards two text args; pre-format the body since we have three
+    -- substitutions (sender, profile name, row count).
+    StaticPopupDialogs["CONSUMABLE_TRACKER_RECEIVE_PROFILE"].text =
+        string.format(L.OPT_RECEIVE_PROFILE_CONFIRM, sender, obj.name, #cleanBuffs)
+    local dialog = StaticPopup_Show("CONSUMABLE_TRACKER_RECEIVE_PROFILE")
     if dialog then
         ---@cast dialog table
         dialog.data = {
@@ -2117,8 +2121,10 @@ local function onShareLinkClicked(sender, profileName)
         if not entry then
             return
         end
-        local importName = string.format("%s <from %s>", entry.name, sender)
-        local dialog = StaticPopup_Show("CONSUMABLE_TRACKER_RECEIVE_PROFILE", sender, entry.name, #entry.buffs)
+        local importName = string.format(L.PROFILE_FROM_FORMAT, entry.name, sender)
+        StaticPopupDialogs["CONSUMABLE_TRACKER_RECEIVE_PROFILE"].text =
+            string.format(L.OPT_RECEIVE_PROFILE_CONFIRM, sender, entry.name, #entry.buffs)
+        local dialog = StaticPopup_Show("CONSUMABLE_TRACKER_RECEIVE_PROFILE")
         if dialog then
             ---@cast dialog table
             dialog.data = { importName = importName, buffs = entry.buffs, sender = sender }
@@ -2134,15 +2140,12 @@ hooksecurefunc("SetItemRef", function(link, text)
     if link ~= SHARE_LINK_TAG then
         return
     end
-    if type(text) ~= "string" then
+    local sender, profileName, err = ns.Pure.ParseShareLinkText(text)
+    if err then
+        ConsumableTrackerAddon:Print(string.format(L.SHARE_LINK_INVALID, err))
         return
     end
-    -- Strip color escapes from the visible label, then pull sender + profile.
-    local stripped = text:gsub("|c[Ff][Ff]......", ""):gsub("|r", "")
-    local sender, profileName = stripped:match(SHARE_PLAIN_PATTERN)
-    if sender and profileName then
-        onShareLinkClicked(sender, profileName)
-    end
+    onShareLinkClicked(sender, profileName)
 end)
 
 -- Rewrite plain-text share markers in incoming chat to clickable links. Same filter
@@ -2250,7 +2253,7 @@ end
 function ConsumableTrackerAddon:ImportSharedProfile(importName, buffs)
     local result, _, err = ns.Validator.Validate(true, buffs)
     if result == 2 then
-        self:Print(string.format("Could not import profile '%s': %s", importName, err or L.MSG_INVALID_CONFIG))
+        self:Print(string.format(L.MSG_PROFILE_IMPORT_FAILED, importName, err or L.MSG_INVALID_CONFIG))
         return
     end
     local db = self.db

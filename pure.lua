@@ -4,6 +4,38 @@ local _, ns = ...
 
 ns.Pure = {}
 
+---Parse the visible label of a profile-share chat link, returning the sender's character
+---name and the profile name. Defensive against malformed inputs (missing brackets, empty
+---fields, color codes mixed in). Returns nil + an error code on any failure.
+---
+---Expected text shape (after color-code stripping):
+---     "[ConsumableTracker: <sender> - <profile>]"
+---
+---Where <sender> contains no whitespace (player names + realm-suffixes are OK because they
+---use hyphens, not spaces) and <profile> may contain any non-bracket characters.
+---@alias ShareLinkParseError "not_string"|"no_match"|"missing_sender"|"missing_profile"
+---@param text string
+---@return string? sender
+---@return string? profileName
+---@return ShareLinkParseError? err
+function ns.Pure.ParseShareLinkText(text)
+    if type(text) ~= "string" then
+        return nil, nil, "not_string"
+    end
+    local stripped = text:gsub("|c[Ff][Ff]......", ""):gsub("|r", "")
+    local sender, profileName = stripped:match("%[ConsumableTracker: ([^%s]+) %- (.-)%]")
+    if not sender or not profileName then
+        return nil, nil, "no_match"
+    end
+    if sender == "" then
+        return nil, nil, "missing_sender"
+    end
+    if profileName == "" then
+        return nil, nil, "missing_profile"
+    end
+    return sender, profileName
+end
+
 ---@param isInRaid boolean
 ---@param isInGroup boolean
 ---@return 'raid'|'party'|'solo'
