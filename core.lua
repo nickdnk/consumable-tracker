@@ -968,6 +968,19 @@ local function setBuffContainerSize()
         frames.headerRow:SetPoint("TOPRIGHT", frames.mainConsumablesContainer, "TOPRIGHT", 0, 0)
     end
 
+    -- Drop zones sit on the opposite edge from the header so they extend the row stack rather
+    -- than overlap the title bar.
+    for _, zone in ipairs({ frames.dropZone, frames.enchantDropZone }) do
+        zone:ClearAllPoints()
+        if bottomAnchor then
+            zone:SetPoint("BOTTOMLEFT", frames.mainConsumablesContainer, "TOPLEFT", 0, 2)
+            zone:SetPoint("BOTTOMRIGHT", frames.mainConsumablesContainer, "TOPRIGHT", 0, 2)
+        else
+            zone:SetPoint("TOPLEFT", frames.mainConsumablesContainer, "BOTTOMLEFT", 0, -2)
+            zone:SetPoint("TOPRIGHT", frames.mainConsumablesContainer, "BOTTOMRIGHT", 0, -2)
+        end
+    end
+
     -- In edit mode every row is shown (with its selection checkbox) so visibility can be toggled.
     frames.minimizeButtonTexture:SetDesaturated(editModeActive)
 
