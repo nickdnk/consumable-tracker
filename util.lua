@@ -341,6 +341,12 @@ function ns.utils.CreateTooltipForRow(row)
             val = val .. printForItem(buff.item)
         end
     end
+    -- Buff rows backed by an `ingredient` reagent: surface the reagent's icon + name + count
+    -- so the tooltip mirrors what items rows show. countItem stamps `.count` onto the
+    -- ResolvedItem at scan time, so we can re-use printForItem directly.
+    if row.ingredientItem then
+        val = val .. printForItem(row.ingredientItem)
+    end
 
     return val .. "\n" .. ns.utils.EncapsulateStringInColor(string.format(ns.L.TOTAL, row.totalItemCount), white)
 end
