@@ -833,7 +833,7 @@ local function createBar(index)
     -- Edit-mode visibility toggle. Created once with the slash overlay always present (Hide
     -- when on, Show when off). updateBar flips the visual + tooltip state via setSlashShown
     -- + isOn. The OnClick captures the stable pool-slot index.
-    local toggleOffset = 3 + ConsumableTrackerConfiguration.rowSize / 2 + 3
+    local toggleOffset = 3
     ---@type SelectionToggle
     local toggle = CreateFrame("Button", nil, wrapper)
     toggle:SetSize(ConsumableTrackerConfiguration.rowSize - 1, ConsumableTrackerConfiguration.rowSize - 1)
@@ -1035,8 +1035,7 @@ local function createBar(index)
 end
 
 -- Re-anchor every frame whose position depends on rightAlign. Cheap idempotent ClearAllPoints
--- + SetPoint; called from updateBar on every load (caching the previous value here led to
--- desync with setConstraintsForProtectionBar's own re-anchoring of bar/absorbBar).
+-- + SetPoint; called from updateBar on every load.
 ---@param wrapper BuffBarWrapper
 ---@param rightAlign boolean
 local function reanchorForRightAlign(wrapper, rightAlign)
@@ -1047,7 +1046,7 @@ local function reanchorForRightAlign(wrapper, rightAlign)
         wrapper.bar.texture:SetPoint("LEFT", wrapper, "LEFT")
     end
 
-    local toggleOffset = 3 + ConsumableTrackerConfiguration.rowSize / 2 + 3
+    local toggleOffset = 3
     wrapper.selectionToggle:ClearAllPoints()
     if rightAlign then
         wrapper.selectionToggle:SetPoint("LEFT", wrapper, "RIGHT", toggleOffset, 0)
@@ -1088,9 +1087,8 @@ end
 local function updateBar(wrapper, resolvedRow, barCount, rightAlign)
     wrapper.activeRow = resolvedRow
 
-    -- Always re-anchor: SetPoint/ClearAllPoints are cheap, and any cache gating here has
-    -- to stay perfectly in sync with setConstraintsForProtectionBar's own re-anchoring.
-    -- Sync mismatches stranded text + duration on the old side when rightAlign flipped.
+    -- Always re-anchor: SetPoint/ClearAllPoints are cheap and setConstraintsForProtectionBar
+    -- re-anchors bar/absorbBar unconditionally too, so the two sides stay in sync.
     reanchorForRightAlign(wrapper, rightAlign)
 
     local k = applyBarButtons(wrapper, resolvedRow)
