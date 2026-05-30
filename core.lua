@@ -1313,15 +1313,19 @@ local function setBuffContainerSize()
 end
 
 local function attemptToUpdateVisibleRows()
-    if
-        not ConsumableTrackerConfiguration.onlyShowMissingOrWarning
-        or not ConsumableTrackerAddon.addonState.requiresFrameUpdates
-    then
+    if not ConsumableTrackerAddon.addonState.requiresFrameUpdates then
         return
     end
-    if not InCombatLockdown() then
-        setBuffContainerSize()
+    -- Visibility filter off → no rendering work needed; safe to clear the flag.
+    if not ConsumableTrackerConfiguration.onlyShowMissingOrWarning then
+        ConsumableTrackerAddon.addonState.requiresFrameUpdates = false
+        return
     end
+    -- In combat → defer; keep the flag set so a later call (post-combat) still runs.
+    if InCombatLockdown() then
+        return
+    end
+    setBuffContainerSize()
 end
 
 ---@param row integer
@@ -1540,7 +1544,9 @@ function ConsumableTrackerAddon:updateState(row, state)
                             and ConsumableTrackerConfiguration.alarmSound
                             and #ConsumableTrackerConfiguration.alarmSound > 0
                         then
-                            -- prevent playing sounds too close to each other.
+                            -- Global 0.3s cooldown across all rows: any second row crossing its
+                            -- warning threshold within that window is intentionally silenced to
+                            -- avoid stacked alerts.
                             if
                                 ConsumableTrackerAddon.addonState.lastSoundPlayed == 0
                                 or t - ConsumableTrackerAddon.addonState.lastSoundPlayed > 0.3
@@ -2789,8 +2795,13 @@ local enchantPoller = nil
 local function pollEnchants()
     if enchantPoller then
         enchantPoller:Cancel()
+        enchantPoller = nil
     end
-
+    -- Skip the 1Hz ticker entirely when no row tracks a weapon enchant.
+    local maps = ConsumableTrackerAddon.addonState.enchantIdIdToResolvedBuff
+    if not (next(maps[utils.ENCHANT_SLOT_MAINHAND]) or next(maps[utils.ENCHANT_SLOT_OFFHAND])) then
+        return
+    end
     enchantPoller = C_Timer.NewTicker(1, function()
         checkEnchants(true)
         attemptToUpdateVisibleRows()
