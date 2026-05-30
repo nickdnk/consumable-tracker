@@ -16,7 +16,7 @@ L.EDIT_TITLE = "Mode édition"
 L.EDIT_BULLET_DRAG = "• Glissez un objet ou un sort pour l'ajouter."
 L.EDIT_BULLET_DELETE_ROW = "• Maj+clic droit sur une ligne pour la supprimer."
 L.EDIT_BULLET_TOGGLE = "• Basculez la visibilité et le caractère cliquable de chaque ligne."
-L.EDIT_BULLET_REORDER = "• Réorganisez les lignes avec les flèches haut/bas."
+L.EDIT_BULLET_REORDER = "• Glissez une ligne sur une autre pour les permuter."
 
 L.VISIBILITY_TOGGLE_DESC = "Affiche ou masque cette ligne dans le suivi."
 L.STATE_VISIBLE = "Visible"

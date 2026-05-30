@@ -137,6 +137,7 @@
 
 ---@class Texture : Region
 ---@field SetTexture fun(self:Texture, path:string|integer)
+---@field GetTexture fun(self:Texture):string|integer|nil
 ---@field SetColorTexture fun(self:Texture, r:number, g:number, b:number, a:number?)
 ---@field SetDesaturated fun(self:Texture, on:boolean)
 ---@field SetShown fun(self:Texture, shown:boolean)

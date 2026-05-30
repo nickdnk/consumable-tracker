@@ -346,8 +346,6 @@ end
 ---@field rightAlign boolean
 ---@field showProtectionBar boolean
 ---@field selectionToggle Button
----@field reorderUp Button
----@field reorderDown Button
 ---@field iconGlow Texture           @edit-mode only: pulsing border on the row icon
 ---@field iconGlowAnim AnimationGroup
 ---@field iconHolder Frame
@@ -472,6 +470,45 @@ local function styleDropZone(frame, labelText, color, hoverText)
         self:SetBackdropBorderColor(color.r, color.g, color.b, 0.8)
         label:SetText(labelText)
     end)
+end
+
+-- Drag-to-reorder state. The source index is the row currently being dragged (nil between
+-- drags). The ghost frame is created fresh on drag start and torn down on stop, so nothing
+-- lingers between drags.
+---@type integer?
+local rowDragSrcIndex
+---@type Frame?
+local rowDragGhost
+
+local function destroyRowDragGhost()
+    if not rowDragGhost then
+        return
+    end
+    rowDragGhost:Hide()
+    rowDragGhost:SetScript("OnUpdate", nil)
+    rowDragGhost:SetParent(nil)
+    rowDragGhost = nil
+end
+
+local function createRowDragGhost(iconTex)
+    destroyRowDragGhost()
+    local ghost = CreateFrame("Frame", nil, UIParent)
+    ghost:SetFrameStrata("TOOLTIP")
+    ghost:SetSize(32, 32)
+    local tex = ghost:CreateTexture(nil, "ARTWORK")
+    tex:SetAllPoints(true)
+    tex:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    tex:SetVertexColor(0.8, 0.8, 0.8, 0.75)
+    if iconTex then
+        tex:SetTexture(iconTex)
+    end
+    ghost:SetScript("OnUpdate", function(self)
+        local x, y = GetCursorPosition()
+        local scale = UIParent:GetEffectiveScale()
+        self:ClearAllPoints()
+        self:SetPoint("CENTER", UIParent, "BOTTOMLEFT", x / scale, y / scale)
+    end)
+    rowDragGhost = ghost
 end
 
 ---Creates a new bar frame.
@@ -875,6 +912,29 @@ local function createBar(index, resolvedRow, barCount, rightAlign)
         wrapper.hoverTint:Hide()
     end)
 
+    -- Drag-to-reorder: while edit mode is on, the user can grab a row's bar and drop it on
+    -- another row's bar to swap them. Outside edit mode the drag start is gated off so
+    -- regular clicks aren't intercepted by latent drag pickup.
+    wrapper.bar:RegisterForDrag("LeftButton")
+    wrapper.bar:SetScript("OnDragStart", function()
+        if not editModeActive then
+            return
+        end
+        rowDragSrcIndex = wrapper.index
+        local iconTex = wrapper.bar.texture and wrapper.bar.texture:GetTexture()
+        createRowDragGhost(iconTex)
+    end)
+    wrapper.bar:SetScript("OnDragStop", destroyRowDragGhost)
+    wrapper.bar:SetScript("OnReceiveDrag", function()
+        local src = rowDragSrcIndex
+        rowDragSrcIndex = nil
+        destroyRowDragGhost()
+        if not editModeActive or not src or src == wrapper.index then
+            return
+        end
+        ConsumableTrackerAddon:SwapRows(src, wrapper.index)
+    end)
+
     -- Icon grid size. Zero when the row has no usable buttons (e.g. spells you can't cast); in
     -- edit mode such a row still gets a fold-out holding just the drop zone (see refreshEditMode),
     -- so you can still drop more onto it.
@@ -901,36 +961,6 @@ local function createBar(index, resolvedRow, barCount, rightAlign)
             index
         )
     )
-
-    -- Reorder controls (edit mode only): up/down arrows stacked on the same side as the
-    -- hidden toggle and fold-out. Fold-out is disabled in edit mode (see hoverFrame), so all
-    -- three controls share that side without contention.
-    ---@param texture string
-    ---@param isUp boolean
-    ---@param delta integer
-    ---@return Button
-    local function createReorderButton(texture, isUp, delta)
-        local btn = CreateFrame("Button", nil, wrapper)
-        local half = ConsumableTrackerConfiguration.rowSize / 2
-        btn:SetSize(half, half)
-        local relPoint, x = "LEFT", -3
-        local myPoint = isUp and "BOTTOMRIGHT" or "TOPRIGHT"
-        if rightAlign then
-            relPoint, x = "RIGHT", 3
-            myPoint = isUp and "BOTTOMLEFT" or "TOPLEFT"
-        end
-        btn:SetPoint(myPoint, wrapper, relPoint, x, 0)
-        btn:SetNormalTexture(texture)
-        btn:SetHighlightTexture(texture)
-        btn:SetFrameStrata("HIGH")
-        btn:Hide()
-        btn:SetScript("OnClick", function()
-            ConsumableTrackerAddon:MoveRow(index, delta)
-        end)
-        return btn
-    end
-    wrapper.reorderUp = createReorderButton("Interface\\ChatFrame\\UI-ChatIcon-ScrollUp-Up", true, -1)
-    wrapper.reorderDown = createReorderButton("Interface\\ChatFrame\\UI-ChatIcon-ScrollDown-Up", false, 1)
 
     -- init bar state
     wrapper.state = {
@@ -2622,19 +2652,7 @@ local function refreshEditMode()
         frames.enchantDropZone:Hide()
     end
 
-    local rowCount = #ConsumableTrackerAddon.addonState.resolvedConfiguration
     for _, wrapper in pairs(ConsumableTrackerAddon.addonState.bars) do
-        local rowVisible = wrapper:GetAlpha() > 0
-        wrapper.reorderUp:SetShown(edit and rowVisible)
-        wrapper.reorderDown:SetShown(edit and rowVisible)
-
-        -- Grey out + disable the arrow that can't move this row (top row up, bottom row down).
-        local canUp, canDown = wrapper.index > 1, wrapper.index < rowCount
-        wrapper.reorderUp:SetEnabled(canUp)
-        wrapper.reorderUp:GetNormalTexture():SetDesaturated(not canUp)
-        wrapper.reorderDown:SetEnabled(canDown)
-        wrapper.reorderDown:GetNormalTexture():SetDesaturated(not canDown)
-
         -- Size the fold-out. Outside edit mode it matches the icons (drop zone hidden). In edit
         -- mode it also spans the drop zone: width += zone (+3px gap only when there are icons),
         -- and height is at least one icon so a button-less row can still show just the zone.
@@ -4137,16 +4155,16 @@ function ConsumableTrackerAddon:RemoveTrackedRow(rowIndex)
     commitRemoval(config)
 end
 
--- Reorder a row (edit-mode up/down arrows). Reordering can't invalidate config, so no
--- validation. Edit mode only (auto-exits on combat), so no combat guard is needed.
----@param rowIndex integer
----@param delta integer  -- -1 up, +1 down
-function ConsumableTrackerAddon:MoveRow(rowIndex, delta)
-    -- Mutate the live config directly: MoveRow only swaps in-bounds (no mutation when clamped),
-    -- can't fail, and runs synchronously, so no defensive copy is needed.
+-- Swap two rows by index (drag-to-reorder in edit mode). Reordering can't invalidate config,
+-- so no validation. Edit mode only (auto-exits on combat), so no combat guard is needed.
+---@param a integer
+---@param b integer
+function ConsumableTrackerAddon:SwapRows(a, b)
+    -- Mutate the live config directly: SwapRowIndex is a pure in-place swap with bounds
+    -- checks, can't fail, and runs synchronously, so no defensive copy is needed.
     local config = getTrackedBuffs()
-    if ns.Pure.MoveRow(config, rowIndex, delta) == rowIndex then
-        return -- clamped at an end; nothing to do
+    if not ns.Pure.SwapRowIndex(config, a, b) then
+        return
     end
     commitRemoval(config) -- same commit path: assign + rebuild (no validation needed)
 end

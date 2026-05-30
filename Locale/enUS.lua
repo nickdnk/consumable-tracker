@@ -15,7 +15,7 @@ L.EDIT_TITLE = "Edit Mode"
 L.EDIT_BULLET_DRAG = "• Drag an item or spell in to add it."
 L.EDIT_BULLET_DELETE_ROW = "• Shift+right-click a row to delete it."
 L.EDIT_BULLET_TOGGLE = "• Toggle each row's visibility and clickable state."
-L.EDIT_BULLET_REORDER = "• Reorder rows with the up/down arrows."
+L.EDIT_BULLET_REORDER = "• Drag a row onto another to swap their order."
 
 -- Per-row toggles
 L.VISIBILITY_TOGGLE_DESC = "Hides or shows this row in the tracker."

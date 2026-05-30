@@ -19,7 +19,7 @@ L.EDIT_TITLE = "Bearbeitungsmodus"
 L.EDIT_BULLET_DRAG = "• Gegenstand oder Zauber hineinziehen, um ihn hinzuzufügen."
 L.EDIT_BULLET_DELETE_ROW = "• Umschalt+Rechtsklick auf eine Zeile löscht sie."
 L.EDIT_BULLET_TOGGLE = "• Sichtbarkeit und Klickbarkeit jeder Zeile umschalten."
-L.EDIT_BULLET_REORDER = "• Zeilen mit den Hoch-/Runter-Pfeilen neu anordnen."
+L.EDIT_BULLET_REORDER = "• Ziehe eine Zeile auf eine andere, um sie zu tauschen."
 
 L.VISIBILITY_TOGGLE_DESC = "Blendet diese Zeile im Tracker aus oder ein."
 L.STATE_VISIBLE = "Sichtbar"

@@ -410,18 +410,19 @@ function ns.Pure.RemoveRow(config, rowIndex)
     end
 end
 
---- Swap a row with its neighbour in the given direction. Clamped at the ends (no wrap).
+--- Swap two rows by index. No-op when either index is out of bounds or they're equal.
+--- Used by the drag-to-reorder UI; the old delta-based MoveRow handled only neighbour
+--- swaps, but drag/drop can target any row regardless of distance.
 ---@param config BuffConfig[]
----@param index integer
----@param delta integer   -- -1 to move up, +1 to move down
----@return integer newIndex   -- the row's index after the move (unchanged if clamped)
-function ns.Pure.MoveRow(config, index, delta)
-    local target = index + delta
-    if config[index] == nil or target < 1 or target > #config then
-        return index
+---@param a integer
+---@param b integer
+---@return boolean swapped
+function ns.Pure.SwapRowIndex(config, a, b)
+    if a == b or config[a] == nil or config[b] == nil then
+        return false
     end
-    config[index], config[target] = config[target], config[index]
-    return target
+    config[a], config[b] = config[b], config[a]
+    return true
 end
 
 --- Decide where a dropped enchant (item or imbue spell) belongs for a given weapon slot.

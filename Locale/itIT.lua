@@ -11,7 +11,7 @@ L.EDIT_TITLE = "Modalità modifica"
 L.EDIT_BULLET_DRAG = "• Trascina un oggetto o incantesimo per aggiungerlo."
 L.EDIT_BULLET_DELETE_ROW = "• Maiusc+clic destro su una riga per eliminarla."
 L.EDIT_BULLET_TOGGLE = "• Attiva/disattiva la visibilità e la cliccabilità di ogni riga."
-L.EDIT_BULLET_REORDER = "• Riordina le righe con le frecce su/giù."
+L.EDIT_BULLET_REORDER = "• Trascina una riga su un'altra per scambiarle."
 
 L.VISIBILITY_TOGGLE_DESC = "Nasconde o mostra questa riga nel monitor."
 L.STATE_VISIBLE = "Visibile"
