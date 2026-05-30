@@ -8,10 +8,7 @@ L.CONFIG_DESC = "Apre il pannello delle impostazioni e l'editor di configurazion
 L.COLLAPSE_TITLE = "Comprimi / Espandi"
 L.COLLAPSE_DESC = "Nasconde o mostra tutte le righe monitorate in una volta."
 L.EDIT_TITLE = "Modalità modifica"
-L.EDIT_INTRO = "Personalizza ciò che monitori:"
 L.EDIT_BULLET_DRAG = "• Trascina un oggetto o incantesimo per aggiungerlo."
-L.EDIT_BULLET_DROP_ROW = "• Rilascia sul + di una riga per aggiungerlo a quella riga."
-L.EDIT_BULLET_REMOVE = "• Clicca sulla X rossa di un'icona per rimuoverla."
 L.EDIT_BULLET_TOGGLE = "• Attiva/disattiva la visibilità e la cliccabilità di ogni riga."
 L.EDIT_BULLET_REORDER = "• Riordina le righe con le frecce su/giù."
 
