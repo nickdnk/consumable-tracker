@@ -418,6 +418,14 @@ end
 -- the combat handler that auto-exits it.
 local editModeActive = false
 
+-- Forward declarations for the two cursor-anchored dropdowns (profiles list + settings menu).
+-- The header-bar widgets reference these in closures before the bodies are defined further
+-- down the file; the local slot lets the closure capture the right value once it's assigned.
+---@type fun()
+local showProfilesDropdown
+---@type fun()
+local showSettingsDropdown
+
 -- Edit-mode per-row toggle icons: stock game textures (reliable) with a red slash overlaid
 -- when the toggle is off.
 local ICON_VISIBILITY = "Interface\\Common\\UI-Searchbox-Icon" -- looking glass
@@ -1803,18 +1811,20 @@ local function buildMainContainers()
     -- Display only; switching lives in the config dropdown's Profiles submenu. Bounded by the button
     -- cluster and clipped, with word-wrap off so a long profile name truncates with an ellipsis —
     -- the buttons keep their space when the container is narrowed.
-    ---@class ProfileLabel : Frame
+    ---@class ProfileLabel : Button
     ---@field text FontString
     -- No SetClipsChildren here: across mainConsumablesContainer Hide()/Show() (hideInCombat)
     -- the clip rect goes stale and profileText renders blank. SetWordWrap(false) handles
     -- truncation, and the OnSizeChanged below hides the FontString entirely when the label
     -- is too narrow for anything but a lone "...".
-    local profileLabel = CreateFrame("Frame", nil, headerRow)
+    local profileLabel = CreateFrame("Button", nil, headerRow)
     profileLabel:SetPoint("LEFT", 4, 0)
     profileLabel:SetPoint("TOP")
     profileLabel:SetPoint("BOTTOM")
     profileLabel:SetPoint("RIGHT", buttonFrame, "LEFT", -4, 0)
-    profileLabel:EnableMouse(false)
+    profileLabel:SetScript("OnClick", function()
+        showProfilesDropdown()
+    end)
     local profileText = profileLabel:CreateFontString(nil, "OVERLAY")
     profileText:SetPoint("LEFT", 0, 0)
     profileText:SetPoint("RIGHT", 0, 0)
@@ -1836,7 +1846,7 @@ local function buildMainContainers()
     settingsBtn:SetSize(15, 15)
     settingsBtn:SetPoint("RIGHT")
     settingsBtn:SetScript("OnClick", function()
-        ConsumableTrackerAddon:ShowSettingsDropdownMenu()
+        showSettingsDropdown()
     end)
     settingsBtn:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square")
     settingsBtn:SetScript("OnEnter", function()
@@ -2370,9 +2380,31 @@ local function addProfileMenuButtons(level)
 end
 
 ---@type Frame?
+local profilesMenuFrame
+
+-- Profiles-only dropdown, anchored at the cursor. Reused by both the gear submenu and the
+-- profile-label click. Keeps a singleton frame (Bliz frames can't be freed) and re-binds the
+-- init handler on each open so the live profile list is rebuilt every time.
+showProfilesDropdown = function()
+    if not profilesMenuFrame then
+        profilesMenuFrame = CreateFrame("Frame", nil, UIParent, "UIDropDownMenuTemplate")
+    end
+    if UIDROPDOWNMENU_OPEN_MENU == profilesMenuFrame then
+        CloseDropDownMenus()
+        return
+    end
+    UIDropDownMenu_Initialize(profilesMenuFrame, function(_, level)
+        if level == 1 then
+            addProfileMenuButtons(level)
+        end
+    end, "MENU")
+    ToggleDropDownMenu(1, nil, profilesMenuFrame, "cursor", 0, 0)
+end
+
+---@type Frame?
 local settingsMenuFrame
 
-function ConsumableTrackerAddon:ShowSettingsDropdownMenu()
+showSettingsDropdown = function()
     -- Lazy singleton: keep one UIDropDownMenuTemplate frame around for the session. Bliz
     -- Frames can't be freed, and the user clicks this dropdown repeatedly — recreating per
     -- click would leak a frame each time.
