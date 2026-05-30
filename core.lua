@@ -2831,8 +2831,6 @@ function ConsumableTrackerAddon:ShowRowEditDialog(rowIndex)
         -- has room to render its outset edges without being clipped by the scroll viewport.
         local CELL_INSET = 4
         local gridContentW = gridCellsW + CELL_INSET * 2
-        local FIXED_CELLS_H = math.floor(3.5 * ICON_GRID_STRIDE - ICON_GRID_GAP + 0.5)
-        local FIXED_VIEWPORT_H = FIXED_CELLS_H + CELL_INSET * 2
         local WRAP_INSET = 4
         local SCROLLBAR_W = 20
         local gridViewportW = gridContentW
@@ -2902,13 +2900,15 @@ function ConsumableTrackerAddon:ShowRowEditDialog(rowIndex)
         })
         gridWrap:SetBackdropColor(0, 0, 0, 0.3)
         gridWrap:SetBackdropBorderColor(0.4, 0.4, 0.4, 0.7)
-        gridWrap:SetSize(gridViewportW + WRAP_INSET * 2 + SCROLLBAR_W, FIXED_VIEWPORT_H + WRAP_INSET * 2)
+        -- Fixed width (3 cols + scrollbar). Height is derived per-open from anchors to the
+        -- frame bottom so UI scale / addon font sizes don't push content off-screen.
+        gridWrap:SetWidth(gridViewportW + WRAP_INSET * 2 + SCROLLBAR_W)
         applySkin(gridWrap, { "HandleFrame" })
 
         local gridScroll =
             CreateFrame("ScrollFrame", "ConsumableTrackerRowEditGrid", gridWrap, "UIPanelScrollFrameTemplate")
-        gridScroll:SetSize(gridViewportW, FIXED_VIEWPORT_H)
         gridScroll:SetPoint("TOPLEFT", gridWrap, "TOPLEFT", WRAP_INSET, -WRAP_INSET)
+        gridScroll:SetPoint("BOTTOMRIGHT", gridWrap, "BOTTOMRIGHT", -WRAP_INSET - SCROLLBAR_W, WRAP_INSET)
         applySkin(gridScroll, { "HandleScrollBar" })
         local gridContent = CreateFrame("Frame", nil, gridScroll)
         gridContent:SetSize(gridViewportW, 1)
@@ -2942,7 +2942,6 @@ function ConsumableTrackerAddon:ShowRowEditDialog(rowIndex)
             SIZE = ICON_GRID_SIZE,
             GAP = ICON_GRID_GAP,
             STRIDE = ICON_GRID_STRIDE,
-            VIEWPORT_H = FIXED_VIEWPORT_H,
             VIEWPORT_W = gridViewportW,
             WRAP_INSET = WRAP_INSET,
             CELL_INSET = CELL_INSET,
@@ -3052,7 +3051,7 @@ function ConsumableTrackerAddon:ShowRowEditDialog(rowIndex)
     -- Same buff → same color every time, regardless of order or coexisting groups.
     local colorForGroup = ns.colorForGroup
 
-    local rebuildIconGrid, lastGridRowCount, lastGridViewportH
+    local rebuildIconGrid
     rebuildIconGrid = function()
         local cells = collectCells()
         -- Only tint groups that actually have ≥2 members — a singleton "group" carries no
@@ -3200,12 +3199,9 @@ function ConsumableTrackerAddon:ShowRowEditDialog(rowIndex)
             grid.buttons[i]:Hide()
         end
 
-        lastGridRowCount = #cells == 0 and 0 or math.ceil(#cells / grid.COLS)
-        local cellsH = lastGridRowCount == 0 and 1 or (lastGridRowCount * grid.STRIDE - grid.GAP)
+        local rowCount = #cells == 0 and 0 or math.ceil(#cells / grid.COLS)
+        local cellsH = rowCount == 0 and 1 or (rowCount * grid.STRIDE - grid.GAP)
         grid.content:SetHeight(cellsH + grid.CELL_INSET * 2)
-        -- Viewport stays fixed; wrapper always shown so the dropzone (anchored to the wrapper)
-        -- has stable geometry on empty rows too.
-        lastGridViewportH = grid.VIEWPORT_H + grid.WRAP_INSET * 2
         grid.wrap:Show()
     end
     rebuildIconGrid()
@@ -3213,8 +3209,6 @@ function ConsumableTrackerAddon:ShowRowEditDialog(rowIndex)
     -- carry over (modal is reused across row-switches). Subsequent in-modal rebuilds (e.g.
     -- after a drag-reorder) keep the user's current scroll position.
     grid.scroll:SetVerticalScroll(0)
-    local gridRowCount = lastGridRowCount
-    local gridViewportH = lastGridViewportH
 
     -- Re-flow the modal each open. Minimum is always shown (anchor set once at creation);
     -- ingredient widgets only exist when we've opened at least one buff row.
@@ -3333,6 +3327,10 @@ function ConsumableTrackerAddon:ShowRowEditDialog(rowIndex)
     frame.iconDesc:SetPoint("LEFT", frame, "LEFT", ns.layout.PANEL_LEFT_MARGIN, 0)
     frame.iconDesc:SetPoint("RIGHT", frame, "RIGHT", -ns.layout.PANEL_LEFT_MARGIN, 0)
     grid.wrap:SetPoint("TOPLEFT", frame.iconDesc, "BOTTOMLEFT", 0, -ns.layout.HELP_GAP_DEFAULT)
+    -- Anchor the bottom edge directly above the save button so the scroll viewport fills
+    -- whatever's left between the icon header and the close row. Independent of fixed
+    -- icon-row counts; resilient to UI-scale and font-size changes.
+    grid.wrap:SetPoint("BOTTOM", frame.saveBtn, "TOP", 0, ns.layout.GAP_BEFORE_CHECKBOX)
     frame.modalDropZone:ClearAllPoints()
     frame.modalDropZone:SetPoint("TOPLEFT", grid.wrap, "TOPRIGHT", 8, 0)
     frame.modalDropZone:SetPoint("RIGHT", frame, "RIGHT", -ns.layout.PANEL_LEFT_MARGIN, 0)
@@ -3472,21 +3470,19 @@ function ConsumableTrackerAddon:ShowRowEditDialog(rowIndex)
         addById(tonumber(frame.idBox:GetText()))
     end)
 
-    -- Frame height heuristic: title strip + each form section (~60) + grid viewport + ID input
-    -- + save row. Icon strip is always present now.
+    -- Fixed modal height: title strip + each form section (~60) + a minimum icon-strip
+    -- height + save row. The icon grid itself anchors to the bottom (see grid.wrap layout
+    -- above) so it scales with whatever space is left.
     local saveStripH = 50
     -- name, the always-present minimum/ingredient row, then the shared clickable/hidden +
     -- custom-warning rows.
     local sections = 4
-    -- gridStripH covers: section gap + header line + help gap + desc line + help gap + viewport.
     local gridStripH = ns.layout.GAP_BEFORE_CHECKBOX
         + 20
         + ns.layout.HELP_GAP_DEFAULT
         + 18
         + ns.layout.HELP_GAP_DEFAULT
-        + gridViewportH
-    -- Right column (dropzone + ID input + delete hint) lives beside the grid in the same strip,
-    -- so it doesn't add to vertical height — the grid wrapper dominates.
+        + 160 -- target icon viewport; bottom-anchor takes over from here
     frame:SetHeight(60 + sections * 60 + gridStripH + saveStripH)
 
     -- Commit row state from the live widgets. Auto-saves: there's no manual Save step — every
