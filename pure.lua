@@ -429,18 +429,27 @@ function ns.Pure.RemoveRow(config, rowIndex)
     end
 end
 
---- Swap two rows by index. No-op when either index is out of bounds or they're equal.
---- Used by the drag-to-reorder UI; the old delta-based MoveRow handled only neighbour
---- swaps, but drag/drop can target any row regardless of distance.
+--- Move a row from `src` to `dst`.
+---  - |dst - src| == 1: swap the two neighbours in place. Reads as "drop on neighbour = trade
+---    places", which is what users expect for a single-step drag.
+---  - |dst - src| > 1: lift the row out and re-insert it at the target's index. The moved
+---    row lands on the destination row regardless of direction; intermediate rows shift to
+---    fill the gap.
+--- No-op when either index is out of bounds or they're equal.
 ---@param config BuffConfig[]
----@param a integer
----@param b integer
----@return boolean swapped
-function ns.Pure.SwapRowIndex(config, a, b)
-    if a == b or config[a] == nil or config[b] == nil then
+---@param src integer
+---@param dst integer
+---@return boolean moved
+function ns.Pure.MoveRow(config, src, dst)
+    if src == dst or config[src] == nil or config[dst] == nil then
         return false
     end
-    config[a], config[b] = config[b], config[a]
+    if math.abs(dst - src) == 1 then
+        config[src], config[dst] = config[dst], config[src]
+        return true
+    end
+    local row = table.remove(config, src)
+    table.insert(config, dst, row)
     return true
 end
 

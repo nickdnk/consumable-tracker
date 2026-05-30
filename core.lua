@@ -593,7 +593,7 @@ local function createBtnPoolSlot(wrapper, idx)
         if not editModeActive or not src or src == wrapper.index then
             return
         end
-        ConsumableTrackerAddon:SwapRows(src, wrapper.index)
+        ConsumableTrackerAddon:MoveRow(src, wrapper.index)
     end)
     btn.editBlocker = blocker
 
@@ -1018,7 +1018,7 @@ local function createBar(index)
         if not editModeActive or not src or src == wrapper.index then
             return
         end
-        ConsumableTrackerAddon:SwapRows(src, wrapper.index)
+        ConsumableTrackerAddon:MoveRow(src, wrapper.index)
     end
     wrapper.bar:RegisterForDrag("LeftButton")
     wrapper.bar:SetScript("OnDragStart", startRowDrag)
@@ -4736,15 +4736,17 @@ function ConsumableTrackerAddon:RemoveTrackedRow(rowIndex)
     commitRemoval(config)
 end
 
--- Swap two rows by index (drag-to-reorder in edit mode). Reordering can't invalidate config,
--- so no validation. Edit mode only (auto-exits on combat), so no combat guard is needed.
----@param a integer
----@param b integer
-function ConsumableTrackerAddon:SwapRows(a, b)
-    -- Mutate the live config directly: SwapRowIndex is a pure in-place swap with bounds
-    -- checks, can't fail, and runs synchronously, so no defensive copy is needed.
+-- Move a row from `src` to `dst` (drag-to-reorder in edit mode). Rows between the two
+-- positions shift to fill the gap so the dragged row lands at the drop target and the rest
+-- of the list keeps its relative order. Reordering can't invalidate config, so no validation.
+-- Edit mode only (auto-exits on combat), so no combat guard is needed.
+---@param src integer
+---@param dst integer
+function ConsumableTrackerAddon:MoveRow(src, dst)
+    -- Mutate the live config directly: MoveRow is a pure in-place op with bounds checks,
+    -- can't fail, and runs synchronously, so no defensive copy is needed.
     local config = getTrackedBuffs()
-    if not ns.Pure.SwapRowIndex(config, a, b) then
+    if not ns.Pure.MoveRow(config, src, dst) then
         return
     end
     commitRemoval(config) -- same commit path: assign + rebuild (no validation needed)

@@ -533,36 +533,65 @@ describe("Pure.PlaceDroppedEnchant", function()
     end)
 end)
 
-describe("Pure.SwapRowIndex", function()
-    it("swaps two adjacent rows", function()
+describe("Pure.MoveRow", function()
+    it("moves a row down, landing on the target row", function()
+        local config = { { name = "A" }, { name = "B" }, { name = "C" }, { name = "D" }, { name = "E" } }
+        local ok = Pure.MoveRow(config, 1, 5)
+        assert.is_true(ok)
+        assert.same({ "B", "C", "D", "E", "A" }, {
+            config[1].name,
+            config[2].name,
+            config[3].name,
+            config[4].name,
+            config[5].name,
+        })
+    end)
+
+    it("moves a row up, landing on the target row", function()
+        local config = { { name = "A" }, { name = "B" }, { name = "C" }, { name = "D" }, { name = "E" } }
+        local ok = Pure.MoveRow(config, 5, 1)
+        assert.is_true(ok)
+        assert.same({ "E", "A", "B", "C", "D" }, {
+            config[1].name,
+            config[2].name,
+            config[3].name,
+            config[4].name,
+            config[5].name,
+        })
+    end)
+
+    it("moves a middle row to another middle position", function()
+        local config = { { name = "A" }, { name = "B" }, { name = "C" }, { name = "D" }, { name = "E" } }
+        local ok = Pure.MoveRow(config, 2, 4)
+        assert.is_true(ok)
+        assert.same({ "A", "C", "D", "B", "E" }, {
+            config[1].name,
+            config[2].name,
+            config[3].name,
+            config[4].name,
+            config[5].name,
+        })
+    end)
+
+    it("swaps two adjacent rows when dst is src+1", function()
         local config = { { name = "A" }, { name = "B" }, { name = "C" } }
-        local ok = Pure.SwapRowIndex(config, 1, 2)
+        local ok = Pure.MoveRow(config, 1, 2)
         assert.is_true(ok)
         assert.equals("B", config[1].name)
         assert.equals("A", config[2].name)
         assert.equals("C", config[3].name)
     end)
 
-    it("swaps two non-adjacent rows", function()
-        local config = { { name = "A" }, { name = "B" }, { name = "C" }, { name = "D" } }
-        local ok = Pure.SwapRowIndex(config, 1, 4)
-        assert.is_true(ok)
-        assert.equals("D", config[1].name)
-        assert.equals("A", config[4].name)
-        assert.equals("B", config[2].name)
-        assert.equals("C", config[3].name)
-    end)
-
     it("no-ops when both indices are equal", function()
         local config = { { name = "A" }, { name = "B" } }
-        local ok = Pure.SwapRowIndex(config, 1, 1)
+        local ok = Pure.MoveRow(config, 1, 1)
         assert.is_false(ok)
         assert.equals("A", config[1].name)
     end)
 
     it("no-ops when an index is out of range", function()
         local config = { { name = "A" }, { name = "B" } }
-        local ok = Pure.SwapRowIndex(config, 1, 5)
+        local ok = Pure.MoveRow(config, 1, 5)
         assert.is_false(ok)
         assert.equals("A", config[1].name)
         assert.equals("B", config[2].name)
