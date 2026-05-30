@@ -405,21 +405,50 @@ end
 ---@param row ResolvedRow
 ---@return string
 function ns.utils.CreateTooltipForRow(row)
-    ---@param item ResolvedItem
+    local minimum = row.minimum
+    ---@param count integer
+    ---@return Color
+    local function colorForCount(count)
+        if count == 0 then
+            return ns.utils.NoItemColor
+        end
+        if minimum and minimum > 0 and count < minimum then
+            return ns.utils.ActiveBarWarningColor
+        end
+        return ns.utils.ActiveLabelColor
+    end
+    -- Status icon for the binary cases only: red X for zero, green check when stocked.
+    -- The under-stocked middle state already reads from the yellow count colour; the
+    -- ReadyCheck "?" looked out of place beside it.
+    ---@param count integer
     ---@return string
-    local function printForItem(item)
-        local color = item.count > 0 and ns.utils.ActiveLabelColor or ns.utils.NoItemColor
-        return string.format(
-            "%s %s: %s\n",
-            ns.utils.EncapsulateIconString(item.icon, 14),
-            item.name,
-            ns.utils.EncapsulateStringInColor(tostring(item.count), color)
-        )
+    local function statusIcon(count)
+        local tex
+        if count == 0 then
+            tex = "Interface\\RAIDFRAME\\ReadyCheck-NotReady"
+        elseif minimum and minimum > 0 and count < minimum then
+            return ""
+        else
+            tex = "Interface\\RAIDFRAME\\ReadyCheck-Ready"
+        end
+        return string.format("|T%s:14|t", tex)
     end
 
     ---@type Color
     local white = { r = 1, g = 1, b = 1 }
-    local val = ns.utils.EncapsulateStringInColor(row.name, white)
+
+    ---@param item ResolvedItem
+    ---@return string
+    local function printForItem(item)
+        return string.format(
+            "%s %s %s\n",
+            ns.utils.EncapsulateIconString(item.icon, 14),
+            ns.utils.EncapsulateStringInColor(item.name .. ":", white),
+            ns.utils.EncapsulateStringInColor(tostring(item.count), colorForCount(item.count))
+        )
+    end
+
+    local val = ns.utils.EncapsulateStringInColor(row.name, ns.utils.ActiveBarWarningColor)
     if row.enchantSlot == ns.utils.ENCHANT_SLOT_MAINHAND then
         val = val .. "\n" .. ns.utils.EncapsulateStringInColor(ns.L.ENCHANT_MH, ns.utils.EnchantColor)
     elseif row.enchantSlot == ns.utils.ENCHANT_SLOT_OFFHAND then
@@ -443,7 +472,12 @@ function ns.utils.CreateTooltipForRow(row)
         val = val .. printForItem(row.ingredientItem)
     end
 
-    return val .. "\n" .. ns.utils.EncapsulateStringInColor(string.format(ns.L.TOTAL, row.totalItemCount), white)
+    local total = row.totalItemCount or 0
+    return val
+        .. "\n"
+        .. ns.utils.EncapsulateStringInColor(string.format(ns.L.TOTAL, row.totalItemCount), colorForCount(total))
+        .. " "
+        .. statusIcon(total)
 end
 
 ---@param enchantSlot 16|17

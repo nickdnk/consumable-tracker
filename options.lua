@@ -329,7 +329,6 @@ local function addDropdown(panel, key, label, items, tooltip, onChange)
             info.func = function()
                 Set(key, capturedValue)
                 UIDropDownMenu_SetText(dd, textForValue(capturedValue))
-                CloseDropDownMenus()
                 if onChange then
                     onChange(capturedValue)
                 end
@@ -877,7 +876,6 @@ local function buildProfilesPanel()
             info.func = function()
                 selectedSeed = it.value
                 UIDropDownMenu_SetText(seedDd, it.text)
-                CloseDropDownMenus()
             end
             UIDropDownMenu_AddButton(info, level)
         end
@@ -925,7 +923,6 @@ local function buildProfilesPanel()
             none.checked = current == nil
             none.func = function()
                 map[spec] = nil
-                CloseDropDownMenus()
                 rebuild()
             end
             UIDropDownMenu_AddButton(none, level)
@@ -940,7 +937,6 @@ local function buildProfilesPanel()
                         end
                     end
                     map[spec] = entry.id
-                    CloseDropDownMenus()
                     -- rebuild() syncs both dropdown texts (in case exclusivity cleared the
                     -- other one) instead of just this dropdown's via UIDropDownMenu_SetText.
                     rebuild()
@@ -1030,7 +1026,6 @@ local function buildProfilesPanel()
                 UIDropDownMenu_SetText(copyDd, display)
                 copyBtn:SetEnabled(true)
                 deleteBtn:SetEnabled(true)
-                CloseDropDownMenus()
             end
             UIDropDownMenu_AddButton(info, level)
         end

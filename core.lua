@@ -572,6 +572,28 @@ local function createBtnPoolSlot(wrapper, idx)
             ConsumableTrackerAddon:ShowRowEditDialog(wrapper.index)
         end
     end)
+    -- Drag-to-reorder also has to work when the user grabs a foldout icon instead of the
+    -- row's main bar. Without this, OnDragStart never fires here and the gesture is
+    -- treated as a plain click, which opens the row-edit modal of the source row.
+    blocker:RegisterForDrag("LeftButton")
+    blocker:SetScript("OnDragStart", function()
+        if not editModeActive then
+            return
+        end
+        rowDragSrcIndex = wrapper.index
+        local iconTex = wrapper.bar.texture and wrapper.bar.texture:GetTexture()
+        showRowDragGhost(iconTex)
+    end)
+    blocker:SetScript("OnDragStop", hideRowDragGhost)
+    blocker:SetScript("OnReceiveDrag", function()
+        local src = rowDragSrcIndex
+        rowDragSrcIndex = nil
+        hideRowDragGhost()
+        if not editModeActive or not src or src == wrapper.index then
+            return
+        end
+        ConsumableTrackerAddon:SwapRows(src, wrapper.index)
+    end)
     btn.editBlocker = blocker
 
     return btn
@@ -997,17 +1019,19 @@ local function createBar(index)
     -- Drag-to-reorder: while edit mode is on, the user can grab a row's bar and drop it on
     -- another row's bar to swap them. Outside edit mode the drag start is gated off so
     -- regular clicks aren't intercepted by latent drag pickup.
-    wrapper.bar:RegisterForDrag("LeftButton")
-    wrapper.bar:SetScript("OnDragStart", function()
+    --
+    -- hoverFrame overlaps the row's icon and grabs mouse events first; it has to carry the
+    -- same drag scripts as wrapper.bar so dragging the icon doesn't get treated as a click
+    -- and open the row-edit modal of the source row.
+    local function startRowDrag()
         if not editModeActive then
             return
         end
         rowDragSrcIndex = wrapper.index
         local iconTex = wrapper.bar.texture and wrapper.bar.texture:GetTexture()
         showRowDragGhost(iconTex)
-    end)
-    wrapper.bar:SetScript("OnDragStop", hideRowDragGhost)
-    wrapper.bar:SetScript("OnReceiveDrag", function()
+    end
+    local function receiveRowDrag()
         local src = rowDragSrcIndex
         rowDragSrcIndex = nil
         hideRowDragGhost()
@@ -1015,7 +1039,15 @@ local function createBar(index)
             return
         end
         ConsumableTrackerAddon:SwapRows(src, wrapper.index)
-    end)
+    end
+    wrapper.bar:RegisterForDrag("LeftButton")
+    wrapper.bar:SetScript("OnDragStart", startRowDrag)
+    wrapper.bar:SetScript("OnDragStop", hideRowDragGhost)
+    wrapper.bar:SetScript("OnReceiveDrag", receiveRowDrag)
+    hoverFrame:RegisterForDrag("LeftButton")
+    hoverFrame:SetScript("OnDragStart", startRowDrag)
+    hoverFrame:SetScript("OnDragStop", hideRowDragGhost)
+    hoverFrame:SetScript("OnReceiveDrag", receiveRowDrag)
 
     -- init bar state
     wrapper.state = {
@@ -2323,15 +2355,16 @@ local function addProfileMenuButtons(level)
         info.text = entry.name .. suffix
         info.checked = entry.id == p.active
         info.func = function()
+            -- Submenu items only close their own level by default; force the whole dropdown
+            -- chain down so picking a profile doesn't leave the parent menu hovering open.
+            CloseDropDownMenus()
             -- Shift-click shares the profile to chat as a clickable hyperlink instead of
             -- activating it. Plain click activates as before.
             if IsShiftKeyDown() then
-                CloseDropDownMenus()
                 ConsumableTrackerAddon:ShareProfileToChat(entry)
                 return
             end
             ConsumableTrackerAddon:SetActiveConfig(entry.id)
-            CloseDropDownMenus()
         end
         UIDropDownMenu_AddButton(info, level)
     end
@@ -2396,7 +2429,6 @@ function ConsumableTrackerAddon:ShowSettingsDropdownMenu()
         settings.text = L.MENU_SETTINGS
         settings.func = function()
             ConsumableTrackerAddon:OpenBlizzardSettings()
-            CloseDropDownMenus()
         end
         settings.notCheckable = true
         UIDropDownMenu_AddButton(settings, level)
@@ -2406,10 +2438,9 @@ function ConsumableTrackerAddon:ShowSettingsDropdownMenu()
         local lock = UIDropDownMenu_CreateInfo()
         lock.text = L.OPT_LOCK_NAME
         lock.checked = ConsumableTrackerConfiguration.lockTracker == true
-        lock.keepShownOnClick = true
         lock.isNotRadio = true
-        lock.func = function(self)
-            ConsumableTrackerConfiguration.lockTracker = self.checked and true or false
+        lock.func = function()
+            ConsumableTrackerConfiguration.lockTracker = not ConsumableTrackerConfiguration.lockTracker
             setBuffContainerSize()
         end
         UIDropDownMenu_AddButton(lock, level)
@@ -2417,7 +2448,6 @@ function ConsumableTrackerAddon:ShowSettingsDropdownMenu()
         local conf = UIDropDownMenu_CreateInfo()
         conf.text = L.MENU_ADVANCED
         conf.func = function()
-            CloseDropDownMenus()
             ConsumableTrackerAddon:OpenSettings()
         end
         conf.notCheckable = true
@@ -5132,6 +5162,10 @@ ns.scheduleSettingsApply = scheduleSettingsApply
 function ConsumableTrackerAddon:SlashCommand(msg)
     if msg == "reset" then
         if not InCombatLockdown() then
+            -- Any editor showing the old profile would survive the reset with stale text
+            -- visible and a save-back path that could clobber the new defaults. Close all
+            -- config surfaces (advanced editor, Bliz options, row-edit modal) first.
+            self:CloseConfigForCombat()
             setTrackedBuffs(ConsumableTrackerAddon:BuildDefaultConfig())
             init(true) -- may return 1 on first run while item cache populates; retry runs in the background
             local className = UnitClass("player")
