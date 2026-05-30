@@ -956,11 +956,30 @@ local function setBuffContainerSize()
         frames.mainConsumablesContainer:SetWidth(minWidth)
     end
 
+    -- Header sits on the anchor edge so it stays in place across collapse/expand: top of the
+    -- frame when mainAnchor is TOPLEFT, bottom when BOTTOMLEFT.
+    local bottomAnchor = ConsumableTrackerConfiguration.mainAnchor == "BOTTOMLEFT"
+    frames.headerRow:ClearAllPoints()
+    if bottomAnchor then
+        frames.headerRow:SetPoint("BOTTOMLEFT", frames.mainConsumablesContainer, "BOTTOMLEFT", 0, 0)
+        frames.headerRow:SetPoint("BOTTOMRIGHT", frames.mainConsumablesContainer, "BOTTOMRIGHT", 0, 0)
+    else
+        frames.headerRow:SetPoint("TOPLEFT", frames.mainConsumablesContainer, "TOPLEFT", 0, 0)
+        frames.headerRow:SetPoint("TOPRIGHT", frames.mainConsumablesContainer, "TOPRIGHT", 0, 0)
+    end
+
     -- In edit mode every row is shown (with its selection checkbox) so visibility can be toggled.
     frames.minimizeButtonTexture:SetDesaturated(editModeActive)
 
+    -- Chevron flips with the anchor so it always points toward the row stack relative to the
+    -- header. Top-anchored: collapsed shows ^ (rows hidden above), expanded shows v. Bottom-
+    -- anchored: collapsed shows v (rows hidden below), expanded shows ^.
+    local arrowCollapsed = bottomAnchor and "Interface\\ChatFrame\\UI-ChatIcon-ScrollDown-Up"
+        or "Interface\\ChatFrame\\UI-ChatIcon-ScrollUp-Up"
+    local arrowExpanded = bottomAnchor and "Interface\\ChatFrame\\UI-ChatIcon-ScrollUp-Up"
+        or "Interface\\ChatFrame\\UI-ChatIcon-ScrollDown-Up"
     if ConsumableTrackerConfiguration.collapsed then
-        frames.minimizeButtonTexture:SetTexture("Interface\\ChatFrame\\UI-ChatIcon-ScrollUp-Up")
+        frames.minimizeButtonTexture:SetTexture(arrowCollapsed)
         frames.emptyMessage:Hide()
         frames.buffContainer:ClearAllPoints()
         frames.buffContainer:SetHeight(0)
@@ -968,7 +987,7 @@ local function setBuffContainerSize()
         frames.buffContainer:SetClipsChildren(true)
         frames.resizeButton:Hide()
     else
-        frames.minimizeButtonTexture:SetTexture("Interface\\ChatFrame\\UI-ChatIcon-ScrollDown-Up")
+        frames.minimizeButtonTexture:SetTexture(arrowExpanded)
 
         if #ConsumableTrackerAddon.addonState.resolvedConfiguration > 0 then
             frames.emptyMessage:Hide()
@@ -1027,8 +1046,14 @@ local function setBuffContainerSize()
             end
             frames.mainConsumablesContainer:SetHeight(frames.headerRow:GetHeight() + height)
             frames.buffContainer:SetHeight(height)
-            frames.buffContainer:SetPoint("TOPLEFT", frames.headerRow, "BOTTOMLEFT")
-            frames.buffContainer:SetPoint("BOTTOMRIGHT", frames.mainConsumablesContainer, "BOTTOMRIGHT")
+            frames.buffContainer:ClearAllPoints()
+            if bottomAnchor then
+                frames.buffContainer:SetPoint("BOTTOMLEFT", frames.headerRow, "TOPLEFT")
+                frames.buffContainer:SetPoint("TOPRIGHT", frames.mainConsumablesContainer, "TOPRIGHT")
+            else
+                frames.buffContainer:SetPoint("TOPLEFT", frames.headerRow, "BOTTOMLEFT")
+                frames.buffContainer:SetPoint("BOTTOMRIGHT", frames.mainConsumablesContainer, "BOTTOMRIGHT")
+            end
         elseif ConsumableTrackerAddon.addonState.didLoad then
             -- Settled on an empty config: show the centered hint at a fixed, message-friendly height.
             -- Gated on didLoad so it doesn't flash during the initial item-fetch/retry window, where
@@ -1036,8 +1061,13 @@ local function setBuffContainerSize()
             local emptyHeight = 56
             frames.emptyMessage:Show()
             frames.buffContainer:ClearAllPoints()
-            frames.buffContainer:SetPoint("TOPLEFT", frames.headerRow, "BOTTOMLEFT")
-            frames.buffContainer:SetPoint("RIGHT", frames.mainConsumablesContainer, "RIGHT")
+            if bottomAnchor then
+                frames.buffContainer:SetPoint("BOTTOMLEFT", frames.headerRow, "TOPLEFT")
+                frames.buffContainer:SetPoint("RIGHT", frames.mainConsumablesContainer, "RIGHT")
+            else
+                frames.buffContainer:SetPoint("TOPLEFT", frames.headerRow, "BOTTOMLEFT")
+                frames.buffContainer:SetPoint("RIGHT", frames.mainConsumablesContainer, "RIGHT")
+            end
             frames.buffContainer:SetHeight(emptyHeight)
             frames.mainConsumablesContainer:SetHeight(frames.headerRow:GetHeight() + emptyHeight)
         else
