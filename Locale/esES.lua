@@ -12,6 +12,7 @@ L.COLLAPSE_TITLE = "Contraer / Expandir"
 L.COLLAPSE_DESC = "Oculta o muestra todas las filas seguidas a la vez."
 L.EDIT_TITLE = "Modo edición"
 L.EDIT_BULLET_DRAG = "• Arrastra un objeto o hechizo para añadirlo."
+L.EDIT_BULLET_DELETE_ROW = "• Mayús+clic derecho en una fila para eliminarla."
 L.EDIT_BULLET_TOGGLE = "• Alterna la visibilidad y si se puede hacer clic en cada fila."
 L.EDIT_BULLET_REORDER = "• Reordena las filas con las flechas arriba/abajo."
 

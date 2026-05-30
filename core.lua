@@ -303,6 +303,7 @@ end
 ---@field value number
 ---@field lastWholeSecond integer
 ---@field belowThreshold boolean|nil
+---@field tooltipText string?
 
 ---@class ProtectionState : ProtectionStateLike
 
@@ -334,6 +335,7 @@ end
 ---@field iconGlow Texture           @edit-mode only: pulsing border on the row icon
 ---@field iconGlowAnim AnimationGroup
 ---@field iconHolder Frame
+---@field hoverTint Texture           @edit-mode only: white wash on the bar to signal "clickable row"
 
 ---@class BuffStatusBar : StatusBar
 ---@field text FontString
@@ -486,6 +488,14 @@ local function createBar(index, resolvedRow, barCount, rightAlign)
     wrapper.bar:SetMinMaxValues(0, 1)
     wrapper.bar:SetValue(0)
     wrapper.bar:SetStatusBarColor(utils.ActiveBarColor.r, utils.ActiveBarColor.g, utils.ActiveBarColor.b)
+
+    -- Hover tint shown only in edit mode: a white wash over the bar that signals "clickable
+    -- row" without changing the underlying status color.
+    local hoverTint = wrapper.bar:CreateTexture(nil, "OVERLAY")
+    hoverTint:SetAllPoints(wrapper.bar)
+    hoverTint:SetColorTexture(1, 1, 1, 0.18)
+    hoverTint:Hide()
+    wrapper.hoverTint = hoverTint
 
     -- textFrame mirrors durationFrame's setup (no SetClipsChildren) so a parent Hide()/Show()
     -- cycle from hideInCombat doesn't leave a stale clip rect with bar.text rendering blank.
@@ -827,20 +837,27 @@ local function createBar(index, resolvedRow, barCount, rightAlign)
     hoverFrame:SetSize(ConsumableTrackerConfiguration.rowSize + 5, ConsumableTrackerConfiguration.rowSize)
     hoverFrame:EnableMouse(true)
 
-    -- Shift+right-click stops tracking the whole row. Left-click in edit mode opens the row
-    -- edit modal (clicking the row's icon is the edit affordance now that the floating edit
-    -- button was removed; we wire here instead of on a separate overlay so the secure foldout
-    -- hover keeps working).
-    hoverFrame:SetScript("OnMouseUp", function(_, button)
-        if button == "RightButton" and IsShiftKeyDown() then
-            ConsumableTrackerAddon:RemoveTrackedRow(index)
-        elseif button == "LeftButton" and editModeActive then
-            ConsumableTrackerAddon:ShowRowEditDialog(index)
-        end
-    end)
-
     -- used outside to create all the itemrefs after all bars have been created
     wrapper.hoverFrame = hoverFrame
+
+    local function rowClick(_, button)
+        if button == "RightButton" and IsShiftKeyDown() then
+            ConsumableTrackerAddon:RemoveTrackedRow(index)
+        elseif editModeActive and (button == "LeftButton" or button == "RightButton") then
+            PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON)
+            ConsumableTrackerAddon:ShowRowEditDialog(index)
+        end
+    end
+    wrapper.bar:SetScript("OnMouseUp", rowClick)
+    hoverFrame:SetScript("OnMouseUp", rowClick)
+    hoverFrame:HookScript("OnEnter", function()
+        if editModeActive then
+            wrapper.hoverTint:Show()
+        end
+    end)
+    hoverFrame:HookScript("OnLeave", function()
+        wrapper.hoverTint:Hide()
+    end)
 
     -- Icon grid size. Zero when the row has no usable buttons (e.g. spells you can't cast); in
     -- edit mode such a row still gets a fold-out holding just the drop zone (see refreshEditMode),
@@ -907,6 +924,24 @@ local function createBar(index, resolvedRow, barCount, rightAlign)
         lastWholeSecond = 0,
         belowThreshold = nil,
     }
+
+    -- One-time OnEnter/OnLeave so the hover tint + tooltip behavior survives the many
+    -- updateState calls.
+    wrapper.bar:SetScript("OnEnter", function(s)
+        if editModeActive then
+            wrapper.hoverTint:Show()
+        end
+        local text = wrapper.state.tooltipText
+        if text then
+            GameTooltip:SetOwner(s, "ANCHOR_CURSOR_RIGHT")
+            GameTooltip:SetText(text)
+            GameTooltip:Show()
+        end
+    end)
+    wrapper.bar:SetScript("OnLeave", function()
+        wrapper.hoverTint:Hide()
+        GameTooltip:Hide()
+    end)
 
     setConstraintsForProtectionBar(wrapper, rightAlign, false)
 
@@ -1096,15 +1131,9 @@ function ConsumableTrackerAddon:updateState(row, state)
         wrapper.state.itemCount = state.itemCount
     end
 
-    if state.tooltip then
-        bar:SetScript("OnEnter", function(s)
-            GameTooltip:SetOwner(s, "ANCHOR_CURSOR_RIGHT")
-            GameTooltip:SetText(state.tooltip)
-            GameTooltip:Show()
-        end)
-        bar:SetScript("OnLeave", function()
-            GameTooltip:Hide()
-        end)
+    if state.tooltip ~= nil then
+        -- Persist on the wrapper; the bar's OnEnter (set once in createBar) reads it.
+        wrapper.state.tooltipText = state.tooltip
     end
 
     if state.protection then
@@ -1555,6 +1584,7 @@ local function buildMainContainers()
         GameTooltip:AddLine(L.EDIT_BULLET_DRAG, 0.8, 0.8, 0.8, true)
         GameTooltip:AddLine(L.EDIT_BULLET_TOGGLE, 0.8, 0.8, 0.8, true)
         GameTooltip:AddLine(L.EDIT_BULLET_REORDER, 0.8, 0.8, 0.8, true)
+        GameTooltip:AddLine(L.EDIT_BULLET_DELETE_ROW, 0.8, 0.8, 0.8, true)
         GameTooltip:Show()
     end)
     editButton:SetScript("OnLeave", GameTooltip_Hide)
@@ -3528,6 +3558,7 @@ function ConsumableTrackerAddon:ShowRowEditDialog(rowIndex)
     end
     frame.saveBtn:SetText(L.BTN_CLOSE)
     frame.saveBtn:SetScript("OnClick", function()
+        PlaySound(SOUNDKIT.IG_MAINMENU_CLOSE)
         commit()
         ConsumableTrackerAddon:CloseRowEditDialog()
     end)

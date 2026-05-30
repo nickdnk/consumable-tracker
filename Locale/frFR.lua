@@ -14,6 +14,7 @@ L.COLLAPSE_TITLE = "Réduire / Développer"
 L.COLLAPSE_DESC = "Affiche ou masque toutes les lignes suivies d'un coup."
 L.EDIT_TITLE = "Mode édition"
 L.EDIT_BULLET_DRAG = "• Glissez un objet ou un sort pour l'ajouter."
+L.EDIT_BULLET_DELETE_ROW = "• Maj+clic droit sur une ligne pour la supprimer."
 L.EDIT_BULLET_TOGGLE = "• Basculez la visibilité et le caractère cliquable de chaque ligne."
 L.EDIT_BULLET_REORDER = "• Réorganisez les lignes avec les flèches haut/bas."
 
