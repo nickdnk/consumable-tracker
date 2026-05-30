@@ -613,7 +613,9 @@ local function buildProtectionPanel()
         { value = "amount", text = L.VAL_PROTMODE_AMOUNT },
         { value = "both", text = L.VAL_PROTMODE_BOTH },
     }, L.OPT_PROTDISPLAY_DESC)
-    addSlider(panel, "protectionPortionWarning", L.OPT_PROTWARN_NAME, 0, 90, 1, L.OPT_PROTWARN_DESC)
+    addSlider(panel, "protectionPortionWarning", L.OPT_PROTWARN_NAME, 0, 90, 1, L.OPT_PROTWARN_DESC, function(v)
+        return tostring(v) .. "%"
+    end)
     return panel
 end
 

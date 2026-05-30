@@ -130,7 +130,7 @@ L.CFG_ADV_DESC =
 
 L.OPT_GENERAL = "Generale"
 L.VAL_PROTMODE_AUTO = "Automatico"
-L.VAL_PROTMODE_AMOUNT = "Quantità"
+L.VAL_PROTMODE_AMOUNT = "Assorbimento residuo"
 L.VAL_PROTMODE_BOTH = "Entrambi"
 L.VAL_CHAN_MASTER = "Master"
 L.VAL_CHAN_SFX = "Effetti sonori"

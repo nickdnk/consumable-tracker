@@ -133,7 +133,7 @@ L.CFG_ADV_DESC =
 
 L.OPT_GENERAL = "Général"
 L.VAL_PROTMODE_AUTO = "Automatique"
-L.VAL_PROTMODE_AMOUNT = "Quantité"
+L.VAL_PROTMODE_AMOUNT = "Absorption restante"
 L.VAL_PROTMODE_BOTH = "Les deux"
 L.VAL_CHAN_MASTER = "Master"
 L.VAL_CHAN_SFX = "Effets sonores"

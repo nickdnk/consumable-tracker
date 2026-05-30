@@ -143,7 +143,7 @@ L.CFG_ADV_DESC =
 -- ===== Options panel =====
 L.OPT_GENERAL = "General"
 L.VAL_PROTMODE_AUTO = "Automatic"
-L.VAL_PROTMODE_AMOUNT = "Amount"
+L.VAL_PROTMODE_AMOUNT = "Remaining Absorb"
 L.VAL_PROTMODE_BOTH = "Both"
 L.VAL_CHAN_MASTER = "Master"
 L.VAL_CHAN_SFX = "Sound Effects"
