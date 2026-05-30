@@ -512,6 +512,10 @@ local function buildAboutPanel()
             .. utils.EncapsulateStringInColor(L.OPT_AUTHORS, LABEL_YELLOW)
             .. " Nyxito "
             .. utils.EncapsulateStringInColor("- Nek'Rosh", MUTED_GREY)
+            .. "\n"
+            .. utils.EncapsulateStringInColor(L.OPT_CONTRIBUTOR, LABEL_YELLOW)
+            .. " Lynel "
+            .. utils.EncapsulateStringInColor("- Nek'Rosh", MUTED_GREY)
     )
 
     addSectionHeader(panel, L.HELP_HEADER)

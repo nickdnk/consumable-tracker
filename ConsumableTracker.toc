@@ -27,7 +27,6 @@ Locale\enUS.lua
 Locale\deDE.lua
 Locale\frFR.lua
 Locale\esES.lua
-Locale\itIT.lua
 
 util.lua
 undoEditBox.lua
