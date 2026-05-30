@@ -161,20 +161,16 @@ function ns.DisplayProfileName(profileName)
     if not n then
         return profileName
     end
+    -- Class id is stored in the underlying DB key but not shown literally; we just use it to
+    -- pick a class color for the character name. Realm follows uncolored to stay readable.
     local id = tonumber(cId)
-    local localizedName, classFile
+    local classFile
     if id and GetClassInfo then
-        localizedName, classFile = GetClassInfo(id)
+        _, classFile = GetClassInfo(id)
     end
-    if not localizedName then
-        return profileName
-    end
-    -- Color the localized class name in its class color so each row in the dropdown is
-    -- visually grouped by class. Character name + realm stay default to keep the table
-    -- readable against any backdrop.
     local color = classFile and RAID_CLASS_COLORS and RAID_CLASS_COLORS[classFile]
-    local className = color and ns.utils.EncapsulateStringInColor(localizedName, color) or localizedName
-    return string.format("%s - %s - %s", n, className, r)
+    local nameColored = color and ns.utils.EncapsulateStringInColor(n, color) or n
+    return string.format("%s - %s", nameColored, r)
 end
 
 --- Wrap the current character's name in its class color. Used by the profile-list header.

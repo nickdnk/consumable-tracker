@@ -136,16 +136,9 @@ function ConsumableTrackerAddon:OpenSettings()
         mainConfigPanel:SetScript("OnDragStart", mainConfigPanel.StartMoving)
         mainConfigPanel:SetScript("OnDragStop", mainConfigPanel.StopMovingOrSizing)
         mainConfigPanel:EnableKeyboard(true)
-        mainConfigPanel:SetScript("OnKeyDown", function(s, key)
+        mainConfigPanel:SetScript("OnKeyDown", function(_, key)
             if key == "ESCAPE" then
                 closeSettings(false)
-                if not InCombatLockdown() then
-                    s:SetPropagateKeyboardInput(false)
-                end
-            else
-                if not InCombatLockdown() then
-                    s:SetPropagateKeyboardInput(true)
-                end
             end
         end)
         mainConfigPanel.TitleText:SetText(L.MENU_ADVANCED)

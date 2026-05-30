@@ -52,6 +52,8 @@ L.OPT_COPY_FROM_CHAR_DESC =
 L.OPT_COPY = "Copy"
 L.OPT_NO_OTHER_CHARS = "No other characters with saved profiles."
 L.OPT_DELETE_PROFILE_CONFIRM = "Permanently delete profile '%s'? This cannot be undone."
+L.OPT_COPY_PROFILE_CONFIRM =
+    "Replace ALL of this character's profiles with those from '%s'? Your current profiles will be lost. This cannot be undone."
 L.OPT_PROFILES_FOR = "Profiles for %s (%d)"
 L.OPT_SPEC_ASSIGNMENT = "Spec assignment"
 L.OPT_AUTO_SWITCH_SPEC = "Auto-switch spec when selecting a profile"

@@ -49,6 +49,8 @@ L.OPT_COPY_FROM_CHAR_DESC =
 L.OPT_COPY = "Copier"
 L.OPT_NO_OTHER_CHARS = "Aucun autre personnage avec des profils enregistrés."
 L.OPT_DELETE_PROFILE_CONFIRM = "Supprimer définitivement le profil '%s' ? Cette action est irréversible."
+L.OPT_COPY_PROFILE_CONFIRM =
+    "Remplacer TOUS les profils de ce personnage par ceux de '%s' ? Vos profils actuels seront perdus. Cette action est irréversible."
 L.OPT_PROFILES_FOR = "Profils de %s (%d)"
 L.OPT_SPEC_ASSIGNMENT = "Attribution de spécialisation"
 L.OPT_AUTO_SWITCH_SPEC = "Changer automatiquement de spécialisation à la sélection d'un profil"

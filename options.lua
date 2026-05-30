@@ -408,14 +408,14 @@ local function addKeybind(panel, label, getCurrent, setBinding, tooltip)
         refreshLabel()
     end
 
-    catcher:SetScript("OnKeyDown", function(self, key)
-        -- Modifiers alone don't commit; wait for the actual key. Esc clears the binding AND we
-        -- propagate so the parent panel still closes if the user expected Esc to dismiss it.
+    catcher:SetScript("OnKeyDown", function(_, key)
+        -- Modifiers alone don't commit; wait for the actual key. Esc clears the binding and
+        -- stops listening; the catcher's SetPropagateKeyboardInput(false) keeps the keystroke
+        -- from leaking to the parent panel (which would otherwise close the window too).
         if key == "LSHIFT" or key == "RSHIFT" or key == "LCTRL" or key == "RCTRL" or key == "LALT" or key == "RALT" then
             return
         end
         if key == "ESCAPE" then
-            self:SetPropagateKeyboardInput(true)
             setBinding(nil)
         else
             local parts = {}
@@ -1042,6 +1042,32 @@ local function buildProfilesPanel()
         deleteBtn:SetEnabled(false)
     end
 
+    -- Reset the copy-from-character selection whenever the panel hides (Esc, X button,
+    -- category switch). Avoids the next open showing a stale name pre-selected.
+    panel:HookScript("OnHide", clearSelection)
+
+    -- Copy + delete both run behind a popup confirmation. The copy wipes all of this
+    -- character's profiles in one shot, so users get a chance to back out — same UX as
+    -- delete's irreversible-data guard.
+    StaticPopupDialogs["CONSUMABLE_TRACKER_COPY_PROFILE"] = StaticPopupDialogs["CONSUMABLE_TRACKER_COPY_PROFILE"]
+        or {
+            text = L.OPT_COPY_PROFILE_CONFIRM,
+            button1 = ACCEPT,
+            button2 = CANCEL,
+            OnAccept = function(_, data)
+                if data and data.source then
+                    ConsumableTrackerAddon.db:CopyProfile(data.source)
+                    if data.onCopied then
+                        data.onCopied()
+                    end
+                end
+            end,
+            timeout = 0,
+            whileDead = true,
+            hideOnEscape = true,
+            preferredIndex = 3,
+        }
+
     copyBtn:SetScript("OnClick", function()
         if not selectedSource then
             return
@@ -1051,14 +1077,13 @@ local function buildProfilesPanel()
             return
         end
         PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON)
-        ConsumableTrackerAddon.db:CopyProfile(selectedSource)
-        -- OnProfileCopied callback rebuilds.
-        clearSelection()
+        local dialog = StaticPopup_Show("CONSUMABLE_TRACKER_COPY_PROFILE", ns.DisplayProfileName(selectedSource))
+        if dialog then
+            ---@cast dialog table
+            dialog.data = { source = selectedSource, onCopied = clearSelection }
+        end
     end)
 
-    -- Shared popup dialog (registered once per Lua session). Stores the target profile name in
-    -- the popup's `data` field so OnAccept reads the right name even after the closure has
-    -- already moved on.
     StaticPopupDialogs["CONSUMABLE_TRACKER_DELETE_PROFILE"] = StaticPopupDialogs["CONSUMABLE_TRACKER_DELETE_PROFILE"]
         or {
             text = L.OPT_DELETE_PROFILE_CONFIRM,
@@ -1082,7 +1107,7 @@ local function buildProfilesPanel()
         if not selectedSource then
             return
         end
-        local dialog = StaticPopup_Show("CONSUMABLE_TRACKER_DELETE_PROFILE", selectedSource)
+        local dialog = StaticPopup_Show("CONSUMABLE_TRACKER_DELETE_PROFILE", ns.DisplayProfileName(selectedSource))
         if dialog then
             ---@cast dialog table
             dialog.data = { name = selectedSource, onDeleted = clearSelection }

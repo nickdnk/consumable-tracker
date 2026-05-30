@@ -45,6 +45,8 @@ L.OPT_COPY_FROM_CHAR_DESC =
 L.OPT_COPY = "Copia"
 L.OPT_NO_OTHER_CHARS = "Nessun altro personaggio con profili salvati."
 L.OPT_DELETE_PROFILE_CONFIRM = "Eliminare definitivamente il profilo '%s'? L'azione non può essere annullata."
+L.OPT_COPY_PROFILE_CONFIRM =
+    "Sostituire TUTTI i profili di questo personaggio con quelli di '%s'? I tuoi profili attuali andranno persi. L'azione non può essere annullata."
 L.OPT_PROFILES_FOR = "Profili di %s (%d)"
 L.OPT_SPEC_ASSIGNMENT = "Assegnazione specializzazione"
 L.OPT_AUTO_SWITCH_SPEC = "Cambia automaticamente specializzazione quando selezioni un profilo"
