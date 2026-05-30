@@ -1232,9 +1232,20 @@ function ConsumableTrackerAddon:updateState(row, state)
                 -- For buffs that are shorter or equalto the warning level at full duration, we don't emit a warning or sound,
                 -- but we still want to show it if required, so we check this in here!
                 if duration > configuredWarningLevel then
-                    -- prevent triggering audio and text warnings when closing settings.
+                    -- Suppress warnings while the user is configuring the addon: advanced
+                    -- config editor, Bliz Settings panel, or the row-edit modal. Without
+                    -- this, opening these surfaces while a real buff is expiring spams the
+                    -- chat / sound right while the user is reading the config.
+                    local blizSettingsOpen = (SettingsPanel and SettingsPanel:IsShown())
+                        or (InterfaceOptionsFrame and InterfaceOptionsFrame:IsShown())
+                    local rowEditOpen = ConsumableTrackerAddon.frames
+                        and ConsumableTrackerAddon.frames.rowEditDialog
+                        and ConsumableTrackerAddon.frames.rowEditDialog:IsShown()
                     if
                         ns.settingsClosedAt < t - 0.1
+                        and not ConsumableTrackerAddon:IsConfigOpen()
+                        and not blizSettingsOpen
+                        and not rowEditOpen
                         and ConsumableTrackerAddon.addonState.resolvedConfiguration[row].isSelected
                     then
                         if
