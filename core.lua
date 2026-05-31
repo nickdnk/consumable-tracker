@@ -3447,6 +3447,11 @@ function ConsumableTrackerAddon:ShowRowEditDialog(rowIndex)
         self:CloseRowEditDialog()
         return
     end
+    -- Retargeting to a different row: any pending delete-row confirmation belongs to the
+    -- row we're leaving and would otherwise hover above the new row's modal with stale text.
+    if existing and existing.activeRow ~= rowConfig then
+        StaticPopup_Hide("CONSUMABLE_TRACKER_DELETE_ROW")
+    end
     -- items/enchants count their stacks directly; buffs rows count via the `ingredient` reagent
     -- itemID (e.g. candle).
     local isBuffRow = type(rowConfig.buffs) == "table" and #rowConfig.buffs > 0
