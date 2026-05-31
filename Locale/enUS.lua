@@ -40,11 +40,11 @@ L.EDIT_TITLE = "Edit Mode"
 -- Bullet lines shown in the tracker's header tooltip when edit mode is active.
 -- Bullets explain what the user can do. Keep them short, one screen line each.
 -- Drag = pulling an item/spell icon from bags/spellbook into the tracker.
+-- Subtitle under the edit-mode tooltip title, telling the user the button is clickable.
+L.EDIT_ENTER_HINT = "Click to enter Edit Mode"
 L.EDIT_BULLET_DRAG = "• Drag an item or spell in to add it."
 -- Click anywhere on the row's icon area in edit mode to open the row-edit modal.
 L.EDIT_BULLET_CONFIGURE = "• Click any row in edit mode to configure it."
--- "clickable state" = whether the row's foldout icons can be left-clicked to use the item.
-L.EDIT_BULLET_TOGGLE = "• Toggle each row's visibility and clickable state."
 -- Drag-to-reorder gesture: drop one row onto another to swap their positions.
 L.EDIT_BULLET_REORDER = "• Drag a row onto another to swap their order."
 

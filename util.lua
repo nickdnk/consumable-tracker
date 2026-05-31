@@ -413,13 +413,10 @@ function ns.utils.CreateTooltipForRow(row)
     ---@param count integer
     ---@return Color
     local function colorForCount(count)
-        if not hasMinimum then
-            return white
-        end
         if count == 0 then
             return ns.utils.NoItemColor
         end
-        if count < minimum then
+        if not hasMinimum or count < minimum then
             return ns.utils.ActiveBarWarningColor
         end
         return ns.utils.ActiveLabelColor
