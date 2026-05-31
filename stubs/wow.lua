@@ -871,6 +871,10 @@ function StaticPopup_Hide(which) end
 
 ---@type table<string, table>
 StaticPopupDialogs = {}
+
+-- Globally-named frames registered here get Escape-key dismissal courtesy of UIParent.
+---@type string[]
+UISpecialFrames = {}
 ---@type string
 ACCEPT = "Accept"
 ---@type string

@@ -63,7 +63,7 @@ L.EMPTY_CONFIG_HINT = "Configuration is empty. Enable edit mode to drag items or
 
 -- ===== Drop zones =====
 -- Default label inside the dotted drop zone shown below/above the tracker in edit mode.
-L.DROPZONE_LABEL = "Drop item or spell to track"
+L.DROPZONE_LABEL = "Click or drop item/spell to add"
 -- Hover state of the same drop zone (when the user is mid-drag with a cursor item).
 L.DROPZONE_HOVER = "Drop here to add"
 -- Weapon-slot names used in the enchant drop zone halves (left/right boxes).
@@ -89,6 +89,16 @@ L.SELECT = "Select"
 L.MENU_SETTINGS = "Addon Settings"
 -- Submenu entry in the gear-icon dropdown that opens the advanced text editor.
 L.MENU_ADVANCED = "Advanced Configuration"
+-- Title of the manual-add panel (item or spell by ID).
+L.ADD_MANUAL_SPELL_TITLE = "Add Item or Spell"
+-- Short help text under the title. Explains why it exists alongside the drop-zone.
+L.ADD_MANUAL_SPELL_DESC = "Pick a type and enter the item or spell ID."
+-- Type-dropdown options inside the manual-add panel.
+L.ADD_MANUAL_TYPE_SPELL = "Spell"
+L.ADD_MANUAL_TYPE_ITEM = "Item"
+-- Label above the ID input inside the manual-add panel. Swaps to match the type-dropdown.
+L.SPELL_ID = "Spell ID"
+L.ITEM_ID = "Item ID"
 -- Fallback name shown when a profile has no class/realm metadata to parse from its key.
 L.DEFAULT_PROFILE = "Default"
 -- Labels on the two spec-binding dropdowns (Spec Assignment section).
@@ -248,6 +258,9 @@ L.MSG_ALREADY_TRACKED = "'%s' is already tracked (row %d)."
 -- Bare-fragment used inside other error messages when validator returns no detail.
 -- Note the leading lowercase: it's appended to a "Could not add 'X': " prefix.
 L.MSG_INVALID_CONFIG = "invalid configuration."
+-- Printed when a drop / manual-add commit fails validation. %s = entry label, %s = reason
+-- (a validator error message, or the bare MSG_INVALID_CONFIG fallback above).
+L.MSG_COULD_NOT_ADD = "Could not add '%s': %s"
 -- Error label shown when the user drops something of the wrong kind on a row
 -- (e.g. a spell onto an items-only row). Shown in the modal's id-status surface.
 L.MSG_DROP_TYPE_MISMATCH = "Wrong type for this row."

@@ -188,6 +188,16 @@ end
 ---@field activeRow BuffConfig?
 ---@field hideBox CheckButton
 
+--- The manual-add (item/spell by ID) dialog. The submit closure + type-dropdown both touch
+--- `selectedType` and `resolveState`, and the OnMouseDown handler reads `idBox`/`status`, so
+--- typing them here keeps those accesses lint-clean without inline casts.
+---@class AddManualSpellDialog : Frame
+---@field selectedType 'spell'|'item'
+---@field resolveState ResolveState
+---@field idBox EditBox
+---@field status FontString
+---@field typeDd Frame
+
 ---@class UIElements
 ---@field mainConsumablesContainer Frame
 ---@field buffContainer Frame
@@ -342,6 +352,7 @@ end
 ---@field onResolved fun(value:any)
 ---@field onError fun(err:string?)            @nil err = "exhausted retries / invalid", non-nil = specific kind
 ---@field onLooking fun()
+---@field stillRelevant fun():boolean?        @optional: if returns false at retry time, the retry is aborted
 
 ---@class BuffBarWrapper : Frame
 ---@field bar BuffStatusBar
@@ -425,13 +436,19 @@ end
 -- the combat handler that auto-exits it.
 local editModeActive = false
 
--- Forward declarations for the two cursor-anchored dropdowns (profiles list + settings menu).
--- The header-bar widgets reference these in closures before the bodies are defined further
--- down the file; the local slot lets the closure capture the right value once it's assigned.
+-- Forward declarations for cursor-anchored dropdowns + the manual-spell dialog. Bodies
+-- live further down the file (they need resolveItemBuff/School + commitDrop), but the
+-- header-bar widgets and the gear-menu init capture these in closures up here.
 ---@type fun()
 local showProfilesDropdown
 ---@type fun()
 local showSettingsDropdown
+---@type fun()
+local showAddManualSpellDialog
+-- Lazy singleton for the manual-add dialog. Declared up here so close-on-exit code paths
+-- (combat entry, edit-mode toggle off) can hide it without needing later-defined locals.
+---@type AddManualSpellDialog?
+local addManualSpellFrame
 
 -- Edit-mode per-row toggle icons: stock game textures (reliable) with a red slash overlaid
 -- when the toggle is off.
@@ -2000,8 +2017,15 @@ local function buildMainContainers()
     dropZone:SetScript("OnReceiveDrag", function()
         ConsumableTrackerAddon:AddRowFromCursor()
     end)
+    -- Mouse-up handles both "released drag onto the zone" and "plain click on empty cursor".
+    -- With a cursor: same as receiving the drop. Without: open the manual-add dialog so users
+    -- can type an item/spell ID directly when they can't drag the source (cross-faction, etc.).
     dropZone:SetScript("OnMouseUp", function()
-        ConsumableTrackerAddon:AddRowFromCursor()
+        if GetCursorInfo() then
+            ConsumableTrackerAddon:AddRowFromCursor()
+        else
+            showAddManualSpellDialog()
+        end
     end)
 
     -- Enchant variant of the bottom zone: split into mainhand / offhand halves, tinted the
@@ -3214,6 +3238,9 @@ function ConsumableTrackerAddon:PLAYER_REGEN_DISABLED()
     if editModeActive then
         editModeActive = false
         stopProfileLabelTicker()
+        if addManualSpellFrame then
+            addManualSpellFrame:Hide()
+        end
         setBuffContainerSize()
         ConsumableTrackerAddon.refreshEditMode()
     end
@@ -3386,8 +3413,11 @@ function ConsumableTrackerAddon:ToggleEditMode()
         startProfileLabelTicker()
     else
         -- Leaving edit mode tears down any open row-edit modal so it doesn't dangle outside its
-        -- intended context.
+        -- intended context. The manual-add dialog is also edit-mode-only.
         self:CloseRowEditDialog()
+        if addManualSpellFrame then
+            addManualSpellFrame:Hide()
+        end
         stopProfileLabelTicker()
     end
     setBuffContainerSize()
@@ -3433,6 +3463,54 @@ function ConsumableTrackerAddon:CloseRowEditDialog()
     dialog:ClearAllPoints()
     dialog:SetParent(nil)
     self.frames.rowEditDialog = nil
+end
+
+-- Shared async ID-lookup pattern: try → on cache miss, retry once after 0.3s → resolve
+-- or error. Each call site supplies its own resolve fn + callbacks; the helper owns the
+-- retry-once timing and an optional stillRelevant gate that lets callers abort the retry
+-- when their owning UI has gone away.
+--
+-- `tryFn(id) → (resolved, errKind)`:
+--   resolved non-nil → success.
+--   resolved nil + errKind nil → cache miss (retry).
+--   resolved nil + errKind non-nil → definitive error (no retry).
+---@param opts ResolveOpts
+local function resolveWithRetry(opts)
+    if opts.state.retryTimer then
+        return
+    end
+    local function attempt(isRetry)
+        local resolved, errKind = opts.tryFn(opts.id)
+        if errKind then
+            opts.onError(errKind)
+            return true
+        end
+        if resolved ~= nil then
+            opts.onResolved(resolved)
+            return true
+        end
+        if isRetry then
+            opts.onError(nil)
+            return true
+        end
+        return false
+    end
+    if attempt(false) then
+        return
+    end
+    if opts.state.lastAttempt == opts.id then
+        opts.onError(nil)
+        return
+    end
+    opts.state.lastAttempt = opts.id
+    opts.onLooking()
+    opts.state.retryTimer = C_Timer.NewTimer(0.3, function()
+        opts.state.retryTimer = nil
+        if opts.stillRelevant and not opts.stillRelevant() then
+            return
+        end
+        attempt(true)
+    end)
 end
 
 -- Per-row edit modal. Lets the user rename the row + set a `minimum` count for item rows
@@ -4361,54 +4439,6 @@ function ConsumableTrackerAddon:ShowRowEditDialog(rowIndex)
         frame.idStatus:SetTextColor(1, 0.3, 0.3)
     end
 
-    -- Shared async ID-lookup pattern: try → on cache miss, retry once after 0.3s → resolve
-    -- or error. Each call site supplies its own resolve fn + callbacks; the helper owns the
-    -- retry-once timing + the stale-row guard.
-    --
-    -- `tryFn(id) → (resolved, errKind)`:
-    --   resolved non-nil → success.
-    --   resolved nil + errKind nil → cache miss (retry).
-    --   resolved nil + errKind non-nil → definitive error (no retry).
-    ---@param opts ResolveOpts
-    local function resolveWithRetry(opts)
-        if opts.state.retryTimer then
-            return
-        end
-        local function attempt(isRetry)
-            local resolved, errKind = opts.tryFn(opts.id)
-            if errKind then
-                opts.onError(errKind)
-                return true
-            end
-            if resolved ~= nil then
-                opts.onResolved(resolved)
-                return true
-            end
-            if isRetry then
-                opts.onError(nil)
-                return true
-            end
-            return false
-        end
-        if attempt(false) then
-            return
-        end
-        if opts.state.lastAttempt == opts.id then
-            opts.onError(nil)
-            return
-        end
-        opts.state.lastAttempt = opts.id
-        opts.onLooking()
-        opts.state.retryTimer = C_Timer.NewTimer(0.3, function()
-            opts.state.retryTimer = nil
-            -- Modal closed or reopened on a different row → drop the pending commit.
-            if not frame:IsShown() or frame.activeRow ~= rowConfig then
-                return
-            end
-            attempt(true)
-        end)
-    end
-
     ---@param id integer?
     local function addById(id)
         if not id or id <= 0 then
@@ -4444,6 +4474,10 @@ function ConsumableTrackerAddon:ShowRowEditDialog(rowIndex)
             onLooking = function()
                 frame.idStatus:SetText(L.EDIT_ROW_ID_LOOKING)
                 frame.idStatus:SetTextColor(1, 0.82, 0)
+            end,
+            -- Modal closed or reopened on a different row → drop the pending commit.
+            stillRelevant = function()
+                return frame:IsShown() and frame.activeRow == rowConfig
             end,
         })
     end
@@ -4638,6 +4672,9 @@ function ConsumableTrackerAddon:ShowRowEditDialog(rowIndex)
                     frame.ingIcon:Hide()
                     setIngredientName(L.EDIT_ROW_ID_LOOKING, 1, 0.82, 0)
                 end,
+                stillRelevant = function()
+                    return frame:IsShown() and frame.activeRow == rowConfig
+                end,
             })
         end
         frame.ingBox:SetScript("OnEnterPressed", function(self)
@@ -4759,11 +4796,276 @@ local function commitDrop(config, placement, rowIndex, label)
     end
     local result, _, errorDescription = ns.Validator.Validate(true, config)
     if result == 2 then
-        ConsumableTrackerAddon:Print("Could not add '" .. label .. "': " .. (errorDescription or L.MSG_INVALID_CONFIG))
+        ConsumableTrackerAddon:Print(
+            string.format(L.MSG_COULD_NOT_ADD, label, errorDescription or L.MSG_INVALID_CONFIG)
+        )
         return
     end
     setTrackedBuffs(config)
     init(true)
+end
+
+-- Manual-add dialog body. Opens via the drop-zone click. Accepts an item or spell ID,
+-- validates via resolveWithRetry, and on success appends a new row using the same
+-- PlaceDroppedItem/Spell + commitDrop path the drop-zone uses.
+showAddManualSpellDialog = function()
+    if InCombatLockdown() then
+        ConsumableTrackerAddon:Print(L.ERR_EDIT_COMBAT)
+        return
+    end
+    local applySkin = ns.applySkin
+    local frame = addManualSpellFrame
+    if not frame then
+        frame = CreateFrame("Frame", "ConsumableTrackerAddManualSpellDialog", UIParent, "BasicFrameTemplateWithInset")
+        applySkin(frame, { "HandleFrame" })
+        frame:SetSize(340, 170)
+        frame:SetPoint("CENTER")
+        frame:SetFrameStrata("DIALOG")
+        frame:SetMovable(true)
+        frame:EnableMouse(true)
+        frame:RegisterForDrag("LeftButton")
+        frame:SetScript("OnDragStart", frame.StartMoving)
+        frame:SetScript("OnDragStop", frame.StopMovingOrSizing)
+        -- Clicking the frame background (outside the input) clears focus so the cursor isn't
+        -- still trapped in the ID box. Fires before drag detection, which is fine.
+        frame:SetScript("OnMouseDown", function()
+            if frame.idBox then
+                frame.idBox:ClearFocus()
+            end
+        end)
+        -- Esc closes the dialog. UISpecialFrames does this in stock UI; registering by global
+        -- name means Esc unwinds the dialog before passing on to the game menu.
+        table.insert(UISpecialFrames, "ConsumableTrackerAddManualSpellDialog")
+        frame.TitleText:SetText(L.ADD_MANUAL_SPELL_TITLE)
+
+        local desc = frame:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+        desc:SetPoint("TOPLEFT", frame, "TOPLEFT", ns.layout.PANEL_LEFT_MARGIN, -34)
+        desc:SetPoint("RIGHT", frame, "RIGHT", -ns.layout.PANEL_LEFT_MARGIN, 0)
+        desc:SetJustifyH("LEFT")
+        desc:SetText(L.ADD_MANUAL_SPELL_DESC)
+
+        -- Two-column form: type dropdown on the left, ID input on the right. Both columns
+        -- share the same top Y so the labels read in a single header row across the modal.
+        local typeLabel = frame:CreateFontString(nil, "ARTWORK", "GameFontNormal")
+        -- Mirror the dropdown's own option labels so the header matches the choices below it.
+        typeLabel:SetText(L.ADD_MANUAL_TYPE_ITEM .. " / " .. L.ADD_MANUAL_TYPE_SPELL)
+        typeLabel:SetTextColor(1, 0.82, 0)
+        typeLabel:SetPoint("TOPLEFT", desc, "BOTTOMLEFT", 0, -12)
+
+        local typeDd = CreateFrame("Frame", "ConsumableTrackerAddManualTypeDD", frame, "UIDropDownMenuTemplate")
+        -- Offset frame left by the chrome pad so the visible box's left edge sits under
+        -- typeLabel. ElvUI's HandleDropDownBox(frame, width, template, old=true) takes the
+        -- legacy UIDropDownMenuTemplate path which keeps the +20 backdrop chrome — matches
+        -- the offset we use here. Omitting `old` switches to the modern stripped path which
+        -- would break this alignment.
+        typeDd:SetPoint("TOPLEFT", typeLabel, "BOTTOMLEFT", -ns.layout.UIDROPDOWN_TEMPLATE_PADDING, -2)
+        UIDropDownMenu_SetWidth(typeDd, 130)
+        applySkin(typeDd, { "HandleDropDownBox" }, 130, nil, true)
+        frame.selectedType = "spell"
+        local TYPE_TEXT = {
+            spell = L.ADD_MANUAL_TYPE_SPELL,
+            item = L.ADD_MANUAL_TYPE_ITEM,
+        }
+        -- Cancel any in-flight retry and wipe the status label. Used by both the type
+        -- switch and the OnHide cleanup so a stale "looking up..." or error doesn't sit
+        -- there after the user moved on.
+        local function resetResolveState()
+            if frame.resolveState.retryTimer then
+                frame.resolveState.retryTimer:Cancel()
+                frame.resolveState.retryTimer = nil
+            end
+            frame.resolveState.lastAttempt = nil
+            frame.status:SetText("")
+        end
+
+        local ID_LABEL = {
+            spell = L.SPELL_ID,
+            item = L.ITEM_ID,
+        }
+
+        local idLabel = frame:CreateFontString(nil, "ARTWORK", "GameFontNormal")
+        idLabel:SetText(ID_LABEL[frame.selectedType])
+        idLabel:SetTextColor(1, 0.82, 0)
+        -- Place the ID label on the same row as typeLabel, 150px to its right (the dropdown
+        -- below it is 130 wide, plus a small gap).
+        idLabel:SetPoint("TOPLEFT", typeLabel, "TOPLEFT", 150, 0)
+
+        UIDropDownMenu_Initialize(typeDd, function(_, level)
+            for _, v in ipairs({ "spell", "item" }) do
+                local info = UIDropDownMenu_CreateInfo()
+                info.text = TYPE_TEXT[v]
+                info.checked = frame.selectedType == v
+                info.func = function()
+                    frame.selectedType = v
+                    UIDropDownMenu_SetText(typeDd, TYPE_TEXT[v])
+                    idLabel:SetText(ID_LABEL[v])
+                    -- A pending resolveWithRetry retry captured the previous type in its
+                    -- closure; cancel it so it can't commit against the new selection.
+                    resetResolveState()
+                end
+                UIDropDownMenu_AddButton(info, level)
+            end
+        end)
+        UIDropDownMenu_SetText(typeDd, TYPE_TEXT[frame.selectedType])
+        frame.typeDd = typeDd
+
+        local idBox = CreateFrame("EditBox", nil, frame, "InputBoxTemplate")
+        idBox:SetSize(100, 22)
+        -- idBox sits below idLabel on the right column. The Y offset (-2) matches typeDd's
+        -- so the editbox baseline lines up visually with the dropdown's visible box.
+        idBox:SetPoint("TOPLEFT", idLabel, "BOTTOMLEFT", 6, -2)
+        idBox:SetAutoFocus(false)
+        idBox:SetNumeric(true)
+        idBox:SetMaxLetters(10)
+        idBox:SetScript("OnEscapePressed", idBox.ClearFocus)
+        applySkin(idBox, { "HandleEditBox" })
+        frame.idBox = idBox
+
+        local status = frame:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
+        -- Anchor to the dropdown's visible left edge (frame.left + chrome pad) and snug it
+        -- right under the input row.
+        status:SetPoint("TOPLEFT", typeDd, "BOTTOMLEFT", ns.layout.UIDROPDOWN_TEMPLATE_PADDING, -4)
+        status:SetPoint("RIGHT", frame, "RIGHT", -ns.layout.PANEL_LEFT_MARGIN, 0)
+        status:SetJustifyH("LEFT")
+        -- Constrain long messages to wrap inside the modal instead of running off the side.
+        status:SetWordWrap(true)
+        status:SetNonSpaceWrap(true)
+        status:SetText("")
+        frame.status = status
+
+        local okBtn = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
+        okBtn:SetSize(100, 22)
+        okBtn:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -ns.layout.PANEL_LEFT_MARGIN, 14)
+        okBtn:SetText(L.BTN_SAVE)
+        applySkin(okBtn, { "HandleButton" })
+
+        local cancelBtn = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
+        cancelBtn:SetSize(100, 22)
+        cancelBtn:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", ns.layout.PANEL_LEFT_MARGIN, 14)
+        cancelBtn:SetText(L.BTN_CLOSE)
+        applySkin(cancelBtn, { "HandleButton" })
+
+        ---@type ResolveState
+        frame.resolveState = { lastAttempt = nil, retryTimer = nil }
+
+        local function setError(textKey)
+            status:SetText(textKey or L.EDIT_ROW_ID_INVALID)
+            status:SetTextColor(1, 0.3, 0.3)
+        end
+
+        -- Dispatch table: the type-dropdown selection picks the resolver + placement fn pair.
+        -- Each entry resolves the ID async (cache-miss retry handled by resolveWithRetry) and
+        -- then appends the new row via the same DeepCopy + commitDrop path the drop-zone uses.
+        local function submit()
+            local id = tonumber(idBox:GetText())
+            if not id or id <= 0 then
+                setError()
+                return
+            end
+            -- Reject up front when this id is already tracked on some row; the placement
+            -- helpers would report "duplicate" later, but we can tell the user immediately.
+            local foundIndex, foundName = ns.Pure.FindRowContainingId(getTrackedBuffs(), id)
+            if foundIndex then
+                setError(string.format(L.EDIT_ROW_ID_DUPLICATE_OTHER, foundName))
+                return
+            end
+            local kind = frame.selectedType
+            resolveWithRetry({
+                id = id,
+                state = frame.resolveState,
+                tryFn = function(i)
+                    if kind == "spell" then
+                        return ns.utils.ValidateSpell(i)
+                    end
+                    -- Item: must exist AND have a usable on-use (or a known buff mapping).
+                    -- Otherwise the user couldn't actually do anything with the row.
+                    local item = ns.utils.ValidateItem(i)
+                    if not item then
+                        return nil
+                    end
+                    local hasUse = GetItemSpell(i) ~= nil or ns.mappedItemBuffs[i] ~= nil
+                    if not hasUse then
+                        return nil, "no_use"
+                    end
+                    return item
+                end,
+                onResolved = function(resolved)
+                    local config = ns.Pure.DeepCopy(getTrackedBuffs())
+                    local placement, rowIndex
+                    if kind == "spell" then
+                        placement, rowIndex = ns.Pure.PlaceDroppedSpell(
+                            config,
+                            resolved.spellID,
+                            resolved.name,
+                            resolveItemBuff,
+                            resolveItemSchool
+                        )
+                    else
+                        placement, rowIndex = ns.Pure.PlaceDroppedItem(
+                            config,
+                            resolved.itemID,
+                            resolved.name,
+                            resolveItemBuff,
+                            resolveItemSchool
+                        )
+                    end
+                    commitDrop(config, placement, rowIndex, resolved.name)
+                    frame:Hide()
+                end,
+                onError = function(err)
+                    if err == "no_use" then
+                        setError(L.EDIT_ROW_ID_NO_USE)
+                    else
+                        setError()
+                    end
+                end,
+                onLooking = function()
+                    status:SetText(L.EDIT_ROW_ID_LOOKING)
+                    status:SetTextColor(1, 0.82, 0)
+                end,
+                stillRelevant = function()
+                    return frame:IsShown()
+                end,
+            })
+        end
+
+        idBox:SetScript("OnEnterPressed", function(self)
+            submit()
+            self:ClearFocus()
+        end)
+        idBox:SetScript("OnTextChanged", function(_, isUserInput)
+            if isUserInput then
+                status:SetText("")
+            end
+        end)
+        okBtn:SetScript("OnClick", submit)
+        cancelBtn:SetScript("OnClick", function()
+            frame:Hide()
+        end)
+        -- Reset transient state when the dialog hides so the next open starts clean.
+        frame:SetScript("OnHide", function()
+            idBox:SetText("")
+            idBox:ClearFocus()
+            status:SetText("")
+            frame.resolveState.lastAttempt = nil
+            if frame.resolveState.retryTimer then
+                frame.resolveState.retryTimer:Cancel()
+                frame.resolveState.retryTimer = nil
+            end
+        end)
+
+        -- CreateFrame defaults to shown; hide before the toggle so the first open doesn't
+        -- get interpreted as "already open → close" by the IsShown check below.
+        frame:Hide()
+        addManualSpellFrame = frame
+    end
+
+    if frame:IsShown() then
+        frame:Hide()
+        return
+    end
+    PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON)
+    frame:Show()
 end
 
 -- Bottom zone: add (or merge) a tracked entry from the cursor's item/spell.
