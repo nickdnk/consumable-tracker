@@ -204,7 +204,7 @@ function ConsumableTrackerAddon:BuildDefaultConfig()
         -- Rogue poisons (mainhand + offhand).
         local roguePoisons = {
             ns.mappedItems.INSTANT_POISON_6,
-            ns.mappedItems.DEADLY_POISON_6,
+            ns.mappedItems.DEADLY_POISON_5,
         }
 
         -- Shaman imbues.
