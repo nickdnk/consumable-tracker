@@ -170,16 +170,11 @@ describe("Pure.ComputeBuffState", function()
             assert.equals(500, r.state.protection.absorbed)
         end)
 
-        it("uses 5ms grace window", function()
-            -- expiration + 0.005 - now exactly == duration → reset
+        it("uses 50ms grace window", function()
+            -- expiration + 0.050 - now exactly == duration → reset
             local buff = spellOnlyBuff(FIRE_SPELL_ID)
-            local r = Pure.ComputeBuffState(
-                makeRow(buff),
-                buff,
-                makeAura({ duration = 30, expirationTime = 99.996 }),
-                500,
-                70
-            )
+            local r =
+                Pure.ComputeBuffState(makeRow(buff), buff, makeAura({ duration = 30, expirationTime = 99.96 }), 500, 70)
             assert.is_true(r.shouldResetAbsorbed)
         end)
     end)

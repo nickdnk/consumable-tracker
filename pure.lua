@@ -211,8 +211,8 @@ function ns.Pure.ComputeBuffState(resolvedRow, resolvedBuff, auraData, currentAb
     local absorbedAfter = 0
     if potion then
         -- Reset absorbed counter if this is a fresh application.
-        -- 5ms grace covers GetTime() imprecision.
-        if not currentAbsorbed or (auraData.expirationTime + 0.005) - currentTime >= auraData.duration then
+        -- 50ms grace covers GetTime() imprecision.
+        if not currentAbsorbed or (auraData.expirationTime + 0.050) - currentTime >= auraData.duration then
             shouldResetAbsorbed = true
             absorbedAfter = 0
         else
