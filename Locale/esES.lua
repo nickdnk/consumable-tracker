@@ -48,6 +48,7 @@ L.OPT_COPY_FROM_CHAR_DESC =
 L.OPT_COPY = "Copiar"
 L.OPT_NO_OTHER_CHARS = "Ningún otro personaje con perfiles guardados."
 L.OPT_DELETE_PROFILE_CONFIRM = "¿Eliminar definitivamente el perfil '%s'? Esta acción no se puede deshacer."
+L.OPT_DELETE_ROW_CONFIRM = "¿Eliminar la fila «%s»? Esta acción no se puede deshacer."
 L.OPT_COPY_PROFILE_CONFIRM =
     "¿Reemplazar TODOS los perfiles de este personaje por los de '%s'? Se perderán tus perfiles actuales. Esta acción no se puede deshacer."
 L.OPT_RECEIVE_PROFILE_CONFIRM = "Jugador: %s\nNombre del perfil: %s\nFilas en la configuración: %d"

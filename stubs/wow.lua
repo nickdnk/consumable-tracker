@@ -866,6 +866,9 @@ function StaticPopup_Show(which, text_arg1, text_arg2, data)
     return nil
 end
 
+---@param which string
+function StaticPopup_Hide(which) end
+
 ---@type table<string, table>
 StaticPopupDialogs = {}
 ---@type string

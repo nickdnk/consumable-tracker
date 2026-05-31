@@ -116,6 +116,9 @@ L.OPT_COPY = "Copy"
 L.OPT_NO_OTHER_CHARS = "No other characters with saved profiles."
 -- Confirmation popup body when the user clicks Delete on a profile row. %s = profile name.
 L.OPT_DELETE_PROFILE_CONFIRM = "Permanently delete profile '%s'? This cannot be undone."
+-- Confirmation popup body when the user clicks the row-edit modal's "Delete row" button.
+-- %s = row name.
+L.OPT_DELETE_ROW_CONFIRM = "Delete row '%s'? This cannot be undone."
 -- Confirmation popup body when the user clicks Copy from another character.
 -- %s = source character display name. Emphasize "ALL profiles will be replaced".
 L.OPT_COPY_PROFILE_CONFIRM =

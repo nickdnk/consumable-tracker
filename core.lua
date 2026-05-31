@@ -2298,6 +2298,29 @@ for _, ev in ipairs({
     ChatFrame_AddMessageEventFilter(ev, chatLinkFilter)
 end
 
+-- Confirmation popup for the modal's "Delete row" button. CloseRowEditDialog hides this
+-- popup so OnAccept can't fire after the modal goes away. Store the rowConfig table by
+-- identity so a reorder between click and accept still deletes the row the user picked.
+StaticPopupDialogs["CONSUMABLE_TRACKER_DELETE_ROW"] = StaticPopupDialogs["CONSUMABLE_TRACKER_DELETE_ROW"]
+    or {
+        text = L.OPT_DELETE_ROW_CONFIRM,
+        button1 = ACCEPT,
+        button2 = CANCEL,
+        OnAccept = function(_, data)
+            for i, c in ipairs(getTrackedBuffs()) do
+                if c == data.rowConfig then
+                    ConsumableTrackerAddon:CloseRowEditDialog()
+                    ConsumableTrackerAddon:RemoveTrackedRow(i)
+                    return
+                end
+            end
+        end,
+        timeout = 0,
+        whileDead = true,
+        hideOnEscape = true,
+        preferredIndex = 3,
+    }
+
 StaticPopupDialogs["CONSUMABLE_TRACKER_RECEIVE_PROFILE"] = StaticPopupDialogs["CONSUMABLE_TRACKER_RECEIVE_PROFILE"]
     or {
         text = L.OPT_RECEIVE_PROFILE_CONFIRM,
@@ -3394,6 +3417,9 @@ function ConsumableTrackerAddon:CloseRowEditDialog()
     if not dialog then
         return
     end
+    -- Tear down any pending delete-row confirmation so its OnAccept can't fire against a
+    -- row that no longer matches what the user was looking at when they hit Delete.
+    StaticPopup_Hide("CONSUMABLE_TRACKER_DELETE_ROW")
     dialog:Hide()
     dialog:ClearAllPoints()
     dialog:SetParent(nil)
@@ -4507,8 +4533,12 @@ function ConsumableTrackerAddon:ShowRowEditDialog(rowIndex)
     end)
     frame.deleteRowBtn:SetScript("OnClick", function()
         PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON)
-        ConsumableTrackerAddon:CloseRowEditDialog()
-        ConsumableTrackerAddon:RemoveTrackedRow(rowIndex)
+        StaticPopupDialogs["CONSUMABLE_TRACKER_DELETE_ROW"].text =
+            string.format(L.OPT_DELETE_ROW_CONFIRM, rowConfig.name)
+        local dialog = StaticPopup_Show("CONSUMABLE_TRACKER_DELETE_ROW")
+        if dialog then
+            dialog.data = { rowConfig = rowConfig }
+        end
     end)
     local function commitAndClearFocus(self)
         commit()
