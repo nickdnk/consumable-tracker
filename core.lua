@@ -3185,8 +3185,8 @@ local function initConfig()
     else
         ---@type ConsumableTrackerConfiguration
         local sample = {
-            alarmSound = "",
-            playWarningAudio = false,
+            alarmSound = "Interface\\AddOns\\ConsumableTracker\\sounds\\alarm_bell.ogg",
+            playWarningAudio = true,
             alarmChannel = "SFX",
             hideInCombat = false,
             collapsed = false,

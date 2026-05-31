@@ -1,6 +1,6 @@
 # <span style="color:#E03E2D;">ConsumableTracker</span>
 
-### *NEWS: Version 2.x now supports The Burning Crusade.*
+### <img src="screenshots/tbc_logo.png" height="48" align="absmiddle" /> *NEWS: Version 2.x now supports The Burning Crusade.*
 
 A nifty little tool that helps you keep track of your active buffs and consumables. Especially handy when you're raiding
 and have a lot to keep up.
@@ -20,21 +20,21 @@ Candles, Soul Shards) can be linked to that reagent, so the row counts it the sa
 |----------------------------------------------------|---------------------------------------------------------------------------------------|
 | ![Compressed bar list](screenshots/compressed.png) | ![Expanded bar list](https://media.forgecdn.net/attachments/1708/98/expanded-png.png) |
 
-## Configure in-game
+## Edit mode
 
-Everything is configurable from the UI. In Edit Mode you can drag items and spells from your bags, action bars or
-spellbook onto a row to add them, or onto an empty area to make a new row. Per-row options cover renaming, reordering,
-hiding, warning threshold, stock target, and linking a reagent for buffs that consume one.
+In Edit Mode, drag items and spells from your bags, action bars or spellbook onto a row to add them, or onto an empty
+area to make a new row. Per-row options cover renaming, reordering, hiding, warning threshold, stock target, and
+linking a reagent for buffs that consume one.
 
 ![Edit mode with row modal](https://media.forgecdn.net/attachments/1708/93/edit_row-png.png)
 
 ## Warnings
 
-When a tracked buff is about to expire, the row turns yellow and (optionally) plays a sound or prints a line in chat.
+When a tracked buff is about to expire, the row turns yellow and plays a sound or prints a line in chat.
 The threshold is configured globally and can be overridden per row. Setting a row's threshold to zero silences it.
 
 Rows that track charges (rogue poisons, oils, sharpening stones) also warn when the charges-remaining hit a low limit.
-Sound and chat warnings can be turned off entirely in the addon options if you'd rather just go by the bar colour.
+Sound and chat warnings can be turned off entirely in the addon options, and the warning sound itself is configurable.
 
 ![Warnings](https://media.forgecdn.net/attachments/1708/231/warning-png.png)
 
