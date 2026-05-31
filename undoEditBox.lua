@@ -75,6 +75,12 @@ function ns.CreateUndoEditBox(parent, topAnchor, bottomAnchor, initialText)
     local scrollFrame = CreateFrame("ScrollFrame", nil, scrollContainer, "UIPanelScrollFrameTemplate")
     scrollFrame:SetPoint("TOPLEFT", borderWidth, -borderWidth)
     scrollFrame:SetPoint("BOTTOMRIGHT", -(borderWidth + 23), borderWidth)
+    -- Paint the viewport itself black. The editBox's own backdrop only covers its sized
+    -- area; when the text is short the empty bottom of the viewport otherwise shows
+    -- scrollFrame's transparent default chrome instead of solid dark.
+    local scrollBg = scrollFrame:CreateTexture(nil, "BACKGROUND")
+    scrollBg:SetAllPoints(scrollFrame)
+    scrollBg:SetColorTexture(0, 0, 0, 1)
 
     local editBox = CreateFrame("EditBox", nil, scrollFrame, "BackdropTemplate")
     scrollContainer.editBox = editBox
