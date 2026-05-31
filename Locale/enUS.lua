@@ -81,6 +81,8 @@ L.NEW_PROFILE = "Create new profile"
 L.MANAGE_PROFILES = "Manage profiles"
 -- Tab/category name "Profiles" shown in the addon's settings panel.
 L.PROFILES = "Profiles"
+-- Greyed-out hint row shown at the top of the profile dropdown. Explains the click gestures.
+L.PROFILES_DROPDOWN_HINT = "Shift-click to share a profile via chat."
 -- Button text on each profile row in the profile list. Clicking activates that profile.
 L.SELECT = "Select"
 -- Submenu entry in the gear-icon dropdown that opens the Bliz settings panel.

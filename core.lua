@@ -2454,14 +2454,22 @@ local function addProfileMenuButtons(level)
     -- Manage window: create / rename / delete profiles. Cross-character copying lives in the
     -- AceDBOptions profiles tab under Addon Settings.
     local manage = UIDropDownMenu_CreateInfo()
-    -- Green color sets it apart from the profile list.
-    manage.text = utils.EncapsulateStringInColor(L.MANAGE_PROFILES, { r = 0.25, g = 1, b = 0.25 })
+    -- Cog icon prefix + green label so it stands apart from the profile list.
+    manage.text = "|TInterface\\Buttons\\UI-OptionsButton:14|t "
+        .. utils.EncapsulateStringInColor(L.MANAGE_PROFILES, { r = 0.25, g = 1, b = 0.25 })
     manage.notCheckable = true
     manage.func = function()
         CloseDropDownMenus()
         ns.OpenProfilesPanel()
     end
     UIDropDownMenu_AddButton(manage, level)
+
+    -- Greyed-out footer hint below the manage button.
+    local hint = UIDropDownMenu_CreateInfo()
+    hint.text = utils.EncapsulateStringInColor(L.PROFILES_DROPDOWN_HINT, TOGGLE_GREY)
+    hint.notCheckable = true
+    hint.disabled = true
+    UIDropDownMenu_AddButton(hint, level)
 end
 
 ---@type Frame?
