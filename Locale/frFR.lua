@@ -291,10 +291,6 @@ L.VERR_NEED_LIST = "Le buff à l'index %d doit avoir une propriété 'buffs', 'e
 L.VERR_MUTUALLY_EXCLUSIVE =
     "Le buff à l'index %d a 'buffs', 'items' et/ou 'enchants' définis en même temps.\nBuffs, items et enchants sont mutuellement exclusifs."
 L.VERR_EMPTY_LIST = "Le buff à l'index %d (%s) a une liste '%s' vide."
-L.VERR_MH_DUP =
-    "L'enchantement à l'index %d (%s) est défini comme 'mainhand'.\n'mainhand' était déjà défini à l'index %d."
-L.VERR_OH_DUP =
-    "L'enchantement à l'index %d (%s) est défini comme 'offhand'.\n'offhand' était déjà défini à l'index %d."
 L.VERR_SLOT_INVALID =
     "L'enchantement à l'index %d (%s) a un sélecteur d'emplacement invalide '%s'.\nDoit être 'mainhand' ou 'offhand'."
 L.VERR_SLOT_NO_ENCHANTS =

@@ -424,6 +424,73 @@ describe("Pure.ResolveIdLookup", function()
     end)
 end)
 
+describe("Pure.FindRowContainingId", function()
+    local function buffsRow(name, ids)
+        return { name = name, buffs = ids }
+    end
+    local function itemsRow(name, ids)
+        return { name = name, items = ids }
+    end
+    local function enchantsRow(name, slot, ids)
+        return { name = name, enchants = ids, slot = slot }
+    end
+
+    it("returns nil + nil when id is absent", function()
+        local config = { buffsRow("A", { 1, 2 }), itemsRow("B", { 100 }) }
+        local idx, name = Pure.FindRowContainingId(config, 999)
+        assert.is_nil(idx)
+        assert.is_nil(name)
+    end)
+
+    it("locates an id in a buffs row", function()
+        local config = { buffsRow("A", { 1, 2 }), buffsRow("B", { 3 }) }
+        local idx, name = Pure.FindRowContainingId(config, 3)
+        assert.equals(2, idx)
+        assert.equals("B", name)
+    end)
+
+    it("locates an id in an items row (bare integer)", function()
+        local config = { itemsRow("X", { 100 }) }
+        local idx, name = Pure.FindRowContainingId(config, 100)
+        assert.equals(1, idx)
+        assert.equals("X", name)
+    end)
+
+    it("locates an id in an items row (MultiItemBuff form)", function()
+        local config = { itemsRow("X", { { ids = { 500, 501 }, buff = 9000 } }) }
+        local idx, name = Pure.FindRowContainingId(config, 501)
+        assert.equals(1, idx)
+        assert.equals("X", name)
+    end)
+
+    it("flags same-slot enchant duplicates", function()
+        local config = { enchantsRow("MH-1", "mainhand", { 23529 }) }
+        local idx = Pure.FindRowContainingId(config, 23529, enchantsRow("MH-2", "mainhand", {}))
+        assert.equals(1, idx)
+    end)
+
+    it("ignores cross-slot enchant matches when editing an enchant row", function()
+        -- Same id on OH should not block adding it to MH.
+        local config = { enchantsRow("OH", "offhand", { 23529 }) }
+        local idx = Pure.FindRowContainingId(config, 23529, enchantsRow("MH", "mainhand", {}))
+        assert.is_nil(idx)
+    end)
+
+    it("without editingRow, finds cross-slot enchants (slot-agnostic mode)", function()
+        local config = { enchantsRow("OH", "offhand", { 23529 }) }
+        local idx, name = Pure.FindRowContainingId(config, 23529)
+        assert.equals(1, idx)
+        assert.equals("OH", name)
+    end)
+
+    it("editingRow as a non-enchant row keeps slot-agnostic search", function()
+        -- Editing a buffs row shouldn't get the cross-slot pass treatment.
+        local config = { enchantsRow("OH", "offhand", { 23529 }) }
+        local idx = Pure.FindRowContainingId(config, 23529, buffsRow("Buffs", { 1 }))
+        assert.equals(1, idx)
+    end)
+end)
+
 describe("Pure.RowKind", function()
     local rk = ns.rowKey
     it("returns BUFFS when buffs array is populated", function()

@@ -291,10 +291,6 @@ L.VERR_NEED_LIST = "El buff en el índice %d debe tener una propiedad 'buffs', '
 L.VERR_MUTUALLY_EXCLUSIVE =
     "El buff en el índice %d tiene definidos 'buffs', 'items' y/o 'enchants' a la vez.\n'buffs', 'items' y 'enchants' son mutuamente excluyentes."
 L.VERR_EMPTY_LIST = "El buff en el índice %d (%s) tiene la lista '%s' vacía."
-L.VERR_MH_DUP =
-    "El encantamiento en el índice %d (%s) está definido como mainhand.\nEl encantamiento 'mainhand' ya se definió en el índice %d."
-L.VERR_OH_DUP =
-    "El encantamiento en el índice %d (%s) está definido como offhand.\nEl encantamiento 'offhand' ya se definió en el índice %d."
 L.VERR_SLOT_INVALID =
     "El encantamiento en el índice %d (%s) tiene un selector de ranura no válido '%s'.\nDebe ser 'mainhand' o 'offhand'."
 L.VERR_SLOT_NO_ENCHANTS =

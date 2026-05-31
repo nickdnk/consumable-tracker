@@ -295,10 +295,6 @@ L.VERR_NEED_LIST = "Buff bei Index %d muss eine 'buffs'-, 'enchants'- oder 'item
 L.VERR_MUTUALLY_EXCLUSIVE =
     "Buff bei Index %d hat sowohl 'buffs', 'items' und/oder 'enchants' definiert.\nBuffs, items und enchants schließen sich gegenseitig aus."
 L.VERR_EMPTY_LIST = "Buff bei Index %d (%s) hat eine leere '%s'-Liste."
-L.VERR_MH_DUP =
-    "Verzauberung bei Index %d (%s) ist als 'mainhand' gesetzt.\n'mainhand' wurde bereits bei Index %d definiert."
-L.VERR_OH_DUP =
-    "Verzauberung bei Index %d (%s) ist als 'offhand' gesetzt.\n'offhand' wurde bereits bei Index %d definiert."
 L.VERR_SLOT_INVALID =
     "Verzauberung bei Index %d (%s) hat einen ungültigen Slot-Selektor '%s'.\nMuss 'mainhand' oder 'offhand' sein."
 L.VERR_SLOT_NO_ENCHANTS =

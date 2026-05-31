@@ -269,13 +269,20 @@ describe("Validator.Validate", function()
             assert.equals(2, code)
             assert.matches("invalid enchant slot", err)
         end)
-        it("rejects duplicate mainhand reservation", function()
-            local code, _, err = Validate(false, {
+        it("accepts multiple rows on the same slot with different enchant ids", function()
+            local code = Validate(false, {
                 { name = "A", enchants = { 23529 }, slot = "mainhand" },
                 { name = "B", enchants = { 22054 }, slot = "mainhand" },
             })
+            assert.equals(0, code)
+        end)
+        it("rejects the same enchant id appearing twice on the same slot across rows", function()
+            local code, _, err = Validate(false, {
+                { name = "A", enchants = { 23529 }, slot = "mainhand" },
+                { name = "B", enchants = { 23529 }, slot = "mainhand" },
+            })
             assert.equals(2, code)
-            assert.matches("mainhand", err)
+            assert.matches("duplicate", err)
         end)
     end)
 

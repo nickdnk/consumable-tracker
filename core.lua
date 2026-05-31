@@ -5117,8 +5117,13 @@ showAddManualSpellDialog = function()
                     local config = ns.Pure.DeepCopy(getTrackedBuffs())
                     local placement, rowIndex
                     if kind == "enchant" then
+                        -- Manual-add always creates a new row (no merge into existing slot
+                        -- row). The drop-zone path keeps the merge behaviour via
+                        -- PlaceDroppedEnchant; this dialog is the explicit "make a new row"
+                        -- entry point.
                         local enchantId = resolved.spellID or resolved.itemID
-                        placement, rowIndex = ns.Pure.PlaceDroppedEnchant(config, enchantId, slot, resolved.name)
+                        config[#config + 1] = { name = resolved.name, enchants = { enchantId }, slot = slot }
+                        placement, rowIndex = "added", #config
                     elseif kind == "spell" then
                         placement, rowIndex = ns.Pure.PlaceDroppedSpell(
                             config,

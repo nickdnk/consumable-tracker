@@ -576,10 +576,6 @@ L.VERR_MUTUALLY_EXCLUSIVE =
     "Buff at index %d has both 'buffs', 'items' and/or 'enchants' defined.\nBuffs, items and enchants are mutually exclusive."
 -- %d = row index, %s = row name, %s = which list field is empty.
 L.VERR_EMPTY_LIST = "Buff at index %d (%s) has empty '%s' list."
--- Enchant-row slot uniqueness: only one row can claim mainhand, only one offhand.
--- %d = current row index, %s = current row name, %d = the OTHER row index that already claimed.
-L.VERR_MH_DUP = "Enchant at index %d (%s) is set as mainhand.\nEnchant 'mainhand' was already defined at index %d."
-L.VERR_OH_DUP = "Enchant at index %d (%s) is set as offhand.\nEnchant 'offhand' was already defined at index %d."
 -- Slot value must be 'mainhand' or 'offhand' (literal strings).
 L.VERR_SLOT_INVALID =
     "Enchant at index %d (%s) has invalid enchant slot selector '%s'.\nMust be 'mainhand' or 'offhand'."

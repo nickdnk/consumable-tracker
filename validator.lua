@@ -14,7 +14,6 @@ ns.Validator = {}
 function ns.Validator.Validate(ignoreItemError, config)
     local utils = ns.utils
     local itemError = false
-    local foundMhEnchant, foundOhEnchant = 0, 0
     ---@type ResolvedRow[]
     local resolvedRows = {}
 
@@ -24,6 +23,13 @@ function ns.Validator.Validate(ignoreItemError, config)
     local itemIdsFoundAtRow = {}
     ---@type table<string,integer>
     local spellSchoolAbsorbFoundAtRow = {}
+    -- Per-slot enchant-id dedup. Multiple rows on the same slot are allowed; the constraint
+    -- is that each enchant id (item or spell) appears at most once across all rows for the
+    -- same slot. Set semantics — the value side is never read, only its presence.
+    ---@type table<WeaponSlot, table<integer,true>>
+    local enchantItemsBySlot = { mainhand = {}, offhand = {} }
+    ---@type table<WeaponSlot, table<integer,true>>
+    local enchantSpellsBySlot = { mainhand = {}, offhand = {} }
 
     ---@param d any
     ---@return string
@@ -139,16 +145,8 @@ function ns.Validator.Validate(ignoreItemError, config)
     local function validateSlot(row, rowData, iterateKey, resolvedRow)
         if rowData.slot ~= nil then
             if rowData.slot == "mainhand" then
-                if foundMhEnchant > 0 then
-                    return 2, string.format(L.VERR_MH_DUP, row, rowData.name, foundMhEnchant)
-                end
-                foundMhEnchant = row
                 resolvedRow.enchantSlot = utils.ENCHANT_SLOT_MAINHAND
             elseif rowData.slot == "offhand" then
-                if foundOhEnchant > 0 then
-                    return 2, string.format(L.VERR_OH_DUP, row, rowData.name, foundOhEnchant)
-                end
-                foundOhEnchant = row
                 resolvedRow.enchantSlot = utils.ENCHANT_SLOT_OFFHAND
             else
                 return 2, string.format(L.VERR_SLOT_INVALID, row, rowData.name, asStr(rowData.slot))
@@ -167,8 +165,8 @@ function ns.Validator.Validate(ignoreItemError, config)
     ---@param i integer
     ---@param data any
     ---@param resolvedBuff ResolvedBuff
-    ---@param dupItemCheck table<integer,boolean>
-    ---@param dupSpellCheck table<integer,boolean>
+    ---@param dupItemCheck table<integer,true>
+    ---@param dupSpellCheck table<integer,true>
     ---@return LoadResult, string?
     local function processEnchant(row, rowData, i, data, resolvedBuff, dupItemCheck, dupSpellCheck)
         if type(data) ~= "number" then
@@ -414,10 +412,12 @@ function ns.Validator.Validate(ignoreItemError, config)
             return code, nil, err
         end
 
-        ---@type table<integer,boolean>, table<integer,boolean>
-        local dupEnchantItem, dupEnchantSpell = {}, {}
         ---@type table<integer,integer>
         local spellToBuffIdxThisRow = {}
+        -- Enchant rows share dup maps per slot across all rows of that slot, so the same
+        -- enchant id can't appear twice on the same slot even if it's split across rows.
+        local dupEnchantItem = rowData.slot and enchantItemsBySlot[rowData.slot] or {}
+        local dupEnchantSpell = rowData.slot and enchantSpellsBySlot[rowData.slot] or {}
 
         for i, data in ipairs(rowData[iterateKey]) do
             ---@type ResolvedBuff
