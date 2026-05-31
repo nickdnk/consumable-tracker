@@ -16,9 +16,9 @@ Each row tracks one of three things:
 Each row has its own warning threshold and an optional stock target for raid prep. Buffs that consume a reagent (Holy
 Candles, Soul Shards) can be linked to that reagent, so the row counts it the same way an items row counts potions.
 
-| Compressed                                         | Expanded                                       |
-|----------------------------------------------------|------------------------------------------------|
-| ![Compressed bar list](screenshots/compressed.png) | ![Expanded bar list](screenshots/expanded.png) |
+| Compressed                                         | Expanded                                                                              |
+|----------------------------------------------------|---------------------------------------------------------------------------------------|
+| ![Compressed bar list](screenshots/compressed.png) | ![Expanded bar list](https://media.forgecdn.net/attachments/1708/98/expanded-png.png) |
 
 ## Configure in-game
 
@@ -26,7 +26,7 @@ Everything is configurable from the UI. In Edit Mode you can drag items and spel
 spellbook onto a row to add them, or onto an empty area to make a new row. Per-row options cover renaming, reordering,
 hiding, warning threshold, stock target, and linking a reagent for buffs that consume one.
 
-![Edit mode with row modal](screenshots/edit_row.png)
+![Edit mode with row modal](https://media.forgecdn.net/attachments/1708/93/edit_row-png.png)
 
 ## Warnings
 
@@ -36,7 +36,7 @@ The threshold is configured globally and can be overridden per row. Setting a ro
 Rows that track charges (rogue poisons, oils, sharpening stones) also warn when the charges-remaining hit a low limit.
 Sound and chat warnings can be turned off entirely in the addon options if you'd rather just go by the bar colour.
 
-![Warnings](screenshots/warnings.png)
+![Warnings](https://media.forgecdn.net/attachments/1708/231/warning-png.png)
 
 ## Profiles
 
@@ -44,7 +44,7 @@ Each character can have multiple profiles and switch between them in the addon o
 your primary and secondary talent spec, in which case the addon swaps when you change spec. Handy if your raid and 5-man
 setups differ, or if you want different consumables for AoE vs. single-target on a hybrid.
 
-![Profile switching and spec assignment](screenshots/profile_switch.png)
+![Profile switching and spec assignment](https://media.forgecdn.net/attachments/1708/100/profile_switch-png.png)
 
 ## Share profiles via chat
 
@@ -52,14 +52,14 @@ Profiles can be shared from the addon options. Sharing drops a clickable link in
 channel (party, guild, whisper, whatever) and send. Anyone on the other end who has ConsumableTracker sees a clickable
 link, gets a confirmation popup, and the profile imports.
 
-![Share link in chat](screenshots/share_link.png)
+![Share link in chat](https://media.forgecdn.net/attachments/1708/95/share_link-png.png)
 
 ## Stock overview
 
 The addon also indexes every tracked item, so you can see how stocked you are. Hover the bar to get a tooltip with
 counts. Any row you've stocked above its target turns green, which makes the list quick to scan before raid.
 
-![Item status tooltip](screenshots/item_count.png)
+![Item status tooltip](https://media.forgecdn.net/attachments/1708/94/item_count-png.png)
 
 _Note: this addon adds a line to the game tooltip showing Item and Spell IDs on hover. If another addon (such as ElvUI)
 already shows these, you can turn it off in the addon options._
@@ -83,28 +83,28 @@ Two ways to work with the table:
   forum, wherever. Anyone else can paste it back in. Good for publishing a fixed list, like a guild's "MC consumes"
   template.
 
-![Advanced configuration editor](screenshots/advanced_config.png)
+![Advanced configuration editor](https://media.forgecdn.net/attachments/1708/83/advanced_config-png.png)
 
 ## Sample
 
 ```lua
 {
-  {
-    name = "Demon Armor",
-    buffs = {
-      11735 -- rank 5
+    {
+        name = "Demon Armor",
+        buffs = {
+            11735 -- rank 5
+        },
+        warning = 120
     },
-    warning = 120
-  },
-  -- Comma-separate each row
-  {
-    name = "Defense Elixirs",
-    items = {
-      13445, -- Superior Defense
-      8951, -- Greater Defense
-      5997 -- Minor Defense
+    -- Comma-separate each row
+    {
+        name = "Defense Elixirs",
+        items = {
+            13445, -- Superior Defense
+            8951, -- Greater Defense
+            5997 -- Minor Defense
+        }
     }
-  }
 }
 ```
 
@@ -148,12 +148,12 @@ consumes as it makes you less likely to click by mistake.
 
 ```lua
 {
-  name = "Defense Elixirs",
-  items = {
-    13445, -- Superior Defense
-    8951,  -- Greater Defense
-    5997   -- Minor Defense
-  }
+    name = "Defense Elixirs",
+    items = {
+        13445, -- Superior Defense
+        8951, -- Greater Defense
+        5997   -- Minor Defense
+    }
 }
 ```
 
@@ -165,12 +165,12 @@ You do not need to map foods manually as of version 2.0; the addon knows about a
 
 ```lua
 {
-  name = "Example mapping",
-  items = {
-    { ids = { 16971, 12215, 12218, 12216, 17222, 18045 }, buff = 19710 }, -- Wolf Steak, Giant Omelet etc.
-    { ids = { 21023 }, buff = 25661 }, -- Chimera Chops
-    { ids = { 20452 }, buff = 24799 }  -- Desert Dumplings
-  }
+    name = "Example mapping",
+    items = {
+        { ids = { 16971, 12215, 12218, 12216, 17222, 18045 }, buff = 19710 }, -- Wolf Steak, Giant Omelet etc.
+        { ids = { 21023 }, buff = 25661 }, -- Chimera Chops
+        { ids = { 20452 }, buff = 24799 }  -- Desert Dumplings
+    }
 }
 ```
 
@@ -185,13 +185,13 @@ they would not stack.**
 
 ```lua
 {
-  name = "Blood Pact/Sacrifice",
-  buffs = {
-    18789, -- Burning Wish
-    18790, -- Fel Stamina
-    18791, -- Touch of Shadow
-    11767  -- Blood Pact
-  }
+    name = "Blood Pact/Sacrifice",
+    buffs = {
+        18789, -- Burning Wish
+        18790, -- Fel Stamina
+        18791, -- Touch of Shadow
+        11767  -- Blood Pact
+    }
 }
 ```
 
@@ -207,13 +207,13 @@ Rogue poisons will track either the remaining charges or the remaining duration,
 
 ```lua
 {
-  name = "Wizard Oil",
-  enchants = {
-    20749, -- Brilliant Wizard Oil
-    20750, -- Wizard Oil
-    20744  -- Minor Wizard Oil
-  },
-  slot = "mainhand"
+    name = "Wizard Oil",
+    enchants = {
+        20749, -- Brilliant Wizard Oil
+        20750, -- Wizard Oil
+        20744  -- Minor Wizard Oil
+    },
+    slot = "mainhand"
 }
 ```
 
@@ -236,14 +236,14 @@ Allowed on:
 
 ```lua
 {
-  name = "Sharpening Stone",
-  enchants = {
-    23529, -- Adamantite Sharpening Stone
-    18262, -- Elemental Sharpening Stone
-    12404  -- Dense Sharpening Stone
-  },
-  slot = "mainhand",
-  minimum = 20
+    name = "Sharpening Stone",
+    enchants = {
+        23529, -- Adamantite Sharpening Stone
+        18262, -- Elemental Sharpening Stone
+        12404  -- Dense Sharpening Stone
+    },
+    slot = "mainhand",
+    minimum = 20
 }
 ```
 
@@ -254,11 +254,11 @@ thing. Only meaningful on `buffs` rows. Pairs with `minimum` to count the reagen
 
 ```lua
 {
-  name = "Prayer of Fortitude",
-  buffs = {
-    21562 -- Prayer of Fortitude (rank 1)
-  },
-  ingredient = 17028, -- Holy Candle
-  minimum = 20
+    name = "Prayer of Fortitude",
+    buffs = {
+        21562 -- Prayer of Fortitude (rank 1)
+    },
+    ingredient = 17028, -- Holy Candle
+    minimum = 20
 }
 ```
