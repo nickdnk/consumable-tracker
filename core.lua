@@ -1004,16 +1004,32 @@ local function createBar(index)
     containerBg:SetColorTexture(0, 0, 0, 0.5)
 
     local hoverFrame = CreateFrame("Frame", nil, wrapper, "SecureHandlerEnterLeaveTemplate")
-    -- Cover the icon, but add 5 points of protrusion on the bar-side to bridge the gap to the
-    -- item container. Initial anchor uses the current config's rightAlign; updateBar flips it.
+    -- Cover the icon, protruding 3 points on the bar-side to meet the itemContainer's 3px
+    -- offset edge-to-edge. Earlier 5px protrusion caused a 2px overlap with itemContainer,
+    -- which let the cursor leave hoverFrame without triggering a foldout close (the leave
+    -- snippet bailed because itemContainer was still under the cursor in the overlap strip).
     if rightAlign then
-        hoverFrame:SetPoint("RIGHT", wrapper, "RIGHT", 5, 0)
+        hoverFrame:SetPoint("RIGHT", wrapper, "RIGHT", 3, 0)
     else
-        hoverFrame:SetPoint("LEFT", wrapper, "LEFT", -5, 0)
+        hoverFrame:SetPoint("LEFT", wrapper, "LEFT", -3, 0)
     end
-    hoverFrame:SetSize(ConsumableTrackerConfiguration.rowSize + 5, ConsumableTrackerConfiguration.rowSize)
+    hoverFrame:SetSize(ConsumableTrackerConfiguration.rowSize + 3, ConsumableTrackerConfiguration.rowSize)
     hoverFrame:EnableMouse(true)
     wrapper.hoverFrame = hoverFrame
+
+    -- Wire itemContainer to fire its own leave: when the cursor exits the foldout into empty
+    -- space (not back onto hoverFrame), explicitly clear the foldout attribute so the
+    -- _onattributechanged handler runs Hide + UnregisterAutoHide. RegisterAutoHide alone calls
+    -- Hide() directly and leaves the attribute stale at true, which breaks the next show.
+    itemContainer:SetFrameRef("hover", hoverFrame)
+    itemContainer:SetAttribute(
+        "_onleave",
+        [[
+        local hf = self:GetFrameRef('hover');
+        if hf and hf:IsUnderMouse(true) then return end;
+        self:SetAttribute('foldout', false)
+    ]]
+    )
 
     local function rowClick(_, button)
         if editModeActive and (button == "LeftButton" or button == "RightButton") then
@@ -1132,9 +1148,9 @@ local function reanchorForRightAlign(wrapper, rightAlign)
 
     wrapper.hoverFrame:ClearAllPoints()
     if rightAlign then
-        wrapper.hoverFrame:SetPoint("RIGHT", wrapper, "RIGHT", 5, 0)
+        wrapper.hoverFrame:SetPoint("RIGHT", wrapper, "RIGHT", 3, 0)
     else
-        wrapper.hoverFrame:SetPoint("LEFT", wrapper, "LEFT", -5, 0)
+        wrapper.hoverFrame:SetPoint("LEFT", wrapper, "LEFT", -3, 0)
     end
 end
 
