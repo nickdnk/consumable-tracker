@@ -219,8 +219,9 @@ Rogue poisons will track either the remaining charges or the remaining duration,
 
 ## <span style="color:#236FA1;">`slot`</span>
 
-Only used for rows containing `enchants`. Must be either `"mainhand"` or `"offhand"`. You can only provide a row for
-each enchant slot **once** in your configuration.
+Only used for rows containing `enchants`. Must be either `"mainhand"` or `"offhand"`. You can have multiple rows for
+the same slot; the only constraint is that a given enchant id (item or imbue spell) appears at most **once per slot**
+across all rows.
 
 ## <span style="color:#236FA1;">`minimum`</span>
 

@@ -200,6 +200,7 @@ end
 ---@field typeDd Frame
 ---@field mhBox CheckButton
 ---@field ohBox CheckButton
+---@field mergeBox CheckButton
 
 ---@class UIElements
 ---@field mainConsumablesContainer Frame
@@ -4833,7 +4834,7 @@ showAddManualSpellDialog = function()
     if not frame then
         frame = CreateFrame("Frame", "ConsumableTrackerAddManualSpellDialog", UIParent, "BasicFrameTemplateWithInset")
         applySkin(frame, { "HandleFrame" })
-        frame:SetSize(340, 230)
+        frame:SetSize(400, 230)
         frame:SetPoint("CENTER")
         frame:SetFrameStrata("DIALOG")
         frame:SetMovable(true)
@@ -4913,23 +4914,40 @@ showAddManualSpellDialog = function()
         applySkin(idBox, { "HandleEditBox" })
         frame.idBox = idBox
 
-        -- Enchant-only MH/OH checkbox group. Hidden unless the Enchant type is selected.
+        -- Enchant-only controls. Slot picker (MH/OH) lives in a bordered card; merge toggle
+        -- sits beside the card, all on a single horizontal row. Hidden unless type=Enchant.
         local enchantGroup = CreateFrame("Frame", nil, frame)
         enchantGroup:SetPoint("TOPLEFT", typeDd, "BOTTOMLEFT", ns.layout.UIDROPDOWN_TEMPLATE_PADDING, -8)
-        enchantGroup:SetSize(200, 24)
+        enchantGroup:SetSize(320, 30)
         enchantGroup:Hide()
 
-        local mhBox = CreateFrame("CheckButton", nil, enchantGroup, "UICheckButtonTemplate")
+        local slotCard = CreateFrame("Frame", nil, enchantGroup, "BackdropTemplate")
+        slotCard:SetPoint("TOPLEFT", enchantGroup, "TOPLEFT", 0, 0)
+        slotCard:SetSize(150, 28)
+        if slotCard.SetBackdrop then
+            slotCard:SetBackdrop({
+                bgFile = "Interface\\Tooltips\\UI-Tooltip-Background",
+                edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+                tile = true,
+                tileSize = 16,
+                edgeSize = 12,
+                insets = { left = 3, right = 3, top = 3, bottom = 3 },
+            })
+            slotCard:SetBackdropColor(0, 0, 0, 0.25)
+        end
+        applySkin(slotCard, { "HandleFrame" })
+
+        local mhBox = CreateFrame("CheckButton", nil, slotCard, "UICheckButtonTemplate")
         mhBox:SetSize(20, 20)
-        mhBox:SetPoint("TOPLEFT", enchantGroup, "TOPLEFT", -4, 0)
+        mhBox:SetPoint("LEFT", slotCard, "LEFT", 4, 0)
         applySkin(mhBox, { "HandleCheckBox" })
         local mhLabel = mhBox:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
         mhLabel:SetPoint("LEFT", mhBox, "RIGHT", 2, 1)
         mhLabel:SetText(L.MAINHAND)
 
-        local ohBox = CreateFrame("CheckButton", nil, enchantGroup, "UICheckButtonTemplate")
+        local ohBox = CreateFrame("CheckButton", nil, slotCard, "UICheckButtonTemplate")
         ohBox:SetSize(20, 20)
-        ohBox:SetPoint("LEFT", mhLabel, "RIGHT", 12, -1)
+        ohBox:SetPoint("LEFT", mhLabel, "RIGHT", 10, -1)
         applySkin(ohBox, { "HandleCheckBox" })
         local ohLabel = ohBox:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
         ohLabel:SetPoint("LEFT", ohBox, "RIGHT", 2, 1)
@@ -4955,6 +4973,42 @@ showAddManualSpellDialog = function()
         end)
         frame.mhBox = mhBox
         frame.ohBox = ohBox
+
+        -- Merge-with-existing toggle: outside the slot card, on the same row. When checked
+        -- (default), the enchant submits into an existing same-slot row if one exists; when
+        -- unchecked, always append a new row.
+        local mergeBox = CreateFrame("CheckButton", nil, enchantGroup, "UICheckButtonTemplate")
+        mergeBox:SetSize(20, 20)
+        mergeBox:SetPoint("LEFT", slotCard, "RIGHT", 8, 0)
+        mergeBox:SetChecked(true)
+        applySkin(mergeBox, { "HandleCheckBox" })
+        local mergeLabel = mergeBox:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+        mergeLabel:SetPoint("LEFT", mergeBox, "RIGHT", 2, 1)
+        mergeLabel:SetText(L.ADD_MANUAL_MERGE)
+        mergeBox:SetScript("OnEnter", function(self)
+            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+            GameTooltip:SetText(L.ADD_MANUAL_MERGE, 1, 0.82, 0)
+            GameTooltip:AddLine(L.ADD_MANUAL_MERGE_TOOLTIP, 0.8, 0.8, 0.8, true)
+            GameTooltip:Show()
+        end)
+        mergeBox:SetScript("OnLeave", GameTooltip_Hide)
+        frame.mergeBox = mergeBox
+
+        -- Size the slot card + enchant group to fit the localized labels. Long FR/ES strings
+        -- like "Mano izquierda" / "Main gauche" would otherwise overflow the fixed widths.
+        -- Run after labels have been SetText'd so GetStringWidth returns the real width.
+        local function sizeEnchantGroup()
+            local cardW = 4 + 20 + 2 + mhLabel:GetStringWidth() + 14 + 20 + 2 + ohLabel:GetStringWidth() + 4
+            slotCard:SetWidth(cardW)
+            local groupW = cardW + 8 + 20 + 2 + mergeLabel:GetStringWidth() + 4
+            enchantGroup:SetWidth(groupW)
+            -- Grow the modal if the content is wider than the current frame.
+            local needed = groupW + ns.layout.UIDROPDOWN_TEMPLATE_PADDING + ns.layout.PANEL_LEFT_MARGIN + 8
+            if needed > frame:GetWidth() then
+                frame:SetWidth(needed)
+            end
+        end
+        sizeEnchantGroup()
 
         UIDropDownMenu_Initialize(typeDd, function(_, level)
             for _, v in ipairs({ "spell", "item", "enchant" }) do
@@ -5117,13 +5171,15 @@ showAddManualSpellDialog = function()
                     local config = ns.Pure.DeepCopy(getTrackedBuffs())
                     local placement, rowIndex
                     if kind == "enchant" then
-                        -- Manual-add always creates a new row (no merge into existing slot
-                        -- row). The drop-zone path keeps the merge behaviour via
-                        -- PlaceDroppedEnchant; this dialog is the explicit "make a new row"
-                        -- entry point.
                         local enchantId = resolved.spellID or resolved.itemID
-                        config[#config + 1] = { name = resolved.name, enchants = { enchantId }, slot = slot }
-                        placement, rowIndex = "added", #config
+                        if frame.mergeBox:GetChecked() then
+                            -- Merge into the first matching-slot row, same path the drop-zone uses.
+                            placement, rowIndex = ns.Pure.PlaceDroppedEnchant(config, enchantId, slot, resolved.name)
+                        else
+                            -- Always append a new row.
+                            config[#config + 1] = { name = resolved.name, enchants = { enchantId }, slot = slot }
+                            placement, rowIndex = "added", #config
+                        end
                     elseif kind == "spell" then
                         placement, rowIndex = ns.Pure.PlaceDroppedSpell(
                             config,
@@ -5181,6 +5237,7 @@ showAddManualSpellDialog = function()
             status:SetText("")
             mhBox:SetChecked(false)
             ohBox:SetChecked(false)
+            mergeBox:SetChecked(true)
             frame.selectedSlot = nil
             frame.resolveState.lastAttempt = nil
             if frame.resolveState.retryTimer then

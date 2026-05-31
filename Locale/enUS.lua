@@ -109,6 +109,12 @@ L.ADD_MANUAL_NEEDS_SLOT = "Pick Mainhand or Offhand."
 L.ADD_MANUAL_NOT_ENCHANT = "Not a known enchant or imbue."
 -- Manual-add panel: shown when the Spell/Item type is picked but the ID maps to an enchant.
 L.ADD_MANUAL_IS_ENCHANT = "This ID is a known enchant. Select Enchant type."
+-- Checkbox label inside the manual-add panel's enchant section. When checked, the new
+-- enchant is merged into an existing row for the same slot if one exists; when unchecked,
+-- a brand-new row is always created.
+L.ADD_MANUAL_MERGE = "Merge with existing"
+-- Tooltip shown on hover of the merge checkbox.
+L.ADD_MANUAL_MERGE_TOOLTIP = "If checked the enchant will be merged into any existing rows for the selected slot."
 -- Fallback name shown when a profile has no class/realm metadata to parse from its key.
 L.DEFAULT_PROFILE = "Default"
 -- Labels on the two spec-binding dropdowns (Spec Assignment section).
