@@ -137,7 +137,7 @@ L.OPT_COPY_FROM_CHAR = "Copy from character"
 -- Subheader explaining the destructive nature of the copy operation. Read carefully:
 -- copy REPLACES the current character's entire profile list with the source character's.
 L.OPT_COPY_FROM_CHAR_DESC =
-    "Replace this character's profiles with all profiles from another character on your account. Your current profiles will be lost."
+    "Replace this character's profiles with all profiles from another character on your account. Your profiles on the current character will be lost."
 -- Button next to the cross-character dropdown that performs the copy.
 L.OPT_COPY = "Copy"
 -- Placeholder text shown in the cross-character dropdown if no other character has saved.
@@ -150,7 +150,7 @@ L.OPT_DELETE_ROW_CONFIRM = "Delete row '%s'? This cannot be undone."
 -- Confirmation popup body when the user clicks Copy from another character.
 -- %s = source character display name. Emphasize "ALL profiles will be replaced".
 L.OPT_COPY_PROFILE_CONFIRM =
-    "Replace ALL of this character's profiles with those from '%s'? Your current profiles will be lost. This cannot be undone."
+    "Replace ALL of this character's profiles with those from '%s'? Your profiles on the current character will be lost. This cannot be undone."
 -- Confirmation popup body when receiving a shared profile via chat link from another
 -- player. Multi-line layout with three labeled fields:
 --   %s = sender's character name
@@ -272,8 +272,8 @@ L.MSG_ACTIVE_PROFILE = "Active profile: %s"
 -- %s = item/spell name, %d = the row index where it was already present.
 L.MSG_ALREADY_TRACKED = "'%s' is already tracked (row %d)."
 -- Bare-fragment used inside other error messages when validator returns no detail.
--- Note the leading lowercase: it's appended to a "Could not add 'X': " prefix.
-L.MSG_INVALID_CONFIG = "invalid configuration."
+-- Appended after a "Could not add 'X': " prefix.
+L.MSG_INVALID_CONFIG = "Invalid configuration."
 -- Printed when a drop / manual-add commit fails validation. %s = entry label, %s = reason
 -- (a validator error message, or the bare MSG_INVALID_CONFIG fallback above).
 L.MSG_COULD_NOT_ADD = "Could not add '%s': %s"
@@ -348,7 +348,7 @@ L.CFG_VALID_MANY = "Configuration is valid. Tracking %d buffs."
 -- Subheader text shown beneath the advanced-editor title. Two roles described:
 -- (1) advanced editing of your own profile, (2) importing someone else's pasted profile.
 L.CFG_ADV_DESC =
-    "Raw editor for the active profile. Useful for advanced tweaks or for sharing — paste another player's profile here to import it."
+    "Raw editor for the active profile. Useful for advanced tweaks or for sharing outside of the game — paste another player's profile here to import it."
 
 -- ===== Options panel =====
 -- Strings shown inside the Bliz Settings panel, under the addon's category tree.
@@ -386,7 +386,7 @@ L.OPT_ABOUT_DESC = "Tracks active buffs, consumables and weapon enchants, and al
 L.OPT_VISIBILITY_NAME = "Visibility"
 L.OPT_VISIBILITY_DESC = "When to show the addon. If the addon is hidden, alerts will not fire either."
 -- Bliz binding-name shown in the keybindings UI (Esc → Key Bindings).
-L.BINDING_TOGGLE_COLLAPSE = "Collapse buff container"
+L.BINDING_TOGGLE_COLLAPSE = "Collapse buff tracker"
 -- In-options keybind capture row: label + help text.
 L.OPT_KEYBIND_TOGGLE_NAME = "Toggle collapse keybind"
 L.OPT_KEYBIND_TOGGLE_DESC = "Press a key to bind it to collapsing/expanding the tracker. Press Escape to clear."
@@ -400,7 +400,7 @@ L.VAL_RAID_PARTY = "Show in party or raid"
 L.VAL_RAID = "Show in raid"
 -- Hide-in-combat checkbox + help text. If checked, the buff container hides during fights.
 L.OPT_HIDECOMBAT_NAME = "Hide in Combat"
-L.OPT_HIDECOMBAT_DESC = "Whether to hide the buff container during combat."
+L.OPT_HIDECOMBAT_DESC = "Whether to hide the buff tracker during combat."
 -- "Hide active buffs" checkbox label + help text. When enabled, rows for buffs you
 -- already have (and are well above their warning) collapse to zero height to declutter.
 -- The note about not updating during combat is a Bliz secure-frame limitation.
@@ -431,7 +431,7 @@ L.VAL_RIGHT = "Right"
 -- Affects which direction the row stack grows + collapses.
 L.OPT_MAINANCHOR_NAME = "Main Anchor"
 L.OPT_MAINANCHOR_DESC =
-    "Whether to anchor the main container frame at its top or bottom.\n\nIf anchored at the bottom, the frame will collapse downwards and grow upwards.\n\nIf anchored at the top, the frame will collapse upwards and grow downwards."
+    "Whether to anchor the main container frame at its top or bottom.\n\nIf anchored at the bottom, the window will collapse downwards and grow upwards.\n\nIf anchored at the top, the window will collapse upwards and grow downwards."
 -- Values for the OPT_MAINANCHOR_NAME dropdown.
 L.VAL_TOP = "Top"
 L.VAL_BOTTOM = "Bottom"
@@ -443,7 +443,7 @@ L.OPT_HDR_PROT = "Protection Potions"
 -- The dropdown picks which value to display as "absorb remaining".
 L.OPT_PROTVALUE_NAME = "Assumed Protection Potion Value"
 L.OPT_PROTVALUE_DESC =
-    "The absorb value to assume a protection potion grants, which will used to indicate the amount remaining. There is no way to determine the value; we only know the minimum and maximum."
+    "The absorb value to assume a protection potion grants, which will used to indicate the amount remaining. There is no way to determine the value because it is random; we only know the minimum and maximum."
 -- Values for the OPT_PROTVALUE_NAME dropdown (min/avg/max of the potion's range).
 L.VAL_MIN = "Minimum"
 L.VAL_AVG = "Average"
