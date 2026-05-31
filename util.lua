@@ -405,37 +405,42 @@ end
 ---@param row ResolvedRow
 ---@return string
 function ns.utils.CreateTooltipForRow(row)
+    ---@type Color
+    local white = { r = 1, g = 1, b = 1 }
+
     local minimum = row.minimum
+    local hasMinimum = minimum and minimum > 0
     ---@param count integer
     ---@return Color
     local function colorForCount(count)
+        if not hasMinimum then
+            return white
+        end
         if count == 0 then
             return ns.utils.NoItemColor
         end
-        if minimum and minimum > 0 and count < minimum then
+        if count < minimum then
             return ns.utils.ActiveBarWarningColor
         end
         return ns.utils.ActiveLabelColor
     end
     -- Status icon for the binary cases only: red X for zero, green check when stocked.
-    -- The under-stocked middle state already reads from the yellow count colour; the
-    -- ReadyCheck "?" looked out of place beside it.
+    -- Only shown when the row defines a minimum; otherwise the tooltip is purely informational
+    -- and no pass/fail judgment is meaningful.
     ---@param count integer
     ---@return string
     local function statusIcon(count)
-        local tex
-        if count == 0 then
-            tex = "Interface\\RAIDFRAME\\ReadyCheck-NotReady"
-        elseif minimum and minimum > 0 and count < minimum then
+        if not hasMinimum then
             return ""
-        else
-            tex = "Interface\\RAIDFRAME\\ReadyCheck-Ready"
         end
-        return string.format("|T%s:14|t", tex)
+        if count == 0 then
+            return "|TInterface\\RAIDFRAME\\ReadyCheck-NotReady:14|t"
+        end
+        if count < minimum then
+            return ""
+        end
+        return "|TInterface\\RAIDFRAME\\ReadyCheck-Ready:14|t"
     end
-
-    ---@type Color
-    local white = { r = 1, g = 1, b = 1 }
 
     ---@param item ResolvedItem
     ---@return string
