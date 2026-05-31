@@ -192,11 +192,14 @@ end
 --- `selectedType` and `resolveState`, and the OnMouseDown handler reads `idBox`/`status`, so
 --- typing them here keeps those accesses lint-clean without inline casts.
 ---@class AddManualSpellDialog : Frame
----@field selectedType 'spell'|'item'
+---@field selectedType 'spell'|'item'|'enchant'
+---@field selectedSlot WeaponSlot?
 ---@field resolveState ResolveState
 ---@field idBox EditBox
 ---@field status FontString
 ---@field typeDd Frame
+---@field mhBox CheckButton
+---@field ohBox CheckButton
 
 ---@class UIElements
 ---@field mainConsumablesContainer Frame
@@ -480,21 +483,23 @@ local function styleDropZone(frame, labelText, color, hoverText)
 
     local label = frame:CreateFontString(nil, "OVERLAY")
     label:SetFont(utils.NotoSans, 9)
-    label:SetPoint("CENTER")
+    -- Constrain to the frame width so long labels truncate with an ellipsis instead of
+    -- overflowing the container. CENTER justification keeps text centered when it fits.
+    label:SetPoint("LEFT", frame, "LEFT", 6, 0)
+    label:SetPoint("RIGHT", frame, "RIGHT", -6, 0)
     label:SetTextColor(1, 1, 1)
     label:SetJustifyH("CENTER")
+    label:SetWordWrap(false)
     label:SetText(labelText)
 
-    -- Light up on hover, but only while the cursor is actually carrying a droppable
-    -- item/spell (otherwise plain mouse-over shouldn't react). Optionally swap the label.
+    -- Always light up the backdrop on hover so the zone reads as clickable. The label-swap
+    -- ("Drop here to add") only fires when the cursor is carrying a droppable item/spell;
+    -- otherwise the default label sticks around.
     frame:HookScript("OnEnter", function(self)
-        local cursorType = GetCursorInfo()
-        if cursorType ~= "item" and cursorType ~= "spell" then
-            return
-        end
         self:SetBackdropColor(color.r * 0.75, color.g * 0.75, color.b * 0.75, 0.9)
         self:SetBackdropBorderColor(color.r, color.g, color.b, 1)
-        if hoverText then
+        local cursorType = GetCursorInfo()
+        if hoverText and (cursorType == "item" or cursorType == "spell") then
             label:SetText(hoverText)
         end
     end)
@@ -3526,6 +3531,10 @@ function ConsumableTrackerAddon:ShowRowEditDialog(rowIndex)
     if not rowConfig then
         return
     end
+    -- Mutual exclusion with the manual-add dialog: only one modal at a time.
+    if addManualSpellFrame and addManualSpellFrame:IsShown() then
+        addManualSpellFrame:Hide()
+    end
     -- Clicking the icon overlay for the row whose modal is already open toggles it closed.
     -- Compare table identity (not index) so a reorder mid-edit doesn't make the toggle target
     -- the wrong row.
@@ -3974,14 +3983,18 @@ function ConsumableTrackerAddon:ShowRowEditDialog(rowIndex)
                 cell.name = name or tostring(id)
                 cell.rank = GetSpellSubtext(id)
             elseif cell.sourceArray == rowConfig.enchants then
-                local itemName = GetItemInfo(id)
-                ---@type string|integer|nil
-                local icon = GetItemIcon(id)
-                local displayName = itemName
-                if not itemName then
+                -- Enchant entries hold either enchant-item ids or imbue-spell ids. The
+                -- numeric ranges overlap, so we can't blindly try GetItemInfo first — a
+                -- spell id like Windfury 8232 happens to also resolve as some item, which
+                -- would render the wrong icon/name. Use the mapping tables to disambiguate.
+                ---@type string?, string|integer|nil
+                local displayName, icon
+                if ns.mappedEnchantSpells[id] then
                     local spellName, _, spellIcon = GetSpellInfo(id)
-                    displayName = spellName
-                    icon = spellIcon
+                    displayName, icon = spellName, spellIcon
+                    cell.rank = GetSpellSubtext(id)
+                else
+                    displayName, icon = GetItemInfo(id), GetItemIcon(id)
                 end
                 cell.icon = icon or ns.icons.UNKNOWN
                 cell.name = displayName or tostring(id)
@@ -4393,7 +4406,7 @@ function ConsumableTrackerAddon:ShowRowEditDialog(rowIndex)
             cursorId = type(arg3) == "number" and arg3 or nil
         end
         if cursorId then
-            local foundIndex, foundName = ns.Pure.FindRowContainingId(getTrackedBuffs(), cursorId)
+            local foundIndex, foundName = ns.Pure.FindRowContainingId(getTrackedBuffs(), cursorId, rowConfig)
             if foundIndex then
                 ClearCursor()
                 if foundIndex == rowIndex then
@@ -4444,7 +4457,7 @@ function ConsumableTrackerAddon:ShowRowEditDialog(rowIndex)
         if not id or id <= 0 then
             return
         end
-        local foundIndex, foundName = ns.Pure.FindRowContainingId(getTrackedBuffs(), id)
+        local foundIndex, foundName = ns.Pure.FindRowContainingId(getTrackedBuffs(), id, rowConfig)
         if foundIndex then
             if foundIndex == rowIndex then
                 setIdError(L.EDIT_ROW_ID_DUPLICATE)
@@ -4813,12 +4826,14 @@ showAddManualSpellDialog = function()
         ConsumableTrackerAddon:Print(L.ERR_EDIT_COMBAT)
         return
     end
+    -- Mutual exclusion with the row-edit modal: only one modal at a time.
+    ConsumableTrackerAddon:CloseRowEditDialog()
     local applySkin = ns.applySkin
     local frame = addManualSpellFrame
     if not frame then
         frame = CreateFrame("Frame", "ConsumableTrackerAddManualSpellDialog", UIParent, "BasicFrameTemplateWithInset")
         applySkin(frame, { "HandleFrame" })
-        frame:SetSize(340, 170)
+        frame:SetSize(340, 230)
         frame:SetPoint("CENTER")
         frame:SetFrameStrata("DIALOG")
         frame:SetMovable(true)
@@ -4847,25 +4862,30 @@ showAddManualSpellDialog = function()
         -- Two-column form: type dropdown on the left, ID input on the right. Both columns
         -- share the same top Y so the labels read in a single header row across the modal.
         local typeLabel = frame:CreateFontString(nil, "ARTWORK", "GameFontNormal")
-        -- Mirror the dropdown's own option labels so the header matches the choices below it.
-        typeLabel:SetText(L.ADD_MANUAL_TYPE_ITEM .. " / " .. L.ADD_MANUAL_TYPE_SPELL)
+        typeLabel:SetText(L.TYPE)
         typeLabel:SetTextColor(1, 0.82, 0)
         typeLabel:SetPoint("TOPLEFT", desc, "BOTTOMLEFT", 0, -12)
 
         local typeDd = CreateFrame("Frame", "ConsumableTrackerAddManualTypeDD", frame, "UIDropDownMenuTemplate")
         -- Offset frame left by the chrome pad so the visible box's left edge sits under
-        -- typeLabel. ElvUI's HandleDropDownBox(frame, width, template, old=true) takes the
-        -- legacy UIDropDownMenuTemplate path which keeps the +20 backdrop chrome — matches
-        -- the offset we use here. Omitting `old` switches to the modern stripped path which
-        -- would break this alignment.
+        -- typeLabel. ElvUI's HandleDropDownBox(frame, width, template, old=true) keeps the
+        -- legacy +20 backdrop chrome — matches the offset we use here.
         typeDd:SetPoint("TOPLEFT", typeLabel, "BOTTOMLEFT", -ns.layout.UIDROPDOWN_TEMPLATE_PADDING, -2)
         UIDropDownMenu_SetWidth(typeDd, 130)
         applySkin(typeDd, { "HandleDropDownBox" }, 130, nil, true)
         frame.selectedType = "spell"
+        frame.selectedSlot = nil
         local TYPE_TEXT = {
             spell = L.ADD_MANUAL_TYPE_SPELL,
             item = L.ADD_MANUAL_TYPE_ITEM,
+            enchant = L.ADD_MANUAL_TYPE_ENCHANT,
         }
+        local ID_LABEL = {
+            spell = L.SPELL_ID,
+            item = L.ITEM_ID,
+            enchant = L.ENCHANT_ID,
+        }
+
         -- Cancel any in-flight retry and wipe the status label. Used by both the type
         -- switch and the OnHide cleanup so a stale "looking up..." or error doesn't sit
         -- there after the user moved on.
@@ -4878,41 +4898,13 @@ showAddManualSpellDialog = function()
             frame.status:SetText("")
         end
 
-        local ID_LABEL = {
-            spell = L.SPELL_ID,
-            item = L.ITEM_ID,
-        }
-
         local idLabel = frame:CreateFontString(nil, "ARTWORK", "GameFontNormal")
         idLabel:SetText(ID_LABEL[frame.selectedType])
         idLabel:SetTextColor(1, 0.82, 0)
-        -- Place the ID label on the same row as typeLabel, 150px to its right (the dropdown
-        -- below it is 130 wide, plus a small gap).
         idLabel:SetPoint("TOPLEFT", typeLabel, "TOPLEFT", 150, 0)
-
-        UIDropDownMenu_Initialize(typeDd, function(_, level)
-            for _, v in ipairs({ "spell", "item" }) do
-                local info = UIDropDownMenu_CreateInfo()
-                info.text = TYPE_TEXT[v]
-                info.checked = frame.selectedType == v
-                info.func = function()
-                    frame.selectedType = v
-                    UIDropDownMenu_SetText(typeDd, TYPE_TEXT[v])
-                    idLabel:SetText(ID_LABEL[v])
-                    -- A pending resolveWithRetry retry captured the previous type in its
-                    -- closure; cancel it so it can't commit against the new selection.
-                    resetResolveState()
-                end
-                UIDropDownMenu_AddButton(info, level)
-            end
-        end)
-        UIDropDownMenu_SetText(typeDd, TYPE_TEXT[frame.selectedType])
-        frame.typeDd = typeDd
 
         local idBox = CreateFrame("EditBox", nil, frame, "InputBoxTemplate")
         idBox:SetSize(100, 22)
-        -- idBox sits below idLabel on the right column. The Y offset (-2) matches typeDd's
-        -- so the editbox baseline lines up visually with the dropdown's visible box.
         idBox:SetPoint("TOPLEFT", idLabel, "BOTTOMLEFT", 6, -2)
         idBox:SetAutoFocus(false)
         idBox:SetNumeric(true)
@@ -4921,10 +4913,76 @@ showAddManualSpellDialog = function()
         applySkin(idBox, { "HandleEditBox" })
         frame.idBox = idBox
 
+        -- Enchant-only MH/OH checkbox group. Hidden unless the Enchant type is selected.
+        local enchantGroup = CreateFrame("Frame", nil, frame)
+        enchantGroup:SetPoint("TOPLEFT", typeDd, "BOTTOMLEFT", ns.layout.UIDROPDOWN_TEMPLATE_PADDING, -8)
+        enchantGroup:SetSize(200, 24)
+        enchantGroup:Hide()
+
+        local mhBox = CreateFrame("CheckButton", nil, enchantGroup, "UICheckButtonTemplate")
+        mhBox:SetSize(20, 20)
+        mhBox:SetPoint("TOPLEFT", enchantGroup, "TOPLEFT", -4, 0)
+        applySkin(mhBox, { "HandleCheckBox" })
+        local mhLabel = mhBox:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+        mhLabel:SetPoint("LEFT", mhBox, "RIGHT", 2, 1)
+        mhLabel:SetText(L.MAINHAND)
+
+        local ohBox = CreateFrame("CheckButton", nil, enchantGroup, "UICheckButtonTemplate")
+        ohBox:SetSize(20, 20)
+        ohBox:SetPoint("LEFT", mhLabel, "RIGHT", 12, -1)
+        applySkin(ohBox, { "HandleCheckBox" })
+        local ohLabel = ohBox:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+        ohLabel:SetPoint("LEFT", ohBox, "RIGHT", 2, 1)
+        ohLabel:SetText(L.OFFHAND)
+
+        mhBox:SetScript("OnClick", function(self)
+            if self:GetChecked() then
+                ohBox:SetChecked(false)
+                frame.selectedSlot = "mainhand"
+            else
+                frame.selectedSlot = nil
+            end
+            frame.status:SetText("")
+        end)
+        ohBox:SetScript("OnClick", function(self)
+            if self:GetChecked() then
+                mhBox:SetChecked(false)
+                frame.selectedSlot = "offhand"
+            else
+                frame.selectedSlot = nil
+            end
+            frame.status:SetText("")
+        end)
+        frame.mhBox = mhBox
+        frame.ohBox = ohBox
+
+        UIDropDownMenu_Initialize(typeDd, function(_, level)
+            for _, v in ipairs({ "spell", "item", "enchant" }) do
+                local info = UIDropDownMenu_CreateInfo()
+                info.text = TYPE_TEXT[v]
+                info.checked = frame.selectedType == v
+                info.func = function()
+                    frame.selectedType = v
+                    UIDropDownMenu_SetText(typeDd, TYPE_TEXT[v])
+                    idLabel:SetText(ID_LABEL[v])
+                    enchantGroup:SetShown(v == "enchant")
+                    if v ~= "enchant" then
+                        mhBox:SetChecked(false)
+                        ohBox:SetChecked(false)
+                        frame.selectedSlot = nil
+                    end
+                    if frame.reanchorStatus then
+                        frame.reanchorStatus()
+                    end
+                    resetResolveState()
+                end
+                UIDropDownMenu_AddButton(info, level)
+            end
+        end)
+        UIDropDownMenu_SetText(typeDd, TYPE_TEXT[frame.selectedType])
+        frame.typeDd = typeDd
+
         local status = frame:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
-        -- Anchor to the dropdown's visible left edge (frame.left + chrome pad) and snug it
-        -- right under the input row.
-        status:SetPoint("TOPLEFT", typeDd, "BOTTOMLEFT", ns.layout.UIDROPDOWN_TEMPLATE_PADDING, -4)
         status:SetPoint("RIGHT", frame, "RIGHT", -ns.layout.PANEL_LEFT_MARGIN, 0)
         status:SetJustifyH("LEFT")
         -- Constrain long messages to wrap inside the modal instead of running off the side.
@@ -4932,6 +4990,24 @@ showAddManualSpellDialog = function()
         status:SetNonSpaceWrap(true)
         status:SetText("")
         frame.status = status
+
+        -- Re-anchor the status below the enchant group when it's shown, otherwise tuck it
+        -- directly under the dropdown so the form collapses cleanly for spell/item types.
+        -- Also resize the frame so the save/cancel buttons (anchored to BOTTOM) push down
+        -- to accommodate the extra checkbox row.
+        local function reanchorStatus()
+            status:ClearAllPoints()
+            status:SetPoint("RIGHT", frame, "RIGHT", -ns.layout.PANEL_LEFT_MARGIN, 0)
+            if enchantGroup:IsShown() then
+                status:SetPoint("TOPLEFT", enchantGroup, "BOTTOMLEFT", 4, -4)
+                frame:SetHeight(205)
+            else
+                status:SetPoint("TOPLEFT", typeDd, "BOTTOMLEFT", ns.layout.UIDROPDOWN_TEMPLATE_PADDING, -4)
+                frame:SetHeight(180)
+            end
+        end
+        reanchorStatus()
+        frame.reanchorStatus = reanchorStatus
 
         local okBtn = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
         okBtn:SetSize(100, 22)
@@ -4953,46 +5029,97 @@ showAddManualSpellDialog = function()
             status:SetTextColor(1, 0.3, 0.3)
         end
 
-        -- Dispatch table: the type-dropdown selection picks the resolver + placement fn pair.
-        -- Each entry resolves the ID async (cache-miss retry handled by resolveWithRetry) and
-        -- then appends the new row via the same DeepCopy + commitDrop path the drop-zone uses.
+        -- Resolves the ID asynchronously, validates against the type/slot selection, and on
+        -- success appends a new row via the same DeepCopy + commitDrop path the drop-zone
+        -- uses. Validation rules:
+        --   - ID already on another row → reject immediately (no async lookup needed).
+        --   - ID maps to an enchant/imbue but no slot picked → "needs_slot" error.
+        --   - Slot picked but ID isn't an enchant/imbue → "not_enchant" error.
+        --   - Item type with no slot → must also have a usable on-use or buff mapping.
         local function submit()
             local id = tonumber(idBox:GetText())
             if not id or id <= 0 then
                 setError()
                 return
             end
-            -- Reject up front when this id is already tracked on some row; the placement
-            -- helpers would report "duplicate" later, but we can tell the user immediately.
-            local foundIndex, foundName = ns.Pure.FindRowContainingId(getTrackedBuffs(), id)
-            if foundIndex then
-                setError(string.format(L.EDIT_ROW_ID_DUPLICATE_OTHER, foundName))
-                return
-            end
             local kind = frame.selectedType
+            local enchantItem = ns.mappedEnchantItems[id]
+            local enchantSpell = ns.mappedEnchantSpells[id]
+            local isEnchant = enchantItem ~= nil or enchantSpell ~= nil
+            local slot = frame.selectedSlot
+
+            if kind == "enchant" then
+                if not slot then
+                    setError(L.ADD_MANUAL_NEEDS_SLOT)
+                    return
+                end
+                if not isEnchant then
+                    setError(L.ADD_MANUAL_NOT_ENCHANT)
+                    return
+                end
+                -- Same-slot duplicate. Cross-slot is allowed (e.g. sharpening stones on both
+                -- MH and OH), so we scan slot-aware here instead of using FindRowContainingId.
+                for _, row in ipairs(getTrackedBuffs()) do
+                    if row.slot == slot and row.enchants then
+                        for _, existing in ipairs(row.enchants) do
+                            if existing == id then
+                                setError(L.EDIT_ROW_ID_DUPLICATE)
+                                return
+                            end
+                        end
+                    end
+                end
+            else
+                -- Spell/Item type but the id is a known enchant → user should pick Enchant.
+                if isEnchant then
+                    setError(L.ADD_MANUAL_IS_ENCHANT)
+                    return
+                end
+                local foundIndex, foundName = ns.Pure.FindRowContainingId(getTrackedBuffs(), id)
+                if foundIndex then
+                    setError(string.format(L.EDIT_ROW_ID_DUPLICATE_OTHER, foundName))
+                    return
+                end
+            end
+
+            -- For enchant mode, the mapping namespace pins which validator to use; for
+            -- spell/item mode, the dropdown selection picks the validator directly.
+            local validateKind = kind
+            if kind == "enchant" then
+                validateKind = enchantItem and "item" or "spell"
+            end
+
             resolveWithRetry({
                 id = id,
                 state = frame.resolveState,
                 tryFn = function(i)
-                    if kind == "spell" then
-                        return ns.utils.ValidateSpell(i)
+                    -- Spell out the branch: the `(cond) and A or B` shortcut collapses to B
+                    -- when A is nil (cache miss), which silently switches us to the wrong
+                    -- validator and can resolve as an item with the same numeric id.
+                    local resolved
+                    if validateKind == "spell" then
+                        resolved = ns.utils.ValidateSpell(i)
+                    else
+                        resolved = ns.utils.ValidateItem(i)
                     end
-                    -- Item: must exist AND have a usable on-use (or a known buff mapping).
-                    -- Otherwise the user couldn't actually do anything with the row.
-                    local item = ns.utils.ValidateItem(i)
-                    if not item then
+                    if not resolved then
                         return nil
                     end
-                    local hasUse = GetItemSpell(i) ~= nil or ns.mappedItemBuffs[i] ~= nil
-                    if not hasUse then
-                        return nil, "no_use"
+                    if kind == "item" then
+                        local hasUse = GetItemSpell(i) ~= nil or ns.mappedItemBuffs[i] ~= nil
+                        if not hasUse then
+                            return nil, "no_use"
+                        end
                     end
-                    return item
+                    return resolved
                 end,
                 onResolved = function(resolved)
                     local config = ns.Pure.DeepCopy(getTrackedBuffs())
                     local placement, rowIndex
-                    if kind == "spell" then
+                    if kind == "enchant" then
+                        local enchantId = resolved.spellID or resolved.itemID
+                        placement, rowIndex = ns.Pure.PlaceDroppedEnchant(config, enchantId, slot, resolved.name)
+                    elseif kind == "spell" then
                         placement, rowIndex = ns.Pure.PlaceDroppedSpell(
                             config,
                             resolved.spellID,
@@ -5047,6 +5174,9 @@ showAddManualSpellDialog = function()
             idBox:SetText("")
             idBox:ClearFocus()
             status:SetText("")
+            mhBox:SetChecked(false)
+            ohBox:SetChecked(false)
+            frame.selectedSlot = nil
             frame.resolveState.lastAttempt = nil
             if frame.resolveState.retryTimer then
                 frame.resolveState.retryTimer:Cancel()

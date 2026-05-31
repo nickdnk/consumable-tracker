@@ -563,13 +563,21 @@ end
 --- First row in `config` that already contains `id`. Callers compare the returned index to
 --- the row they're editing to decide between the "same row" and "other row" duplicate
 --- messages.
-
+---
+--- When `editingRow` is an enchant row, enchant rows on the OTHER slot are skipped: the
+--- same item legitimately sits on both MH and OH (e.g. sharpening stones), so a cross-slot
+--- match shouldn't be flagged as a duplicate.
 ---@param config BuffConfig[]
 ---@param id integer
+---@param editingRow BuffConfig?
 ---@return integer? index
 ---@return string? rowName
-function ns.Pure.FindRowContainingId(config, id)
+function ns.Pure.FindRowContainingId(config, id, editingRow)
     local rk = ns.rowKey
+    local editingEnchantSlot
+    if editingRow and type(editingRow.enchants) == "table" and editingRow.slot then
+        editingEnchantSlot = editingRow.slot
+    end
     for i, row in ipairs(config) do
         local rowKind = ns.Pure.RowKind(row)
         if rowKind == rk.BUFFS then
@@ -579,9 +587,13 @@ function ns.Pure.FindRowContainingId(config, id)
                 end
             end
         elseif rowKind == rk.ENCHANTS then
-            for _, entry in ipairs(row.enchants or {}) do
-                if entry == id then
-                    return i, row.name
+            -- Skip other-slot enchant rows when we're editing an enchant row: cross-slot
+            -- collisions aren't real duplicates for weapon enchants.
+            if not (editingEnchantSlot and row.slot and row.slot ~= editingEnchantSlot) then
+                for _, entry in ipairs(row.enchants or {}) do
+                    if entry == id then
+                        return i, row.name
+                    end
                 end
             end
         else

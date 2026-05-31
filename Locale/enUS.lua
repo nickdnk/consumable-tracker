@@ -96,9 +96,19 @@ L.ADD_MANUAL_SPELL_DESC = "Pick a type and enter the item or spell ID."
 -- Type-dropdown options inside the manual-add panel.
 L.ADD_MANUAL_TYPE_SPELL = "Spell"
 L.ADD_MANUAL_TYPE_ITEM = "Item"
+L.ADD_MANUAL_TYPE_ENCHANT = "Enchant"
+-- Header above the type-dropdown.
+L.TYPE = "Type"
 -- Label above the ID input inside the manual-add panel. Swaps to match the type-dropdown.
 L.SPELL_ID = "Spell ID"
 L.ITEM_ID = "Item ID"
+L.ENCHANT_ID = "Enchant Item/Spell"
+-- Manual-add panel: shown when the enchant type is selected but no MH/OH slot picked.
+L.ADD_MANUAL_NEEDS_SLOT = "Pick Mainhand or Offhand."
+-- Manual-add panel: shown when the Enchant type is picked but the ID isn't a known enchant.
+L.ADD_MANUAL_NOT_ENCHANT = "Not a known enchant or imbue."
+-- Manual-add panel: shown when the Spell/Item type is picked but the ID maps to an enchant.
+L.ADD_MANUAL_IS_ENCHANT = "This ID is a known enchant. Select Enchant type."
 -- Fallback name shown when a profile has no class/realm metadata to parse from its key.
 L.DEFAULT_PROFILE = "Default"
 -- Labels on the two spec-binding dropdowns (Spec Assignment section).
