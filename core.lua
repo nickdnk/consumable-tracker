@@ -3074,7 +3074,7 @@ function ConsumableTrackerAddon:LoadConfiguration(configuration)
     ConsumableTrackerAddon.refreshEditMode()
 end
 
-local MAX_INIT_RETRIES = 5
+local MAX_INIT_RETRIES = 3
 
 ---@param ignoreItemError boolean
 ---@param retriesLeft integer? defaults to MAX_INIT_RETRIES on the first call
@@ -3097,7 +3097,7 @@ local function init(ignoreItemError, retriesLeft)
             if ConsumableTrackerAddon.addonState.retryLoadTimer then
                 ConsumableTrackerAddon.addonState.retryLoadTimer:Cancel()
             end
-            ConsumableTrackerAddon.addonState.retryLoadTimer = C_Timer.NewTimer(2, function()
+            ConsumableTrackerAddon.addonState.retryLoadTimer = C_Timer.NewTimer(1, function()
                 ConsumableTrackerAddon.addonState.retryLoadTimer = nil
                 init(true, retriesLeft - 1)
             end)
@@ -3510,7 +3510,7 @@ local function resolveWithRetry(opts)
     end
     opts.state.lastAttempt = opts.id
     opts.onLooking()
-    opts.state.retryTimer = C_Timer.NewTimer(0.3, function()
+    opts.state.retryTimer = C_Timer.NewTimer(0.4, function()
         opts.state.retryTimer = nil
         if opts.stillRelevant and not opts.stillRelevant() then
             return
