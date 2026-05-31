@@ -564,7 +564,7 @@ local function createBtnPoolSlot(wrapper, idx)
     ---@field editBlocker Frame
     ---@field wrapper BuffBarWrapper
     local parent = wrapper.iconHolder
-    local btn = CreateFrame("Button", nil, parent, "SecureActionButtonTemplate")
+    local btn = CreateFrame("Button", nil, parent, "SecureActionButtonTemplate,SecureHandlerEnterLeaveTemplate")
     btn.wrapper = wrapper
     local itemSize = ConsumableTrackerConfiguration.itemIconSize
     btn:SetSize(itemSize, itemSize)
@@ -575,6 +575,20 @@ local function createBtnPoolSlot(wrapper, idx)
     -- Left-down uses the item/spell (secure type1); right-up is for shift+right removal.
     btn:RegisterForClicks("LeftButtonDown", "RightButtonUp")
     btn:SetFrameStrata("HIGH")
+    -- Close the foldout when cursor leaves a button to outside the row's hover region. The
+    -- parent itemContainer's own _onleave can be suppressed when a higher-strata mouse-enabled
+    -- child (this button) had focus, so the foldout would otherwise stay open until another
+    -- row is hovered. Walk up to itemContainer (iconHolder -> itemContainer) and bail if the
+    -- cursor is still on either the foldout or its row's hover frame.
+    btn:SetAttribute(
+        "_onleave",
+        [[
+        local ic = self:GetParent():GetParent();
+        local hf = ic:GetFrameRef('hover');
+        if ic:IsMouseOver() or (hf and hf:IsMouseOver()) then return end;
+        ic:SetAttribute('foldout', false)
+    ]]
+    )
 
     btn.cooldown = CreateFrame("Cooldown", nil, btn, "CooldownFrameTemplate")
     btn.cooldown:SetAllPoints()
@@ -985,6 +999,16 @@ local function createBar(index)
                 self:UnregisterAutoHide()
             end
         end
+    ]]
+    )
+    -- Keep the foldout attribute in sync with visible state. RegisterAutoHide and external
+    -- Hide() calls bypass _onattributechanged, leaving the attribute stale at true; the next
+    -- hover then sets true onto true and no-ops. Re-clear the attribute on every Hide so the
+    -- next show always fires the handler.
+    itemContainer:SetAttribute(
+        "_onhide",
+        [[
+        self:SetAttribute('foldout', false)
     ]]
     )
     wrapper.itemContainer = itemContainer
