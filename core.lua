@@ -3325,19 +3325,15 @@ function ConsumableTrackerAddon:PLAYER_REGEN_ENABLED()
     stopEnchantPoller()
 end
 
-function ConsumableTrackerAddon:BAG_UPDATE_DELAYED()
-    -- Fires for any change in inventory items, so we use this to update item counts.
-    -- Supposedly, this is a debounced event for changes to inventory.
-
+-- Bag and equipment events fire very frequently and overlap; coalesce them onto a single
+-- 1s debounce so a burst of either kind only triggers one countItems pass.
+local function debouncedRecount()
     if not ConsumableTrackerAddon.addonState.didLoad then
         return
     end
-
     if ConsumableTrackerAddon.addonState.countDebounce then
         ConsumableTrackerAddon.addonState.countDebounce:Cancel()
     end
-
-    -- Bag updates fire very frequently, so we debounce this for a second.
     ConsumableTrackerAddon.addonState.countDebounce = C_Timer.NewTimer(1, function()
         if ConsumableTrackerAddon.addonState.didLoad then
             countItems()
@@ -3345,6 +3341,10 @@ function ConsumableTrackerAddon:BAG_UPDATE_DELAYED()
         end
         ConsumableTrackerAddon.addonState.countDebounce = nil
     end)
+end
+
+function ConsumableTrackerAddon:BAG_UPDATE_DELAYED()
+    debouncedRecount()
 end
 
 function ConsumableTrackerAddon:GROUP_ROSTER_UPDATE()
@@ -3367,6 +3367,16 @@ function ConsumableTrackerAddon:BAG_UPDATE_COOLDOWN()
     end
 
     checkItemCooldowns()
+end
+
+-- Swapping mainhand and offhand directly does not trigger an inventory update, so we
+-- watch this event to cover that edge case.
+---@param _ string event name (unused)
+---@param slot integer equipment slot id (16 = mainhand, 17 = offhand, etc.)
+---@param hasCurrent boolean unused; semantics are inverted on Classic anyway. We recount on
+---any equipment change regardless of which direction the swap went.
+function ConsumableTrackerAddon:PLAYER_EQUIPMENT_CHANGED(_, slot, hasCurrent)
+    debouncedRecount()
 end
 
 --- True if the cursor's item/spell is a known weapon enchant (item) or imbue (spell).
@@ -5794,6 +5804,7 @@ function ConsumableTrackerAddon:OnEnable()
     self:RegisterEvent("PLAYER_ENTERING_WORLD")
     self:RegisterEvent("BAG_UPDATE_DELAYED")
     self:RegisterEvent("BAG_UPDATE_COOLDOWN")
+    self:RegisterEvent("PLAYER_EQUIPMENT_CHANGED")
     self:RegisterEvent("PLAYER_REGEN_DISABLED")
     self:RegisterEvent("PLAYER_REGEN_ENABLED")
     self:RegisterEvent("COMBAT_LOG_EVENT_UNFILTERED")
