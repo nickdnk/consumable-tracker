@@ -145,7 +145,9 @@ consumes as it makes you less likely to click by mistake.
 
 ## <span style="color:#236FA1;">`items`</span>
 
-`items` must be a list of consumable items that grant a buff. For instance, if you wanted to track your defense potions:
+`items` is a list of items the row tracks. Most rows hold consumables that grant a buff, but items without an on-use
+effect are also allowed — the row then works as a pure checklist driven by `minimum` (see below). For instance, if you
+wanted to track your defense potions:
 
 ```lua
 {
