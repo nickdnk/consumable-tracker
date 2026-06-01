@@ -238,8 +238,6 @@ L.EDIT_ROW_ADD_BY_ID_DESC_BUFFS = "Type a spell ID, or drop a spell onto the inp
 L.EDIT_ROW_ID_LOOKING = "Looking up..."
 -- Error: the typed ID couldn't be resolved to any known item or spell.
 L.EDIT_ROW_ID_INVALID = "Invalid ID."
--- Error: item resolved but has no on-use effect to track (e.g. a non-clickable item).
-L.EDIT_ROW_ID_NO_USE = "Item has no usable effect."
 -- Error: same item/spell is already present in the row being edited.
 L.EDIT_ROW_ID_DUPLICATE = "Already in this row."
 -- Error: item/spell is already in a DIFFERENT row. %s = that row's name.
@@ -304,6 +302,9 @@ L.HELP_PROFILES = "Open the profile manager."
 -- Appended to the item / spell tooltip when "Show IDs" option is enabled.
 -- %d = the numeric ID.
 L.TOOLTIP_ITEM_ID = "Item ID: %d"
+-- Tooltip line shown on a row-edit cell when the item has no on-use ability. Tells the
+-- user the row tracks it as a pure checklist entry (count vs minimum), no clickable use.
+L.TOOLTIP_ITEM_NO_ONUSE = "This item has no on-use effect and will only be counted."
 L.TOOLTIP_SPELL_ID = "Spell ID: %d"
 
 -- ===== Minimap launcher =====
@@ -601,8 +602,6 @@ L.VERR_ITEM_INVALID = "Buff at index %d (%s) has invalid item '%s' at index %d."
 L.VERR_ENCHANT_AS_ITEM =
     "Buff at index %d (%s) has enchant item '%d' at index %d. Enchants/poisons should go in an 'enchants' object."
 L.VERR_ITEM_DUP = "Buff at index %d (%s) has duplicate item '%d' already defined at index %d."
--- Item present but lacks an on-use spell to fire from the foldout icon click.
-L.VERR_ITEM_NO_ONUSE = "Buff at index %d (%s) has item ('%s') at index %d that does not have an on-use ability."
 -- All protection items of the same damage type must live on one row (so totals + warnings
 -- aggregate correctly). %d = current row, %s = current row name, %s = item, %s = damage type,
 -- %d = the OTHER row already claiming that damage type.

@@ -138,9 +138,15 @@ function ns.Pure.DetermineIconForNonActiveSpell(resolvedRow)
             end
         end
     end
-    -- Validator guarantees at least one buff entry with a spell, so buffs[1].spell.icon is
-    -- always available as the final fallback.
-    icon = icon or iconOfFirstUsableSpell or iconIfNoCount or resolvedRow.buffs[1].spell.icon
+    -- Final fallback: first buff's spell icon if any spell exists, otherwise the first
+    -- item icon. Items without an on-use ability skip the spell branch entirely.
+    if not icon then
+        local first = resolvedRow.buffs[1]
+        icon = iconOfFirstUsableSpell
+            or iconIfNoCount
+            or (first.spell and first.spell.icon)
+            or (first.item and (first.isMultiItem and first.item[1].icon or first.item.icon))
+    end
     ---@cast icon integer
 
     local count = resolvedRow.totalItemCount
@@ -582,8 +588,6 @@ function ns.Pure.RowEditCells(rowConfig, mappedItemBuffs)
     return cells
 end
 
----@alias RowEditIdLookupError "type_mismatch"|"no_use"
-
 --- Determine which key (buffs/items/enchants) + display label a raw id belongs to for a given
 --- BuffConfig row. Reads `ns.rowKey` + the mapping tables + the WoW client APIs directly; the
 --- test harness loads util.lua and stubs/wow.lua so all four are addressable in unit tests via
@@ -666,7 +670,7 @@ end
 ---@param rowConfig BuffConfig
 ---@param id integer
 ---@return string? label
----@return RowEditIdLookupError? err
+---@return boolean typeMismatch  @true when the id is the wrong kind for this row's kind
 function ns.Pure.ResolveIdLookup(rowConfig, id)
     local rk = ns.rowKey
     local rowKind = ns.Pure.RowKind(rowConfig)
@@ -678,40 +682,38 @@ function ns.Pure.ResolveIdLookup(rowConfig, id)
             -- bare numeric id as a "label".
             local name = GetItemInfo(id)
             if name then
-                return name
+                return name, false
             end
-            return nil, nil
+            return nil, false
         elseif ns.mappedEnchantSpells[id] then
             local name = GetSpellInfo(id)
             if name then
-                return name
+                return name, false
             end
-            return nil, nil
+            return nil, false
         end
-        return nil, "type_mismatch"
+        return nil, true
     end
 
     if rowKind == rk.BUFFS then
         local name = GetSpellInfo(id)
         if name then
-            return name
+            return name, false
         end
-        return nil, nil
+        return nil, false
     end
 
     -- ITEMS
     if not GetItemInfoInstant(id) then
-        return nil, "type_mismatch"
+        return nil, true
     end
     local name = GetItemInfo(id)
     if not name then
-        return nil, nil
+        return nil, false
     end
-    local usable = GetItemSpell(id) ~= nil or ns.mappedItemBuffs[id] ~= nil
-    if not usable then
-        return nil, "no_use"
-    end
-    return name
+    -- Items without an on-use ability are still allowed: when the row uses a minimum
+    -- count, it functions as a checklist and the on-use is unnecessary.
+    return name, false
 end
 
 --- Count cells per groupKey. Used by the modal to decide whether a group is worth tinting —

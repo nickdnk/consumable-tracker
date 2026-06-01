@@ -350,7 +350,7 @@ describe("Pure.ResolveIdLookup", function()
     it("buffs row + known spell id: returns (BUFFS, name)", function()
         local label, err = Pure.ResolveIdLookup({ buffs = { 999 } }, WELL_FED_SPELL)
         assert.equals("Well Fed", label)
-        assert.is_nil(err)
+        assert.is_false(err)
     end)
 
     it("buffs row + id valid as item but not as spell: nil for retry, no false type_mismatch", function()
@@ -358,7 +358,7 @@ describe("Pure.ResolveIdLookup", function()
         -- namespace and claim type_mismatch — spell/item IDs share the integer namespace.
         local label, err = Pure.ResolveIdLookup({ buffs = { 999 } }, BUZZARD_WING)
         assert.is_nil(label)
-        assert.is_nil(err)
+        assert.is_false(err)
     end)
 
     it("items row + valid+usable item: returns name", function()
@@ -370,15 +370,16 @@ describe("Pure.ResolveIdLookup", function()
         -- WELL_FED_SPELL is a spell-namespace id, not seeded in items → definitive type_mismatch.
         local label, err = Pure.ResolveIdLookup({ items = { 999 } }, WELL_FED_SPELL)
         assert.is_nil(label)
-        assert.equals("type_mismatch", err)
+        assert.is_true(err)
     end)
 
-    it("items row + valid item without usable spell or mapped buff: no_use", function()
-        -- JUJU_MIGHT is an item, but we don't seed itemSpells for it AND it's not in
-        -- mappedItemBuffs, so Pure has nothing usable to act on.
+    it("items row + valid item without usable spell or mapped buff: still accepted as checklist", function()
+        -- JUJU_MIGHT has no GetItemSpell entry and isn't in mappedItemBuffs, so there's no
+        -- on-use to track. We still accept it: the row falls back to checklist mode
+        -- (count + minimum) instead of tracking an aura.
         local label, err = Pure.ResolveIdLookup({ items = { 999 } }, JUJU_MIGHT)
-        assert.is_nil(label)
-        assert.equals("no_use", err)
+        assert.is_false(err)
+        assert.is_not_nil(label)
     end)
 
     it("items row + item without GetItemSpell but mapped buff: ok", function()
@@ -400,7 +401,7 @@ describe("Pure.ResolveIdLookup", function()
         -- JUJU_MIGHT exists as an item but isn't in mappedEnchantItems/Spells.
         local label, err = Pure.ResolveIdLookup({ enchants = { 999 } }, JUJU_MIGHT)
         assert.is_nil(label)
-        assert.equals("type_mismatch", err)
+        assert.is_true(err)
     end)
 
     it("enchants row + mapped item with uncached name: nil for retry (no bare-id label)", function()
@@ -411,7 +412,7 @@ describe("Pure.ResolveIdLookup", function()
         local label, err = Pure.ResolveIdLookup({ enchants = { 999 } }, WIZARD_OIL)
         _G.WowMockFixtures.items[WIZARD_OIL] = cached
         assert.is_nil(label)
-        assert.is_nil(err)
+        assert.is_false(err)
     end)
 
     it("enchants row + mapped spell with uncached name: nil for retry", function()
@@ -420,7 +421,7 @@ describe("Pure.ResolveIdLookup", function()
         local label, err = Pure.ResolveIdLookup({ enchants = { 999 } }, WINDFURY_SPELL)
         _G.WowMockFixtures.spells[WINDFURY_SPELL] = cached
         assert.is_nil(label)
-        assert.is_nil(err)
+        assert.is_false(err)
     end)
 end)
 

@@ -759,7 +759,9 @@ local function applyBarButtons(wrapper, resolvedRow)
 
     local k = 0
     for _, buff in ipairs(resolvedRow.buffs) do
-        if buff.item ~= nil then
+        -- Items without an on-use spell are valid checklist entries (count + minimum) but
+        -- nothing in the foldout would do anything on click, so skip rendering them.
+        if buff.item ~= nil and buff.spell ~= nil then
             if buff.isMultiItem then
                 ---@cast buff ResolvedBuff
                 for _, item in ipairs(buff.item) do
@@ -1211,7 +1213,9 @@ local function updateBar(wrapper, resolvedRow, barCount, rightAlign)
     -- Re-emit the secure hover snippets when barCount or this row's clickable state changes.
     -- Non-clickable rows skip the show-foldout snippet entirely: there is nothing to click in
     -- the foldout, so opening it just adds visual noise.
-    local clickable = resolvedRow.clickable ~= false
+    -- Treat a row with no usable buttons (k == 0) as non-clickable: there is nothing to
+    -- click inside the foldout, so opening it would only show an empty container.
+    local clickable = resolvedRow.clickable ~= false and k > 0
     if wrapper.lastBarCount ~= barCount or wrapper.lastClickable ~= clickable then
         local index = wrapper.index
         local enterSnippet, leaveSnippet
@@ -1493,12 +1497,20 @@ function ConsumableTrackerAddon:updateState(row, state)
 
         for _, buff in ipairs(ConsumableTrackerAddon.addonState.resolvedConfiguration[row].buffs) do
             if buff.item then
+                -- No-on-use items aren't rendered into the foldout (applyBarButtons skips
+                -- them) so their button lookup is nil — skip in that case.
                 if buff.isMultiItem then
                     for _, item in ipairs(buff.item) do
-                        updateItemCount(item.count, wrapper.itemContainer.buttons[item.itemID])
+                        local btn = wrapper.itemContainer.buttons[item.itemID]
+                        if btn then
+                            updateItemCount(item.count, btn)
+                        end
                     end
                 else
-                    updateItemCount(buff.item.count, wrapper.itemContainer.buttons[buff.item.itemID])
+                    local btn = wrapper.itemContainer.buttons[buff.item.itemID]
+                    if btn then
+                        updateItemCount(buff.item.count, btn)
+                    end
                 end
             end
         end
@@ -4071,14 +4083,17 @@ function ConsumableTrackerAddon:ShowRowEditDialog(rowIndex)
                     displayName, icon = spellName, spellIcon
                     cell.rank = GetSpellSubtext(id)
                 else
-                    displayName, icon = GetItemInfo(id), GetItemIcon(id)
+                    local itemName, _, itemQuality = GetItemInfo(id)
+                    displayName, icon = itemName, GetItemIcon(id)
+                    cell.quality = itemQuality
                 end
                 cell.icon = icon or ns.icons.UNKNOWN
                 cell.name = displayName or tostring(id)
             else
-                local name = GetItemInfo(id)
+                local name, _, quality = GetItemInfo(id)
                 cell.icon = GetItemIcon(id) or ns.icons.UNKNOWN
                 cell.name = name or tostring(id)
+                cell.quality = quality
             end
         end
         return cells
@@ -4141,7 +4156,16 @@ function ConsumableTrackerAddon:ShowRowEditDialog(rowIndex)
                 btn:SetScript("OnEnter", function(self)
                     if self.iconInfo and self.iconInfo.name then
                         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-                        GameTooltip:SetText(self.iconInfo.name)
+                        -- Tint the title by item quality (white/green/blue/purple/orange...) so
+                        -- the cell reads like a Bliz item tooltip. Spells/enchants without a
+                        -- quality fall through to the default white.
+                        local q = self.iconInfo.quality
+                        local qc = q and ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[q]
+                        if qc then
+                            GameTooltip:SetText(self.iconInfo.name, qc.r, qc.g, qc.b)
+                        else
+                            GameTooltip:SetText(self.iconInfo.name)
+                        end
                         if self.iconInfo.rank and self.iconInfo.rank ~= "" then
                             GameTooltip:AddLine(self.iconInfo.rank, 0.7, 0.7, 0.7)
                         end
@@ -4156,6 +4180,15 @@ function ConsumableTrackerAddon:ShowRowEditDialog(rowIndex)
                                 r, g, b = color[1], color[2], color[3]
                             end
                             GameTooltip:AddLine(string.format(L.TOOLTIP_SPELL_ID, key), r, g, b)
+                        elseif ns.Pure.RowKind(rowConfig) == ns.rowKey.ITEMS then
+                            -- Items row cell with no groupKey = no known buff mapping. If the
+                            -- item also has no on-use spell, the row tracks it as a pure
+                            -- checklist entry; surface that so the user knows the icon won't
+                            -- fire anything.
+                            local id = ns.Pure.RowEditCellId(self.iconInfo)
+                            if GetItemSpell(id) == nil and ns.mappedItemBuffs[id] == nil then
+                                GameTooltip:AddLine(L.TOOLTIP_ITEM_NO_ONUSE, 0.7, 0.7, 0.7, true)
+                            end
                         end
                         GameTooltip:Show()
                     end
@@ -4552,11 +4585,9 @@ function ConsumableTrackerAddon:ShowRowEditDialog(rowIndex)
             onResolved = function(label)
                 commitIdResolution(id, ns.Pure.RowKind(rowConfig), label)
             end,
-            onError = function(err)
-                if err == "type_mismatch" then
+            onError = function(typeMismatch)
+                if typeMismatch then
                     setIdError(L.MSG_DROP_TYPE_MISMATCH)
-                elseif err == "no_use" then
-                    setIdError(L.EDIT_ROW_ID_NO_USE)
                 else
                     setIdError()
                 end
@@ -5235,12 +5266,6 @@ showAddManualSpellDialog = function()
                     if not resolved then
                         return nil
                     end
-                    if kind == "item" then
-                        local hasUse = GetItemSpell(i) ~= nil or ns.mappedItemBuffs[i] ~= nil
-                        if not hasUse then
-                            return nil, "no_use"
-                        end
-                    end
                     return resolved
                 end,
                 onResolved = function(resolved)
@@ -5276,12 +5301,8 @@ showAddManualSpellDialog = function()
                     commitDrop(config, placement, rowIndex, resolved.name)
                     frame:Hide()
                 end,
-                onError = function(err)
-                    if err == "no_use" then
-                        setError(L.EDIT_ROW_ID_NO_USE)
-                    else
-                        setError()
-                    end
+                onError = function()
+                    setError()
                 end,
                 onLooking = function()
                     status:SetText(L.EDIT_ROW_ID_LOOKING)

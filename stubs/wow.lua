@@ -488,6 +488,13 @@ function GetItemIcon(id)
     return it and it.iconFileDataID or nil
 end
 
+---@type table<integer, {r:number, g:number, b:number, hex:string}>
+ITEM_QUALITY_COLORS = setmetatable({}, {
+    __index = function()
+        return { r = 1, g = 1, b = 1, hex = "ffffffff" }
+    end,
+})
+
 ---@param id integer|string
 ---@return integer?, string?, string?, string?, integer?, integer?, integer?
 function GetItemInfoInstant(id)

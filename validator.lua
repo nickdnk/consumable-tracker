@@ -301,10 +301,9 @@ function ns.Validator.Validate(ignoreItemError, config)
         else
             spellId = select(2, C_Item.GetItemSpell(foundItem.itemID))
         end
-        if not spellId then
-            return 2, string.format(L.VERR_ITEM_NO_ONUSE, row, rowData.name, foundItem.name, i)
-        end
-        local spell = utils.ValidateSpell(spellId)
+        -- spellId may be nil here: the item has no on-use effect we can track. That's
+        -- fine — the row falls back to checklist mode (count + minimum, no aura).
+        local spell = spellId and utils.ValidateSpell(spellId) or nil
 
         if spell then
             local potion = ns.protectionPots[spell.spellID]

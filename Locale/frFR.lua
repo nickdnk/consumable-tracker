@@ -102,7 +102,6 @@ L.EDIT_ROW_ADD_BY_ID_DESC_ITEMS = "Saisissez un ID d'objet ou glissez un objet s
 L.EDIT_ROW_ADD_BY_ID_DESC_BUFFS = "Saisissez un ID de sort ou glissez un sort sur le champ."
 L.EDIT_ROW_ID_LOOKING = "Recherche..."
 L.EDIT_ROW_ID_INVALID = "ID invalide."
-L.EDIT_ROW_ID_NO_USE = "L'objet n'a pas d'effet utilisable."
 L.EDIT_ROW_ID_DUPLICATE = "Déjà dans cette ligne."
 L.EDIT_ROW_ID_DUPLICATE_OTHER = "Déjà ajouté à '%s'."
 L.ROW_TYPE_BUFF = "Buff"
@@ -134,6 +133,7 @@ L.HELP_CONFIG = "Ouvrir l'éditeur de configuration avancé."
 L.HELP_PROFILES = "Ouvrir le gestionnaire de profils."
 
 L.TOOLTIP_ITEM_ID = "ID d'objet : %d"
+L.TOOLTIP_ITEM_NO_ONUSE = "Cet objet n'a pas d'effet d'utilisation et sera seulement compté."
 L.TOOLTIP_SPELL_ID = "ID de sort : %d"
 L.MINIMAP_OPEN_HINT = "Clic gauche pour ouvrir les options"
 
@@ -307,7 +307,6 @@ L.VERR_ITEM_INVALID = "Le buff à l'index %d (%s) a un objet invalide '%s' à l'
 L.VERR_ENCHANT_AS_ITEM =
     "Le buff à l'index %d (%s) a l'objet d'enchantement '%d' à l'index %d. Les enchantements/poisons vont dans un objet 'enchants'."
 L.VERR_ITEM_DUP = "Le buff à l'index %d (%s) a l'objet en double '%d', déjà défini à l'index %d."
-L.VERR_ITEM_NO_ONUSE = "Le buff à l'index %d (%s) a l'objet ('%s') à l'index %d sans capacité d'utilisation."
 L.VERR_PROT_SCHOOL =
     "Le buff à l'index %d (%s) a l'objet de protection '%s' pour le type de dégâts '%s', déjà associé à la ligne %d. Tous les objets de protection d'un même type de dégâts doivent être sur la même ligne."
 L.VERR_SPELL_DUP = "Le buff à l'index %d (%s) a le sort en double '%d', déjà défini à l'index %d."

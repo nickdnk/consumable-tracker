@@ -105,7 +105,6 @@ L.EDIT_ROW_ADD_BY_ID_DESC_ITEMS = "Item-ID eingeben oder einen Gegenstand auf da
 L.EDIT_ROW_ADD_BY_ID_DESC_BUFFS = "Zauber-ID eingeben oder einen Zauber auf das Feld ziehen."
 L.EDIT_ROW_ID_LOOKING = "Suche läuft..."
 L.EDIT_ROW_ID_INVALID = "Ungültige ID."
-L.EDIT_ROW_ID_NO_USE = "Gegenstand hat keine verwendbare Wirkung."
 L.EDIT_ROW_ID_DUPLICATE = "Bereits in dieser Zeile."
 L.EDIT_ROW_ID_DUPLICATE_OTHER = "Bereits zu '%s' hinzugefügt."
 L.ROW_TYPE_BUFF = "Buff"
@@ -137,6 +136,7 @@ L.HELP_CONFIG = "Den erweiterten Konfigurationseditor öffnen."
 L.HELP_PROFILES = "Die Profilverwaltung öffnen."
 
 L.TOOLTIP_ITEM_ID = "Gegenstands-ID: %d"
+L.TOOLTIP_ITEM_NO_ONUSE = "Dieser Gegenstand hat keine Benutzen-Wirkung und wird nur gezählt."
 L.TOOLTIP_SPELL_ID = "Zauber-ID: %d"
 L.MINIMAP_OPEN_HINT = "Linksklick öffnet die Einstellungen"
 
@@ -310,7 +310,6 @@ L.VERR_ITEM_INVALID = "Buff bei Index %d (%s) hat einen ungültigen Gegenstand '
 L.VERR_ENCHANT_AS_ITEM =
     "Buff bei Index %d (%s) hat Verzauberungsgegenstand '%d' bei Index %d. Verzauberungen/Gifte gehören in ein 'enchants'-Objekt."
 L.VERR_ITEM_DUP = "Buff bei Index %d (%s) hat doppelten Gegenstand '%d', bereits bei Index %d definiert."
-L.VERR_ITEM_NO_ONUSE = "Buff bei Index %d (%s) hat Gegenstand ('%s') bei Index %d ohne Benutzen-Fähigkeit."
 L.VERR_PROT_SCHOOL =
     "Buff bei Index %d (%s) hat Schutzgegenstand '%s' für Schadensart '%s', bereits in Zeile %d zugeordnet. Alle Schutzgegenstände derselben Schadensart müssen in dieselbe Zeile."
 L.VERR_SPELL_DUP = "Buff bei Index %d (%s) hat doppelten Zauber '%d', bereits bei Index %d definiert."

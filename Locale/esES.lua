@@ -101,7 +101,6 @@ L.EDIT_ROW_ADD_BY_ID_DESC_ITEMS = "Escribe un ID de objeto o arrastra un objeto 
 L.EDIT_ROW_ADD_BY_ID_DESC_BUFFS = "Escribe un ID de hechizo o arrastra un hechizo al campo."
 L.EDIT_ROW_ID_LOOKING = "Buscando..."
 L.EDIT_ROW_ID_INVALID = "ID no válido."
-L.EDIT_ROW_ID_NO_USE = "El objeto no tiene un efecto utilizable."
 L.EDIT_ROW_ID_DUPLICATE = "Ya está en esta fila."
 L.EDIT_ROW_ID_DUPLICATE_OTHER = "Ya añadido a '%s'."
 L.ROW_TYPE_BUFF = "Buffo"
@@ -133,6 +132,7 @@ L.HELP_CONFIG = "Abrir el editor de configuración avanzado."
 L.HELP_PROFILES = "Abrir el gestor de perfiles."
 
 L.TOOLTIP_ITEM_ID = "ID de objeto: %d"
+L.TOOLTIP_ITEM_NO_ONUSE = "Este objeto no tiene efecto al usar y solo se contará."
 L.TOOLTIP_SPELL_ID = "ID de hechizo: %d"
 L.MINIMAP_OPEN_HINT = "Clic izquierdo para abrir las opciones"
 
@@ -307,8 +307,6 @@ L.VERR_ITEM_INVALID = "El buff en el índice %d (%s) tiene un objeto no válido 
 L.VERR_ENCHANT_AS_ITEM =
     "El buff en el índice %d (%s) tiene el objeto de encantamiento '%d' en el índice %d. Los encantamientos/venenos deben ir en un objeto 'enchants'."
 L.VERR_ITEM_DUP = "El buff en el índice %d (%s) tiene el objeto duplicado '%d', ya definido en el índice %d."
-L.VERR_ITEM_NO_ONUSE =
-    "El buff en el índice %d (%s) tiene el objeto ('%s') en el índice %d que no tiene una habilidad de uso."
 L.VERR_PROT_SCHOOL =
     "El buff en el índice %d (%s) tiene el objeto de protección '%s' para el tipo de daño '%s', ya asignado en la fila %d. Debes poner todos los objetos de protección del mismo tipo de daño en la misma fila."
 L.VERR_SPELL_DUP = "El buff en el índice %d (%s) tiene el hechizo duplicado '%d', ya definido en el índice %d."
