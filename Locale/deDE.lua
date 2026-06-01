@@ -77,6 +77,8 @@ L.PROFILE_FROM_FORMAT = "%s <von %s>"
 L.MSG_PROFILE_IMPORTED = "Profil als '%s' importiert."
 L.MSG_PROFILE_IMPORT_FAILED = "Profil '%s' konnte nicht importiert werden: %s"
 L.SHARE_LINK_INVALID = "Profil-Link konnte nicht gelesen werden (%s)."
+L.MSG_SHARE_VERSION_MISMATCH =
+    "Profil von '%s' konnte nicht gelesen werden. Stellt sicher, dass ihr beide die neueste Version von ConsumableTracker verwendet."
 L.OPT_PROFILES_FOR = "Profile für %s (%d)"
 L.OPT_SPEC_ASSIGNMENT = "Spezialisierungszuweisung"
 L.OPT_AUTO_SWITCH_SPEC = "Spezialisierung beim Auswählen eines Profils automatisch wechseln"
@@ -299,7 +301,7 @@ L.VERR_MUTUALLY_EXCLUSIVE =
     "Buff bei Index %d hat sowohl 'buffs', 'items' und/oder 'enchants' definiert.\nBuffs, items und enchants schließen sich gegenseitig aus."
 L.VERR_EMPTY_LIST = "Buff bei Index %d (%s) hat eine leere '%s'-Liste."
 L.VERR_SLOT_INVALID =
-    "Verzauberung bei Index %d (%s) hat einen ungültigen Slot-Selektor '%s'.\nMuss 'mainhand' oder 'offhand' sein."
+    "Verzauberung bei Index %d (%s) ist auf einem falschen Slot '%s'.\nMuss 'mainhand' oder 'offhand' sein."
 L.VERR_SLOT_NO_ENCHANTS =
     "Verzauberung bei Index %d (%s) ist als Verzauberung (über 'slot') definiert, hat aber keine 'enchants'-Liste."
 L.VERR_ENCHANTS_NO_SLOT =

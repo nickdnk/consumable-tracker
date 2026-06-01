@@ -473,6 +473,109 @@ describe("Pure.DeepCopy", function()
     end)
 end)
 
+describe("Pure.RemoveTrackedId", function()
+    local KNOWN_A = 16971 -- CLAMLETTE_SURPRISE → buff 19710 in ns.mappedItemBuffs
+    local KNOWN_B = 12215 -- shares buff 19710
+
+    it("removes a bare item from row.items", function()
+        local config = { { name = "R", items = { KNOWN_A, KNOWN_B } } }
+        Pure.RemoveTrackedId(config, 1, KNOWN_A)
+        assert.equals(1, #config[1].items)
+        assert.equals(KNOWN_B, config[1].items[1])
+    end)
+
+    it("drops the MultiItemBuff entirely when its last id is removed", function()
+        local config = { { name = "R", items = { { buff = 19710, ids = { KNOWN_A } } } } }
+        local removedRow = Pure.RemoveTrackedId(config, 1, KNOWN_A)
+        assert.is_true(removedRow)
+        assert.equals(0, #config)
+    end)
+
+    it("leaves a 1-id MultiItemBuff intact (normalization is the saver's job)", function()
+        local config = { { name = "R", items = { { buff = 19710, ids = { KNOWN_A, KNOWN_B } } } } }
+        Pure.RemoveTrackedId(config, 1, KNOWN_A)
+        assert.equals(1, #config[1].items)
+        assert.equals("table", type(config[1].items[1]))
+        assert.equals(19710, config[1].items[1].buff)
+        assert.equals(1, #config[1].items[1].ids)
+        assert.equals(KNOWN_B, config[1].items[1].ids[1])
+    end)
+end)
+
+describe("Pure.NormalizeConfig", function()
+    local KNOWN_A = 16971 -- mapped → buff 19710
+    local KNOWN_B = 12215 -- mapped → buff 19710
+    local OTHER_BUFF_ITEM = 27657 -- mapped → a different known buff (NOT 19710)
+    local UNKNOWN_BUFF = 9999991 -- not present in ns.mappedBuffItems
+    local UNKNOWN_ITEM = 9999990 -- not present in ns.mappedItemBuffs
+
+    it("unwraps entries to bare ids when every id actually produces the entry's buff", function()
+        local config = { { name = "R", items = { { buff = 19710, ids = { KNOWN_A, KNOWN_B } } } } }
+        Pure.NormalizeConfig(config)
+        assert.equals(2, #config[1].items)
+        assert.equals(KNOWN_A, config[1].items[1])
+        assert.equals(KNOWN_B, config[1].items[2])
+    end)
+
+    it("strips ids that don't produce the known buff (unknown items)", function()
+        local config = { { name = "R", items = { { buff = 19710, ids = { KNOWN_A, UNKNOWN_ITEM, KNOWN_B } } } } }
+        Pure.NormalizeConfig(config)
+        assert.equals(2, #config[1].items)
+        assert.equals(KNOWN_A, config[1].items[1])
+        assert.equals(KNOWN_B, config[1].items[2])
+    end)
+
+    it("strips ids that map to a different known buff", function()
+        -- OTHER_BUFF_ITEM is in mappedItemBuffs but maps to a DIFFERENT buff, so it doesn't
+        -- belong on this row even though we know about it.
+        local config = { { name = "R", items = { { buff = 19710, ids = { KNOWN_A, OTHER_BUFF_ITEM } } } } }
+        Pure.NormalizeConfig(config)
+        assert.equals(1, #config[1].items)
+        assert.equals(KNOWN_A, config[1].items[1])
+    end)
+
+    it("removes a row entirely when normalization empties it", function()
+        local config = { { name = "R", items = { { buff = 19710, ids = { UNKNOWN_ITEM, OTHER_BUFF_ITEM } } } } }
+        Pure.NormalizeConfig(config)
+        assert.equals(0, #config)
+    end)
+
+    it("keeps non-empty rows when normalization empties an adjacent row", function()
+        local config = {
+            { name = "Empty", items = { { buff = 19710, ids = { UNKNOWN_ITEM } } } },
+            { name = "Survivor", items = { KNOWN_A } },
+        }
+        Pure.NormalizeConfig(config)
+        assert.equals(1, #config)
+        assert.equals("Survivor", config[1].name)
+    end)
+
+    it("preserves {buff, ids} when the buff is unknown to us", function()
+        -- We have no mapping for `buff`; the user's entry is the only source of truth.
+        local config = { { name = "R", items = { { buff = UNKNOWN_BUFF, ids = { KNOWN_A, UNKNOWN_ITEM } } } } }
+        Pure.NormalizeConfig(config)
+        assert.equals(1, #config[1].items)
+        assert.equals("table", type(config[1].items[1]))
+        assert.equals(UNKNOWN_BUFF, config[1].items[1].buff)
+        assert.equals(2, #config[1].items[1].ids)
+    end)
+
+    it("leaves bare items alone", function()
+        local config = { { name = "R", items = { KNOWN_A, KNOWN_B } } }
+        Pure.NormalizeConfig(config)
+        assert.equals(KNOWN_A, config[1].items[1])
+        assert.equals(KNOWN_B, config[1].items[2])
+    end)
+
+    it("mutates the row.items table in place (keeps the table identity)", function()
+        local items = { { buff = 19710, ids = { KNOWN_A } } }
+        local config = { { name = "R", items = items } }
+        Pure.NormalizeConfig(config)
+        assert.equals(items, config[1].items)
+        assert.equals(KNOWN_A, items[1])
+    end)
+end)
+
 describe("Pure.RemoveRow", function()
     it("removes the row at the given index", function()
         local config = { { name = "A" }, { name = "B" }, { name = "C" } }

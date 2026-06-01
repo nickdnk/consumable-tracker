@@ -1612,6 +1612,20 @@ ns.mappedItemBuffs = {
     [ns.mappedItems.BOPPING_APPLE] = 24870,
 }
 
+-- Reverse lookup: buff spell ID → set of item IDs that produce that buff. A non-nil
+-- subtable means "we know this buff"; the subtable is a set so membership tests are O(1).
+-- Built once at load time; mappedItemBuffs is static after this file finishes loading.
+---@type table<integer, table<integer, true>>
+ns.mappedBuffItems = {}
+for itemId, buffId in pairs(ns.mappedItemBuffs) do
+    local bucket = ns.mappedBuffItems[buffId]
+    if not bucket then
+        bucket = {}
+        ns.mappedBuffItems[buffId] = bucket
+    end
+    bucket[itemId] = true
+end
+
 -- Spec API lives under C_SpecializationInfo as Get/SetActiveSpecGroup on the clients we target.
 -- The legacy SetSpecialization / SetActiveTalentGroup globals exist as stubs that throw
 -- "API unsupported"; only the C_ namespace variants actually run. Resolved lazily — the table

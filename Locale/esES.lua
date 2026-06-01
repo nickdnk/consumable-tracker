@@ -73,6 +73,8 @@ L.PROFILE_FROM_FORMAT = "%s <de %s>"
 L.MSG_PROFILE_IMPORTED = "Perfil importado como '%s'."
 L.MSG_PROFILE_IMPORT_FAILED = "No se pudo importar el perfil '%s': %s"
 L.SHARE_LINK_INVALID = "No se pudo leer el enlace de compartir (%s)."
+L.MSG_SHARE_VERSION_MISMATCH =
+    "No se pudo leer el perfil de '%s'. Aseguraos de que ambos uséis la última versión de ConsumableTracker."
 L.OPT_PROFILES_FOR = "Perfiles de %s (%d)"
 L.OPT_SPEC_ASSIGNMENT = "Asignación de especialización"
 L.OPT_AUTO_SWITCH_SPEC = "Cambiar de especialización automáticamente al seleccionar un perfil"

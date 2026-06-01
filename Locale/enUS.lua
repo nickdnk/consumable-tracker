@@ -173,6 +173,10 @@ L.MSG_PROFILE_IMPORT_FAILED = "Could not import profile '%s': %s"
 -- Printed when a share link click can't be parsed. %s = an internal error code (no_match,
 -- missing_sender, missing_profile, not_string) — used for debugging malformed links.
 L.SHARE_LINK_INVALID = "Could not read share link (%s)."
+-- Printed when an incoming shared profile fails our schema validation. The most likely
+-- cause is that sender and receiver are on different addon versions. %s = sender name.
+L.MSG_SHARE_VERSION_MISMATCH =
+    "Could not read profile from '%s'. Make sure both of you are running the latest version of ConsumableTracker."
 -- Header above the profile list. %s = colored player name, %d = profile count.
 L.OPT_PROFILES_FOR = "Profiles for %s (%d)"
 -- Section header for the dual-spec binding controls on the Profiles panel.

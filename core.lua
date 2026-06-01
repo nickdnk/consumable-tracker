@@ -62,6 +62,10 @@ end
 
 ---@param buffs BuffConfig[]
 local function setTrackedBuffs(buffs)
+    -- All edits land here on their way back to the active profile. Normalize as the very
+    -- last step so single-id MultiItemBuffs with a redundant or wrong buff override are
+    -- tidied away, while ones we don't have a mapping for keep the user's override.
+    ns.Pure.NormalizeConfig(buffs)
     getActiveProfile().buffs = buffs
 end
 
@@ -90,7 +94,7 @@ ConsumableTrackerAddon = LibStub("AceAddon-3.0"):NewAddon(
 
 local spacing = 1 -- space between rows
 local durationWidth = 32 -- minimum width of the container holding the time remaining text
-local currentConfigVersion = 9 -- for migration purposes, we update this when changing the saved variables
+local currentConfigVersion = 10 -- for migration purposes, we update this when changing the saved variables
 
 --- This keeps track of the current state of the loaded configuration.
 ---@class ConsumableTrackerState
@@ -2242,10 +2246,12 @@ local function onShareDataReceived(prefix, payload, distribution, sender)
             cleanBuffs[#cleanBuffs + 1] = row
         end
     end
-    -- Validate before prompting. result == 2 is a hard schema failure; drop silently.
+    -- Validate before prompting. result == 2 is a hard schema failure (likely a version
+    -- skew between sender and receiver); surface it so the user knows to upgrade.
     -- result == 1 (item cache miss) is non-fatal and resolves later — pass through.
     local result = ns.Validator.Validate(true, cleanBuffs)
     if result == 2 then
+        ConsumableTrackerAddon:Print(string.format(L.MSG_SHARE_VERSION_MISMATCH, sender))
         return
     end
     local importName = string.format(L.PROFILE_FROM_FORMAT, obj.name, sender)
@@ -2453,6 +2459,10 @@ function ConsumableTrackerAddon:ImportSharedProfile(importName, buffs)
         finalName = string.format("%s (%d)", importName, n)
         n = n + 1
     end
+    -- Shared profiles arrive opaque (could be a 1.x config, could carry custom `buff`
+    -- overrides for items the sender knows but we don't). Run the same tidy pass we
+    -- apply on save so the imported config plays by our normalized shape from the start.
+    ns.Pure.NormalizeConfig(buffs)
     local newEntry = {
         id = p.nextId or 1,
         name = finalName,
@@ -3219,6 +3229,22 @@ local function initConfig()
             -- Fold-out icon min raised to 20; bump anything stored below it.
             if ConsumableTrackerConfiguration.itemIconSize and ConsumableTrackerConfiguration.itemIconSize < 20 then
                 ConsumableTrackerConfiguration.itemIconSize = 20
+            end
+        end
+        if loadedConfigVersion < 10 then
+            -- One-time normalize across every stored profile: tidies legacy 1.x
+            -- `{buff=X, ids={...}}` entries against our current mapping tables. New saves
+            -- run normalize via setTrackedBuffs already, so this only catches configs that
+            -- haven't been edited under 2.x yet.
+            local profiles = ConsumableTrackerAddon.db
+                and ConsumableTrackerAddon.db.profile
+                and ConsumableTrackerAddon.db.profile.profiles
+            if type(profiles) == "table" then
+                for _, profile in ipairs(profiles) do
+                    if type(profile.buffs) == "table" then
+                        ns.Pure.NormalizeConfig(profile.buffs)
+                    end
+                end
             end
         end
         ConsumableTrackerConfiguration.version = currentConfigVersion

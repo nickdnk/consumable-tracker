@@ -387,8 +387,6 @@ function ns.Pure.RemoveTrackedId(config, rowIndex, id)
                 end
                 if #entry.ids == 0 then
                     table.remove(row.items, i)
-                elseif #entry.ids == 1 then
-                    row.items[i] = entry.ids[1] -- collapse multi-item back to a bare ID
                 end
             elseif entry == id then
                 table.remove(row.items, i)
@@ -426,6 +424,53 @@ end
 function ns.Pure.RemoveRow(config, rowIndex)
     if config[rowIndex] ~= nil then
         table.remove(config, rowIndex)
+    end
+end
+
+--- Tidy a config table before persisting it. For each `{buff = X, ids = {...}}` entry on
+--- an items row, decide what to do based on whether we already know about that buff:
+---  - **`X` is in `ns.mappedBuffItems`**: we have an authoritative set of items that
+---    produce `X`. Keep only the ids in that set (anything else either maps to a different
+---    buff or is unknown — neither belongs on a row labelled with `X`), then unwrap the
+---    survivors into bare ids. The `buff` override becomes redundant; the validator
+---    re-resolves the grouping from `mappedItemBuffs`.
+---  - **`X` is unknown to us**: the entry is the user's only mapping for these items.
+---    Preserve it untouched.
+---@param config BuffConfig[]
+function ns.Pure.NormalizeConfig(config)
+    local mappedBuffItems = ns.mappedBuffItems or {}
+    for r = #config, 1, -1 do
+        local row = config[r]
+        if row.items then
+            local out = {}
+            for _, entry in ipairs(row.items) do
+                local validItems = type(entry) == "table" and entry.buff and entry.ids and mappedBuffItems[entry.buff]
+                if validItems then
+                    for _, id in ipairs(entry.ids) do
+                        if validItems[id] then
+                            out[#out + 1] = id
+                        end
+                    end
+                else
+                    out[#out + 1] = entry
+                end
+            end
+            -- Replace contents in place so the table identity stays stable.
+            for i = #row.items, 1, -1 do
+                row.items[i] = nil
+            end
+            for i, v in ipairs(out) do
+                row.items[i] = v
+            end
+        end
+        -- If stripping (or the row already) leaves no items/buffs/enchants to track, the
+        -- row has nothing left to show — drop it so the saver never persists empty rows.
+        local empty = (not row.items or #row.items == 0)
+            and (not row.buffs or #row.buffs == 0)
+            and (not row.enchants or #row.enchants == 0)
+        if empty then
+            table.remove(config, r)
+        end
     end
 end
 
