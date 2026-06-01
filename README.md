@@ -1,6 +1,7 @@
 # <span style="color:#E03E2D;">ConsumableTracker</span>
 
-### <img src="screenshots/tbc_logo.png" height="48" align="absmiddle" /> *NEWS: Version 2.x now supports The Burning Crusade.*
+### <img src="https://media.forgecdn.net/attachments/1708/634/tbc_logo-png.png" height="48" align="absmiddle" />
+*NEWS: Version 2.x now supports The Burning Crusade.*
 
 A nifty little tool that helps you keep track of your active buffs and consumables. Especially handy when you're raiding
 and have a lot to keep up.
@@ -16,9 +17,9 @@ Each row tracks one of three things:
 Each row has its own warning threshold and an optional stock target for raid prep. Buffs that consume a reagent (Holy
 Candles, Soul Shards) can be linked to that reagent, so the row counts it the same way an items row counts potions.
 
-| Compressed                                         | Expanded                                                                              |
-|----------------------------------------------------|---------------------------------------------------------------------------------------|
-| ![Compressed bar list](screenshots/compressed.png) | ![Expanded bar list](https://media.forgecdn.net/attachments/1708/98/expanded-png.png) |
+| Compressed                                                                                | Expanded                                                                              |
+|-------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------|
+| ![Compressed bar list](https://media.forgecdn.net/attachments/1708/87/compressed-png.png) | ![Expanded bar list](https://media.forgecdn.net/attachments/1708/98/expanded-png.png) |
 
 ## Edit mode
 
