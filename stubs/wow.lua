@@ -29,7 +29,7 @@
 ---@field SetPoint fun(self:Region, anchor:AnchorPoint, relativeTo:Region|string)
 ---@field SetPoint fun(self:Region, anchor:AnchorPoint, relativeTo:Region|string, relativeAnchor:AnchorPoint)
 ---@field SetPoint fun(self:Region, anchor:AnchorPoint, relativeTo:Region|string, relativeAnchor:AnchorPoint, x:number, y:number)
----@field SetAllPoints fun(self:Region, region:Region?)
+---@field SetAllPoints fun(self:Region, regionOrParent:Region|boolean|nil)
 ---@field ClearAllPoints fun(self:Region)
 ---@field GetLeft fun(self:Region):number
 ---@field GetRight fun(self:Region):number
@@ -53,6 +53,7 @@
 ---@field CreateFontString fun(self:Frame, name:string?, layer:string?, template:string?):FontString
 ---@field SetFrameStrata fun(self:Frame, strata:string)
 ---@field SetFrameLevel fun(self:Frame, level:integer)
+---@field GetFrameLevel fun(self:Frame):integer
 ---@field SetResizeBounds fun(self:Frame, minW:number, minH:number, maxW:number?, maxH:number?)
 ---@field SetClipsChildren fun(self:Frame, clip:boolean)
 ---@field GetChildren fun(self:Frame):...

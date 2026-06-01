@@ -1,4 +1,11 @@
-# ConsumableTracker 2.0
+# 2.1.0
+- Added support for non-use items
+- Correctly flatten custom mappings of buff -> items for known items
+- Defensively parse shared profiles and warn if addon is outdated
+- Fixed edge-case bug where swapping main-hand and off-hand directly would not update enchant status
+- Adjusted German translations
+
+# 2.0.0
 
 ## Game versions
 - Now supports The Burning Crusade Anniversary

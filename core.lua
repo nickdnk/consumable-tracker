@@ -394,6 +394,15 @@ end
 ---@field cooldown Cooldown
 ---@field EnableHighlight fun(self:BarButton)
 
+---@class RowEditCellButton : Frame
+---@field iconInfo RowEditCell?
+---@field tex Texture
+---@field hover Texture
+---@field border Texture
+---@field groupBg Texture
+---@field groupTint Texture
+---@field deleteX Button
+
 ---@class ItemContainer : Frame
 ---@field buttons table<integer, BarButton>  @current-load lookup keyed by itemID/spellID; rebuilt per updateBar
 ---@field btnPool BarButton[]                @sub-pool of buttons indexed by slot; reused across loads
@@ -4120,8 +4129,10 @@ function ConsumableTrackerAddon:ShowRowEditDialog(rowIndex)
         local groupSizes = ns.Pure.RowEditGroupSizes(cells)
 
         for i, info in ipairs(cells) do
+            ---@type RowEditCellButton
             local btn = grid.buttons[i]
             if not btn then
+                ---@type RowEditCellButton
                 btn = CreateFrame("Frame", nil, grid.content)
                 btn:SetSize(grid.SIZE, grid.SIZE)
                 btn:EnableMouse(true)

@@ -542,6 +542,11 @@ end
 ---@field parentArray (integer|MultiItemBuff)[]?  @parent (rowConfig.items) for multi-sub cells; nil = same as sourceArray
 ---@field parentIndex integer?                    @index into parentArray for multi-sub cells; nil = same as sourceIndex
 ---@field groupKey integer?                       @buff spell ID identifying the group (nil = ungrouped)
+---@field name string?                            @display label (decorated by the modal post-collect)
+---@field icon integer?                           @icon texture id (decorated)
+---@field rank string?                            @spell rank text (decorated, spells/imbues only)
+---@field quality integer?                        @item quality 0..7 (decorated, items only)
+---@field color number[]?                         @group tint as {r,g,b} (decorated when group has ≥2 cells)
 
 --- Build a flat ordered list of cells from a row's raw config. Each row carries exactly
 --- one of buffs / enchants / items (mutually exclusive); items entries may be bare
