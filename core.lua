@@ -770,7 +770,9 @@ local function applyBarButtons(wrapper, resolvedRow)
     for _, buff in ipairs(resolvedRow.buffs) do
         -- Items without an on-use spell are valid checklist entries (count + minimum) but
         -- nothing in the foldout would do anything on click, so skip rendering them.
-        if buff.item ~= nil and buff.spell ~= nil then
+        -- Enchant rows carry the use-trigger on buff.enchant instead of buff.spell, so
+        -- accept either signal.
+        if buff.item ~= nil and (buff.spell ~= nil or buff.enchant ~= nil) then
             if buff.isMultiItem then
                 ---@cast buff ResolvedBuff
                 for _, item in ipairs(buff.item) do

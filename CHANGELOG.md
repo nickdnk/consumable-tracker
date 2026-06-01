@@ -1,3 +1,6 @@
+# 2.1.1
+- Fixed bug that prevented enchant-rows from expanding on hover.
+
 # 2.1.0
 - Added support for non-use items
 - Correctly flatten custom mappings of buff -> items for known items
