@@ -316,6 +316,23 @@ describe("Validator.Validate", function()
             assert.equals(0, code)
             assert.equals(2, #rows[1].buffs)
         end)
+        it("merges non-adjacent same-buff items: { x, y, z } where x and z share a buff", function()
+            -- 16971 and 12215 share buff 19710; 27657 is a different buff between them.
+            -- Validator should still group 16971 + 12215 into one multi-item entry.
+            local code, rows = Validate(false, {
+                { name = "Interleaved", items = { 16971, 27657, 12215 } },
+            })
+            assert.equals(0, code)
+            assert.equals(2, #rows[1].buffs)
+            local grouped = rows[1].buffs[1]
+            assert.is_true(grouped.isMultiItem)
+            assert.equals(2, #grouped.item)
+            assert.equals(16971, grouped.item[1].itemID)
+            assert.equals(12215, grouped.item[2].itemID)
+            local singleton = rows[1].buffs[2]
+            assert.is_false(singleton.isMultiItem)
+            assert.equals(27657, singleton.item.itemID)
+        end)
         it("rejects same buff across different rows", function()
             local code, _, err = Validate(false, {
                 { name = "A", items = { 16971 } },
