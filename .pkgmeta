@@ -1,0 +1,28 @@
+manual-changelog:
+  filename: CHANGELOG.md
+  markup-type: markdown
+
+# Files/dirs to exclude from the packaged zip. Default packager ignores cover most
+# repo-only files (.git, .gitignore, README.md, etc.); listed here are addon-specific
+# extras that aren't needed in-game.
+ignore:
+  - dev.sh
+  - stylua.toml
+  - tests
+  - stubs
+  - .vscode
+  - .idea
+  - dist
+  - .luarc.json
+  - .luacheckrc
+  - CLAUDE.md
+  - .claude
+  - tbc_foods.csv
+
+# Project IDs for the upload targets. Fill these in once the addon has been claimed on
+# each site, then add the matching secret to the GitHub repo (Settings → Secrets →
+# Actions). Leaving an id unset skips that target.
+#
+#curse-id: 1252763          # CurseForge project id (numeric). Needs secret CF_API_KEY.
+wago-id: x618EWN1           # Wago slug. Needs secret WAGO_API_TOKEN.
+#wowi-id: 00000            # WoWInterface id. Needs secret WOWI_API_TOKEN.
