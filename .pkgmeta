@@ -19,6 +19,7 @@ ignore:
   - .claude
   - tbc_foods.csv
   - screenshots
+  - CHANGELOG.md
 
 # Project IDs live in ConsumableTracker.toc as `## X-Curse-Project-ID`, `## X-Wago-ID`,
 # and `## X-WoWI-ID`. Packager picks them up from there.
