@@ -18,6 +18,7 @@ ignore:
   - CLAUDE.md
   - .claude
   - tbc_foods.csv
+  - screenshots
 
 # Project IDs for the upload targets. Fill these in once the addon has been claimed on
 # each site, then add the matching secret to the GitHub repo (Settings → Secrets →
