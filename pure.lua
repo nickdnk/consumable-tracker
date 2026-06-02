@@ -331,9 +331,10 @@ end
 ---@param newName string                -- row name to use when adding a new row
 ---@param resolveItemBuff ItemBuffResolver
 ---@param resolveItemSchool ItemSchoolResolver
+---@param insertAtTop boolean            @when true, prepend new rows at index 1 instead of appending
 ---@return DropPlacement placement
 ---@return integer rowIndex
-function ns.Pure.PlaceDroppedItem(config, itemID, newName, resolveItemBuff, resolveItemSchool)
+function ns.Pure.PlaceDroppedItem(config, itemID, newName, resolveItemBuff, resolveItemSchool, insertAtTop)
     local buffSpell = resolveItemBuff(itemID)
     local school = resolveItemSchool(itemID)
     for i, row in ipairs(config) do
@@ -364,7 +365,12 @@ function ns.Pure.PlaceDroppedItem(config, itemID, newName, resolveItemBuff, reso
             end
         end
     end
-    config[#config + 1] = { name = newName, items = { itemID } }
+    local newRow = { name = newName, items = { itemID } }
+    if insertAtTop then
+        table.insert(config, 1, newRow)
+        return "added", 1
+    end
+    config[#config + 1] = newRow
     return "added", #config
 end
 
@@ -512,21 +518,42 @@ end
 ---@param id integer                   -- enchant item ID or imbue spell ID
 ---@param slot WeaponSlot              -- "mainhand" | "offhand"
 ---@param newName string
+---@param insertAtTop boolean          @when true, prepend new rows at index 1 instead of appending
+---@param merge boolean                 @when false, skip the merge-into-existing-slot step and always create a new row (duplicate detection still applies)
 ---@return DropPlacement placement
 ---@return integer rowIndex
-function ns.Pure.PlaceDroppedEnchant(config, id, slot, newName)
-    for i, row in ipairs(config) do
-        if row.slot == slot and row.enchants then
-            for _, existing in ipairs(row.enchants) do
-                if existing == id then
-                    return "duplicate", i
+function ns.Pure.PlaceDroppedEnchant(config, id, slot, newName, insertAtTop, merge)
+    if merge then
+        for i, row in ipairs(config) do
+            if row.slot == slot and row.enchants then
+                for _, existing in ipairs(row.enchants) do
+                    if existing == id then
+                        return "duplicate", i
+                    end
+                end
+                row.enchants[#row.enchants + 1] = id
+                return "merged", i
+            end
+        end
+    else
+        -- Even when not merging, a duplicate id on the same slot would be silently
+        -- ignored at validation; report it so the caller can show a useful error.
+        for i, row in ipairs(config) do
+            if row.slot == slot and row.enchants then
+                for _, existing in ipairs(row.enchants) do
+                    if existing == id then
+                        return "duplicate", i
+                    end
                 end
             end
-            row.enchants[#row.enchants + 1] = id
-            return "merged", i
         end
     end
-    config[#config + 1] = { name = newName, enchants = { id }, slot = slot }
+    local newRow = { name = newName, enchants = { id }, slot = slot }
+    if insertAtTop then
+        table.insert(config, 1, newRow)
+        return "added", 1
+    end
+    config[#config + 1] = newRow
     return "added", #config
 end
 
@@ -878,15 +905,21 @@ end
 ---@param newName string
 ---@param resolveItemBuff ItemBuffResolver
 ---@param resolveItemSchool ItemSchoolResolver
+---@param insertAtTop boolean          @when true, prepend new rows at index 1 instead of appending
 ---@return DropPlacement placement
 ---@return integer rowIndex
-function ns.Pure.PlaceDroppedSpell(config, spellID, newName, resolveItemBuff, resolveItemSchool)
+function ns.Pure.PlaceDroppedSpell(config, spellID, newName, resolveItemBuff, resolveItemSchool, insertAtTop)
     for i, row in ipairs(config) do
         local _, buffSpells = rowCoverage(row, resolveItemBuff, resolveItemSchool)
         if buffSpells[spellID] then
             return "duplicate", i
         end
     end
-    config[#config + 1] = { name = newName, buffs = { spellID } }
+    local newRow = { name = newName, buffs = { spellID } }
+    if insertAtTop then
+        table.insert(config, 1, newRow)
+        return "added", 1
+    end
+    config[#config + 1] = newRow
     return "added", #config
 end

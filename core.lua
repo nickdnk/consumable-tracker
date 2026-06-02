@@ -5283,24 +5283,28 @@ showAddManualSpellDialog = function()
                 end,
                 onResolved = function(resolved)
                     local config = ns.Pure.DeepCopy(getTrackedBuffs())
+                    -- Bottom-anchored trackers grow upward, so a "new" row landing at the end
+                    -- of the array would visually appear at the very top of an already-tall
+                    -- list.
+                    local insertAtTop = ConsumableTrackerConfiguration.mainAnchor == "BOTTOMLEFT"
                     local placement, rowIndex
                     if kind == "enchant" then
-                        local enchantId = resolved.spellID or resolved.itemID
-                        if frame.mergeBox:GetChecked() then
-                            -- Merge into the first matching-slot row, same path the drop-zone uses.
-                            placement, rowIndex = ns.Pure.PlaceDroppedEnchant(config, enchantId, slot, resolved.name)
-                        else
-                            -- Always append a new row.
-                            config[#config + 1] = { name = resolved.name, enchants = { enchantId }, slot = slot }
-                            placement, rowIndex = "added", #config
-                        end
+                        placement, rowIndex = ns.Pure.PlaceDroppedEnchant(
+                            config,
+                            resolved.spellID or resolved.itemID,
+                            slot,
+                            resolved.name,
+                            insertAtTop,
+                            frame.mergeBox:GetChecked()
+                        )
                     elseif kind == "spell" then
                         placement, rowIndex = ns.Pure.PlaceDroppedSpell(
                             config,
                             resolved.spellID,
                             resolved.name,
                             resolveItemBuff,
-                            resolveItemSchool
+                            resolveItemSchool,
+                            insertAtTop
                         )
                     else
                         placement, rowIndex = ns.Pure.PlaceDroppedItem(
@@ -5308,7 +5312,8 @@ showAddManualSpellDialog = function()
                             resolved.itemID,
                             resolved.name,
                             resolveItemBuff,
-                            resolveItemSchool
+                            resolveItemSchool,
+                            insertAtTop
                         )
                     end
                     commitDrop(config, placement, rowIndex, resolved.name)
@@ -5383,11 +5388,14 @@ function ConsumableTrackerAddon:AddRowFromCursor()
     end
 
     local config = ns.Pure.DeepCopy(getTrackedBuffs())
+    local insertAtTop = ConsumableTrackerConfiguration.mainAnchor == "BOTTOMLEFT"
     local placement, rowIndex
     if cursorType == "item" then
-        placement, rowIndex = ns.Pure.PlaceDroppedItem(config, id, label, resolveItemBuff, resolveItemSchool)
+        placement, rowIndex =
+            ns.Pure.PlaceDroppedItem(config, id, label, resolveItemBuff, resolveItemSchool, insertAtTop)
     else
-        placement, rowIndex = ns.Pure.PlaceDroppedSpell(config, id, label, resolveItemBuff, resolveItemSchool)
+        placement, rowIndex =
+            ns.Pure.PlaceDroppedSpell(config, id, label, resolveItemBuff, resolveItemSchool, insertAtTop)
     end
 
     ClearCursor()
@@ -5410,7 +5418,10 @@ function ConsumableTrackerAddon:AddEnchantFromCursor(slot)
     end
 
     local config = ns.Pure.DeepCopy(getTrackedBuffs())
-    local placement, rowIndex = ns.Pure.PlaceDroppedEnchant(config, id, slot, label)
+    local insertAtTop = ConsumableTrackerConfiguration.mainAnchor == "BOTTOMLEFT"
+    -- Drop-zone always merges into an existing same-slot row;
+    -- the manual-add dialog is the only path that opts out via the merge checkbox.
+    local placement, rowIndex = ns.Pure.PlaceDroppedEnchant(config, id, slot, label, insertAtTop, true)
 
     ClearCursor()
     refreshEditMode()

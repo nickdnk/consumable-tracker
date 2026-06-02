@@ -340,7 +340,7 @@ describe("Pure.PlaceDroppedItem", function()
 
     it("adds a new single-item row when nothing matches", function()
         local config = {}
-        local placement, idx = Pure.PlaceDroppedItem(config, 100, "Potion", resolver, school)
+        local placement, idx = Pure.PlaceDroppedItem(config, 100, "Potion", resolver, school, false)
         assert.equals("added", placement)
         assert.equals(1, idx)
         assert.same({ 100 }, config[1].items)
@@ -349,7 +349,7 @@ describe("Pure.PlaceDroppedItem", function()
 
     it("merges into an items row sharing the same buff", function()
         local config = { { name = "Heal", items = { 100 } } }
-        local placement, idx = Pure.PlaceDroppedItem(config, 101, "Other", resolver, school)
+        local placement, idx = Pure.PlaceDroppedItem(config, 101, "Other", resolver, school, false)
         assert.equals("merged", placement)
         assert.equals(1, idx)
         assert.same({ 100, 101 }, config[1].items)
@@ -358,7 +358,7 @@ describe("Pure.PlaceDroppedItem", function()
 
     it("merges into a multi-item (buff/ids) row sharing the same buff", function()
         local config = { { name = "Heal", items = { { buff = 900, ids = { 100 } } } } }
-        local placement, idx = Pure.PlaceDroppedItem(config, 101, "Other", resolver, school)
+        local placement, idx = Pure.PlaceDroppedItem(config, 101, "Other", resolver, school, false)
         assert.equals("merged", placement)
         assert.equals(1, idx)
         -- appended as a bare ID; validator regroups by shared buff
@@ -367,7 +367,7 @@ describe("Pure.PlaceDroppedItem", function()
 
     it("reports duplicate when the exact item is already tracked", function()
         local config = { { name = "Heal", items = { 100 } } }
-        local placement, idx = Pure.PlaceDroppedItem(config, 100, "Other", resolver, school)
+        local placement, idx = Pure.PlaceDroppedItem(config, 100, "Other", resolver, school, false)
         assert.equals("duplicate", placement)
         assert.equals(1, idx)
         assert.same({ 100 }, config[1].items) -- unchanged
@@ -375,7 +375,7 @@ describe("Pure.PlaceDroppedItem", function()
 
     it("reports duplicate when the buff is tracked by a spell-only row", function()
         local config = { { name = "Aura", buffs = { 900 } } }
-        local placement, idx = Pure.PlaceDroppedItem(config, 100, "Other", resolver, school)
+        local placement, idx = Pure.PlaceDroppedItem(config, 100, "Other", resolver, school, false)
         assert.equals("duplicate", placement)
         assert.equals(1, idx)
         assert.is_nil(config[1].items)
@@ -383,7 +383,7 @@ describe("Pure.PlaceDroppedItem", function()
 
     it("adds a new row when buff differs from all existing rows", function()
         local config = { { name = "Heal", items = { 100 } } }
-        local placement, idx = Pure.PlaceDroppedItem(config, 200, "Agi", resolver, school)
+        local placement, idx = Pure.PlaceDroppedItem(config, 200, "Agi", resolver, school, false)
         assert.equals("added", placement)
         assert.equals(2, idx)
         assert.same({ 200 }, config[2].items)
@@ -391,14 +391,14 @@ describe("Pure.PlaceDroppedItem", function()
 
     it("adds a new row when the item has no resolvable buff", function()
         local config = {}
-        local placement = Pure.PlaceDroppedItem(config, 999, "Mystery", resolver, school)
+        local placement = Pure.PlaceDroppedItem(config, 999, "Mystery", resolver, school, false)
         assert.equals("added", placement)
         assert.same({ 999 }, config[1].items)
     end)
 
     it("merges a protection item into the row already holding its damage school", function()
         local config = { { name = "Protection", items = { WARD_A } } }
-        local placement, idx = Pure.PlaceDroppedItem(config, WARD_B, "Other", resolver, school)
+        local placement, idx = Pure.PlaceDroppedItem(config, WARD_B, "Other", resolver, school, false)
         assert.equals("merged", placement)
         assert.equals(1, idx)
         assert.same({ WARD_A, WARD_B }, config[1].items)
@@ -406,10 +406,28 @@ describe("Pure.PlaceDroppedItem", function()
 
     it("adds a new row when the protection school isn't tracked yet", function()
         local config = { { name = "Heal", items = { 100 } } }
-        local placement, idx = Pure.PlaceDroppedItem(config, WARD_B, "Wards", resolver, school)
+        local placement, idx = Pure.PlaceDroppedItem(config, WARD_B, "Wards", resolver, school, false)
         assert.equals("added", placement)
         assert.equals(2, idx)
         assert.same({ WARD_B }, config[2].items)
+    end)
+
+    it("inserts a new row at the top when insertAtTop is true", function()
+        local config = { { name = "Existing", items = { 100 } } }
+        local placement, idx = Pure.PlaceDroppedItem(config, 200, "Agi", resolver, school, true)
+        assert.equals("added", placement)
+        assert.equals(1, idx)
+        assert.same({ 200 }, config[1].items)
+        assert.equals("Existing", config[2].name)
+    end)
+
+    it("ignores insertAtTop when merging into an existing row", function()
+        local config = { { name = "Other", items = { 999 } }, { name = "Heal", items = { 100 } } }
+        local placement, idx = Pure.PlaceDroppedItem(config, 101, "Other", resolver, school, true)
+        assert.equals("merged", placement)
+        assert.equals(2, idx) -- merged into the existing buff-900 row, not prepended
+        assert.same({ 100, 101 }, config[2].items)
+        assert.equals(2, #config)
     end)
 end)
 
@@ -424,7 +442,7 @@ describe("Pure.PlaceDroppedSpell", function()
 
     it("adds a new spell-only row when nothing matches", function()
         local config = {}
-        local placement, idx = Pure.PlaceDroppedSpell(config, 555, "Blessing", resolver, school)
+        local placement, idx = Pure.PlaceDroppedSpell(config, 555, "Blessing", resolver, school, false)
         assert.equals("added", placement)
         assert.equals(1, idx)
         assert.same({ 555 }, config[1].buffs)
@@ -433,7 +451,7 @@ describe("Pure.PlaceDroppedSpell", function()
 
     it("reports duplicate when the spell is already a buffs entry", function()
         local config = { { name = "Aura", buffs = { 555 } } }
-        local placement, idx = Pure.PlaceDroppedSpell(config, 555, "Other", resolver, school)
+        local placement, idx = Pure.PlaceDroppedSpell(config, 555, "Other", resolver, school, false)
         assert.equals("duplicate", placement)
         assert.equals(1, idx)
         assert.equals(1, #config)
@@ -441,9 +459,26 @@ describe("Pure.PlaceDroppedSpell", function()
 
     it("reports duplicate when the spell is the buff produced by a tracked item", function()
         local config = { { name = "Heal", items = { 100 } } }
-        local placement, idx = Pure.PlaceDroppedSpell(config, 900, "Other", resolver, school)
+        local placement, idx = Pure.PlaceDroppedSpell(config, 900, "Other", resolver, school, false)
         assert.equals("duplicate", placement)
         assert.equals(1, idx)
+    end)
+
+    it("inserts a new row at the top when insertAtTop is true", function()
+        local config = { { name = "Existing", buffs = { 111 } } }
+        local placement, idx = Pure.PlaceDroppedSpell(config, 222, "Blessing", resolver, school, true)
+        assert.equals("added", placement)
+        assert.equals(1, idx)
+        assert.same({ 222 }, config[1].buffs)
+        assert.equals("Existing", config[2].name)
+    end)
+
+    it("ignores insertAtTop when reporting duplicate against an existing buffs row", function()
+        local config = { { name = "Other", buffs = { 111 } }, { name = "Aura", buffs = { 555 } } }
+        local placement, idx = Pure.PlaceDroppedSpell(config, 555, "Other", resolver, school, true)
+        assert.equals("duplicate", placement)
+        assert.equals(2, idx)
+        assert.equals(2, #config) -- no new row inserted
     end)
 end)
 
@@ -602,7 +637,7 @@ end)
 describe("Pure.PlaceDroppedEnchant", function()
     it("adds a new enchant row with the slot when none exists", function()
         local config = {}
-        local placement, idx = Pure.PlaceDroppedEnchant(config, 700, "mainhand", "Mana Oil")
+        local placement, idx = Pure.PlaceDroppedEnchant(config, 700, "mainhand", "Mana Oil", false, true)
         assert.equals("added", placement)
         assert.equals(1, idx)
         assert.same({ 700 }, config[1].enchants)
@@ -612,7 +647,7 @@ describe("Pure.PlaceDroppedEnchant", function()
 
     it("merges into the existing enchant row for that slot", function()
         local config = { { name = "MH", enchants = { 700 }, slot = "mainhand" } }
-        local placement, idx = Pure.PlaceDroppedEnchant(config, 701, "mainhand", "Other")
+        local placement, idx = Pure.PlaceDroppedEnchant(config, 701, "mainhand", "Other", false, true)
         assert.equals("merged", placement)
         assert.equals(1, idx)
         assert.same({ 700, 701 }, config[1].enchants)
@@ -620,7 +655,7 @@ describe("Pure.PlaceDroppedEnchant", function()
 
     it("keeps mainhand and offhand on separate rows", function()
         local config = { { name = "MH", enchants = { 700 }, slot = "mainhand" } }
-        local placement, idx = Pure.PlaceDroppedEnchant(config, 800, "offhand", "OH")
+        local placement, idx = Pure.PlaceDroppedEnchant(config, 800, "offhand", "OH", false, true)
         assert.equals("added", placement)
         assert.equals(2, idx)
         assert.equals("offhand", config[2].slot)
@@ -629,10 +664,58 @@ describe("Pure.PlaceDroppedEnchant", function()
 
     it("reports duplicate when the enchant is already on the slot row", function()
         local config = { { name = "MH", enchants = { 700 }, slot = "mainhand" } }
-        local placement, idx = Pure.PlaceDroppedEnchant(config, 700, "mainhand", "Other")
+        local placement, idx = Pure.PlaceDroppedEnchant(config, 700, "mainhand", "Other", false, true)
         assert.equals("duplicate", placement)
         assert.equals(1, idx)
         assert.same({ 700 }, config[1].enchants)
+    end)
+
+    it("inserts a new enchant row at the top when insertAtTop is true", function()
+        local config = { { name = "Existing", items = { 100 } } }
+        local placement, idx = Pure.PlaceDroppedEnchant(config, 700, "mainhand", "Mana Oil", true, true)
+        assert.equals("added", placement)
+        assert.equals(1, idx)
+        assert.equals("Mana Oil", config[1].name)
+        assert.equals("Existing", config[2].name)
+    end)
+
+    it("ignores insertAtTop when merging into the existing matching-slot row", function()
+        local config = {
+            { name = "Other", items = { 100 } },
+            { name = "MH", enchants = { 700 }, slot = "mainhand" },
+        }
+        local placement, idx = Pure.PlaceDroppedEnchant(config, 701, "mainhand", "Other", true, true)
+        assert.equals("merged", placement)
+        assert.equals(2, idx)
+        assert.same({ 700, 701 }, config[2].enchants)
+        assert.equals(2, #config)
+    end)
+
+    it("merges into the existing matching-slot row when merge=true (explicit)", function()
+        local config = { { name = "MH", enchants = { 700 }, slot = "mainhand" } }
+        local placement, idx = Pure.PlaceDroppedEnchant(config, 701, "mainhand", "Other", false, true)
+        assert.equals("merged", placement)
+        assert.equals(1, idx)
+        assert.same({ 700, 701 }, config[1].enchants)
+        assert.equals(1, #config)
+    end)
+
+    it("creates a new row instead of merging when merge=false", function()
+        local config = { { name = "MH", enchants = { 700 }, slot = "mainhand" } }
+        local placement, idx = Pure.PlaceDroppedEnchant(config, 701, "mainhand", "Second", false, false)
+        assert.equals("added", placement)
+        assert.equals(2, idx) -- appended; insertAtTop=false
+        assert.same({ 700 }, config[1].enchants) -- existing row untouched
+        assert.same({ 701 }, config[2].enchants)
+        assert.equals("Second", config[2].name)
+    end)
+
+    it("still reports duplicate when merge=false and the id is already on the slot", function()
+        local config = { { name = "MH", enchants = { 700 }, slot = "mainhand" } }
+        local placement, idx = Pure.PlaceDroppedEnchant(config, 700, "mainhand", "Other", false, false)
+        assert.equals("duplicate", placement)
+        assert.equals(1, idx)
+        assert.equals(1, #config)
     end)
 end)
 
