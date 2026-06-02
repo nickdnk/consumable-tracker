@@ -1,4 +1,6 @@
 ## Interface: 11508, 20505
+## Interface-Vanilla: 11508
+## Interface-BCC: 20505
 ## Title: ConsumableTracker
 ## Notes: Tracks buffs for you.
 ## Version: 2.1.1
@@ -9,6 +11,8 @@
 ## SavedVariablesPerCharacter: ConsumableTrackerWindowPosition,ConsumableTrackerConfiguration,ConsumableTrackerAddonProtections
 ## SavedVariables: ConsumableTrackerProfiles
 ## OptionalDeps: ElvUI
+
+## X-Wago-ID: x618EWN1
 
 Libs\LibStub\LibStub.lua
 Libs\CallbackHandler-1.0\CallbackHandler-1.0.xml

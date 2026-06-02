@@ -2,6 +2,11 @@ manual-changelog:
   filename: CHANGELOG.md
   markup-type: markdown
 
+# Auto-generate per-flavor TOC files (ConsumableTracker_Vanilla.toc /
+# ConsumableTracker_BCC.toc) from the `## Interface-[Type]:` lines in the source TOC,
+# and emit one zip per flavor (-classic.zip, -bcc.zip).
+enable-toc-creation: yes
+
 # Files/dirs to exclude from the packaged zip. Default packager ignores cover most
 # repo-only files (.git, .gitignore, README.md, etc.); listed here are addon-specific
 # extras that aren't needed in-game.
@@ -20,10 +25,5 @@ ignore:
   - tbc_foods.csv
   - screenshots
 
-# Project IDs for the upload targets. Fill these in once the addon has been claimed on
-# each site, then add the matching secret to the GitHub repo (Settings → Secrets →
-# Actions). Leaving an id unset skips that target.
-#
-#curse-id: 1252763          # CurseForge project id (numeric). Needs secret CF_API_KEY.
-wago-id: x618EWN1           # Wago slug. Needs secret WAGO_API_TOKEN.
-#wowi-id: 00000            # WoWInterface id. Needs secret WOWI_API_TOKEN.
+# Project IDs live in ConsumableTracker.toc as `## X-Curse-Project-ID`, `## X-Wago-ID`,
+# and `## X-WoWI-ID`. Packager picks them up from there.
