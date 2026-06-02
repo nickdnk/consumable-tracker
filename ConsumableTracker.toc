@@ -1,4 +1,6 @@
 ## Interface: 11508, 20505
+## Interface-Vanilla: 11508
+## Interface-BCC: 20505
 ## Title: ConsumableTracker
 ## Notes: Tracks buffs for you.
 ## Version: 2.1.1
