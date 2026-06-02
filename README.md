@@ -1,6 +1,7 @@
 # <span style="color:#E03E2D;">ConsumableTracker</span>
 
 ### <img src="https://media.forgecdn.net/attachments/1708/634/tbc_logo-png.png" height="48" align="absmiddle" />
+
 *NEWS: Version 2.x now supports The Burning Crusade.*
 
 A nifty little tool that helps you keep track of your active buffs and consumables. Especially handy when you're raiding
@@ -23,9 +24,8 @@ Candles, Soul Shards) can be linked to that reagent, so the row counts it the sa
 
 ## Edit mode
 
-In Edit Mode, drag items and spells from your bags, action bars or spellbook onto a row to add them, or onto an empty
-area to make a new row. Per-row options cover renaming, reordering, hiding, warning threshold, stock target, and
-linking a reagent for buffs that consume one.
+In Edit Mode, drag items and spells from your bags or spellbook to add them. Per-row options cover renaming, reordering,
+hiding, warning threshold, stock target, and linking a reagent for buffs that consume one.
 
 ![Edit mode with row modal](https://media.forgecdn.net/attachments/1708/93/edit_row-png.png)
 
@@ -34,7 +34,7 @@ linking a reagent for buffs that consume one.
 When a tracked buff is about to expire, the row turns yellow and plays a sound or prints a line in chat.
 The threshold is configured globally and can be overridden per row. Setting a row's threshold to zero silences it.
 
-Rows that track charges (rogue poisons, oils, sharpening stones) also warn when the charges-remaining hit a low limit.
+Rows that track charges (rogue poisons) also warn when the charges-remaining hit a low limit.
 Sound and chat warnings can be turned off entirely in the addon options, and the warning sound itself is configurable.
 
 ![Warnings](https://media.forgecdn.net/attachments/1708/231/warning-png.png)
@@ -49,9 +49,8 @@ setups differ, or if you want different consumables for AoE vs. single-target on
 
 ## Share profiles via chat
 
-Profiles can be shared from the addon options. Sharing drops a clickable link into your chat editbox, you pick a
-channel (party, guild, whisper, whatever) and send. Anyone on the other end who has ConsumableTracker sees a clickable
-link, gets a confirmation popup, and the profile imports.
+Profiles can be shared from the addon options. Sharing drops a clickable link into chat. Anyone on the other end who has
+ConsumableTracker sees a clickable link, gets a confirmation popup, and the profile imports.
 
 ![Share link in chat](https://media.forgecdn.net/attachments/1708/95/share_link-png.png)
 
@@ -72,17 +71,15 @@ profile back to the class default. **This wipes whatever was in the profile.**
 
 # Manual Configuration
 
-A profile is a Lua table. Normal setup is done in the UI, but editing the table by hand is there if you need it:
-debugging a weird buff lookup, pasting in a profile someone shared on a forum, sharing a big template that won't fit
-through a chat link, or scripting bulk changes.
+A profile is a LUA table. Normal setup is done in the UI, but editing the table by hand is there if you need it, such as
+if creating a manual buff-to-item mapping or pasting in a profile someone shared outside the game.
 
 Two ways to work with the table:
 
 - **Edit in-game.** Open the Advanced Configuration editor from the addon options (or `/ct config`). The editor
   validates as you type. If the table is invalid, you get an error pointing at the bad row instead of broken bars.
-- **Share as plain text.** Copy the table out of the in-game editor and paste it into Discord, a pastebin, a guild
-  forum, wherever. Anyone else can paste it back in. Good for publishing a fixed list, like a guild's "MC consumes"
-  template.
+- **Share as plain text.** Copy the table out of the in-game editor and paste anywhere. Good for publishing a fixed
+  list, like a class' "Naxx consumes" template.
 
 ![Advanced configuration editor](https://media.forgecdn.net/attachments/1708/83/advanced_config-png.png)
 
@@ -125,9 +122,7 @@ Two ways to work with the table:
 
 ## <span style="color:#236FA1;">`name`</span>
 
-The name of the buff row. This is used only when no item, enchant or buff is active for the row and the row contains
-more than one element. If you put only a single buff or item on the row, the name of that item or buff will always be
-used. A name is required.
+The name of the buff row. This is used when no buff tracked on the row is active.
 
 ## <span style="color:#236FA1;">`warning`</span>
 
@@ -136,7 +131,7 @@ thresholds. You can set this to zero to disable a warning entirely for that row.
 
 ## <span style="color:#236FA1;">`hidden`</span>
 
-Hides the row if `true`. Can also be toggled from the UI. Optional.
+Hides the row if `true`. Identical to toggling the Hidden attribute in the UI.
 
 ## <span style="color:#236FA1;">`clickable`</span>
 
@@ -162,17 +157,13 @@ wanted to track your defense potions:
 
 **\--or** if an item does not map to a buff directly and the addon does not know about it, you provide objects instead
 with a list of `ids` (items) and a `buff` property that indicates which buff the items give. Since none of these stack,
-they all go on the same row.
-
-You do not need to map foods manually as of version 2.0; the addon knows about all of them.
+they all go on the same row. This is rarely necessary in practice.
 
 ```lua
 {
     name = "Example mapping",
     items = {
-        { ids = { 16971, 12215, 12218, 12216, 17222, 18045 }, buff = 19710 }, -- Wolf Steak, Giant Omelet etc.
-        { ids = { 21023 }, buff = 25661 }, -- Chimera Chops
-        { ids = { 20452 }, buff = 24799 }  -- Desert Dumplings
+        { ids = { 184938 }, buff = 22888 } -- Maps Dragonslayer to a Supercharged Chronoboon.
     }
 }
 ```
@@ -229,7 +220,7 @@ across all rows.
 ## <span style="color:#236FA1;">`minimum`</span>
 
 A stack-count threshold (positive integer). When the row is inactive but you own at least this many of the tracked
-consumables, the row turns green to show you're stocked. Useful for raid prep without warning spam.
+consumables, the row turns green to show you're stocked. Useful for raid prep.
 
 Allowed on:
 

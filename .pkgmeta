@@ -1,7 +1,3 @@
-manual-changelog:
-  filename: CHANGELOG.md
-  markup-type: markdown
-
 # Files/dirs to exclude from the packaged zip. Default packager ignores cover most
 # repo-only files (.git, .gitignore, README.md, etc.); listed here are addon-specific
 # extras that aren't needed in-game.

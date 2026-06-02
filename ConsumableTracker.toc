@@ -10,6 +10,7 @@
 ## SavedVariables: ConsumableTrackerProfiles
 ## OptionalDeps: ElvUI
 
+## X-Curse-Project-ID: 1252763
 ## X-Wago-ID: x618EWN1
 
 Libs\LibStub\LibStub.lua
