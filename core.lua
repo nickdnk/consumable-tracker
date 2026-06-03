@@ -1,5 +1,3 @@
-ConsumableTrackerWindowPosition = ConsumableTrackerWindowPosition or { x = 0, y = 0, width = 190 }
-
 ---@type string
 local addonName, ns = ...
 local L = ns.L
@@ -25,12 +23,12 @@ local utils = ns.utils
 ---@field nextId integer @counter for the next config id
 ---@field profiles CTProfileEntry[] @configs in display order
 ---@field specProfiles table<integer, integer> @talent group (1=primary, 2=secondary) -> config id
+---@field config ConsumableTrackerConfiguration @per-profile settings: sounds, anchors, positions, etc.
 ---@field trackedBuffs BuffConfig[]? @deprecated legacy v1 single buff list; folded into a profile by the 1.x migration
 
 ---@class AceDBObject
 ---@field profile CTProfile
 ---@field profiles table<string, CTProfile>
----@field char table
 ---@field global table
 ---@field SetProfile fun(self: AceDBObject, name: string)
 ---@field DeleteProfile fun(self: AceDBObject, name: string, silent?: boolean)
@@ -94,7 +92,6 @@ ConsumableTrackerAddon = LibStub("AceAddon-3.0"):NewAddon(
 
 local spacing = 1 -- space between rows
 local durationWidth = 32 -- minimum width of the container holding the time remaining text
-local currentConfigVersion = 10 -- for migration purposes, we update this when changing the saved variables
 
 --- This keeps track of the current state of the loaded configuration.
 ---@class ConsumableTrackerState
@@ -222,6 +219,12 @@ end
 ---@field profileLabel ProfileLabel
 
 -- The per-character config state that gets persisted.
+---@class ConsumableTrackerWindowPosition
+---@field x number
+---@field y number
+---@field width number
+---@field anchor string?
+
 ---@class ConsumableTrackerConfiguration
 ---@field alarmSound string
 ---@field alarmChannel string
@@ -243,8 +246,9 @@ end
 ---@field autoSwitchSpecOnProfile boolean @per-char: when picking a profile bound to another spec, auto-swap the active talent group
 ---@field collapsed boolean
 ---@field trackedBuffs BuffConfig[]? @deprecated legacy single-config buffs; migrated into the active profile
----@field version integer
+---@field version integer?
 ---@field minimap any
+---@field windowPosition ConsumableTrackerWindowPosition
 
 ---@class ResolvedEnchant
 ---@field id integer
@@ -373,6 +377,8 @@ end
 ---@field iconGlow Texture           @edit-mode only: pulsing border on the row icon
 ---@field iconGlowAnim AnimationGroup
 ---@field iconHolder Frame
+---@field textFrame Frame             @holds bar.text; resized with rowSize so the label stays vertically centered
+---@field durationFrame Frame         @holds bar.durationText; resized with rowSize for the same reason
 ---@field hoverTint Texture           @edit-mode only: white wash on the bar to signal "clickable row"
 ---@field activeRow ResolvedRow       @live row data set by updateBar; used by button closures
 ---@field lastBarCount integer?       @last barCount we baked into the secure _onenter/_onleave snippets
@@ -409,7 +415,7 @@ end
 
 local function determineVisibility()
     local visible = ns.Pure.ShouldBeVisible(
-        ConsumableTrackerConfiguration.mainVisibility,
+        ConsumableTrackerAddon.db.profile.config.mainVisibility,
         ConsumableTrackerAddon.addonState.groupType
     )
     if ConsumableTrackerAddon.frames.mainConsumablesContainer:IsShown() and not visible then
@@ -429,10 +435,22 @@ local function setConstraintsForProtectionBar(wrapper, rightAlign, showProtectio
 
     local protectionHeight = showProtectionBar and 6 or 0
     if rightAlign then
-        wrapper.bar:SetPoint("TOPRIGHT", wrapper, "TOPRIGHT", -(ConsumableTrackerConfiguration.rowSize + 1), -spacing)
+        wrapper.bar:SetPoint(
+            "TOPRIGHT",
+            wrapper,
+            "TOPRIGHT",
+            -(ConsumableTrackerAddon.db.profile.config.rowSize + 1),
+            -spacing
+        )
         wrapper.bar:SetPoint("BOTTOMLEFT", wrapper, "BOTTOMLEFT", 0, protectionHeight or 0)
     else
-        wrapper.bar:SetPoint("TOPLEFT", wrapper, "TOPLEFT", ConsumableTrackerConfiguration.rowSize + 1, -spacing)
+        wrapper.bar:SetPoint(
+            "TOPLEFT",
+            wrapper,
+            "TOPLEFT",
+            ConsumableTrackerAddon.db.profile.config.rowSize + 1,
+            -spacing
+        )
         wrapper.bar:SetPoint("BOTTOMRIGHT", wrapper, "BOTTOMRIGHT", 0, protectionHeight or 0)
     end
 
@@ -579,7 +597,7 @@ local function createBtnPoolSlot(wrapper, idx)
     local parent = wrapper.iconHolder
     local btn = CreateFrame("Button", nil, parent, "SecureActionButtonTemplate,SecureHandlerEnterLeaveTemplate")
     btn.wrapper = wrapper
-    local itemSize = ConsumableTrackerConfiguration.itemIconSize
+    local itemSize = ConsumableTrackerAddon.db.profile.config.itemIconSize
     btn:SetSize(itemSize, itemSize)
     local yOffset = math.floor((idx - 1) / 3) * itemSize
     local xOffset = ((idx - 1) % 3) * itemSize
@@ -672,7 +690,7 @@ end
 ---@param clickable boolean
 local function applyItemBtn(btn, idx, item, enchantSlot, clickable)
     -- Reposition for this slot (idx may shift between loads even for the same pool entry).
-    local itemSize = ConsumableTrackerConfiguration.itemIconSize
+    local itemSize = ConsumableTrackerAddon.db.profile.config.itemIconSize
     btn:SetSize(itemSize, itemSize)
     btn:ClearAllPoints()
     local yOffset = math.floor((idx - 1) / 3) * itemSize
@@ -718,7 +736,7 @@ end
 ---@param spell ResolvedSpell
 ---@param clickable boolean
 local function applySpellBtn(btn, idx, spell, clickable)
-    local itemSize = ConsumableTrackerConfiguration.itemIconSize
+    local itemSize = ConsumableTrackerAddon.db.profile.config.itemIconSize
     btn:SetSize(itemSize, itemSize)
     btn:ClearAllPoints()
     local yOffset = math.floor((idx - 1) / 3) * itemSize
@@ -832,7 +850,7 @@ end
 ---@param index integer The pool slot index (also the row index it's used for at any load)
 ---@return BuffBarWrapper
 local function createBar(index)
-    local rightAlign = ConsumableTrackerConfiguration.rightAlign
+    local rightAlign = ConsumableTrackerAddon.db.profile.config.rightAlign
     ---@type BuffBarWrapper
     local wrapper = CreateFrame("Frame", nil, ConsumableTrackerAddon.frames.buffContainer)
     wrapper.index = index
@@ -842,8 +860,8 @@ local function createBar(index)
 
     wrapper.bar.texture = wrapper.bar:CreateTexture(nil, "ARTWORK")
     wrapper.bar.texture:SetSize(
-        ConsumableTrackerConfiguration.rowSize - (spacing / 2),
-        ConsumableTrackerConfiguration.rowSize - (spacing / 2)
+        ConsumableTrackerAddon.db.profile.config.rowSize - (spacing / 2),
+        ConsumableTrackerAddon.db.profile.config.rowSize - (spacing / 2)
     )
 
     if rightAlign then
@@ -870,8 +888,9 @@ local function createBar(index)
     -- The FontString below is bound LEFT+RIGHT to textFrame and SetWordWrap(false), which
     -- gives self-truncation for long names without needing the parent to clip.
     local textFrame = CreateFrame("Frame", nil, wrapper.bar)
-    textFrame:SetHeight(ConsumableTrackerConfiguration.rowSize)
+    textFrame:SetHeight(ConsumableTrackerAddon.db.profile.config.rowSize)
     textFrame:SetPoint("LEFT", wrapper.bar, "LEFT", 0, 0)
+    wrapper.textFrame = textFrame
 
     wrapper.bar.text = textFrame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     wrapper.bar.text:SetFont(utils.NotoSans, 8)
@@ -894,8 +913,9 @@ local function createBar(index)
 
     -- duration frame is used to cover the title when collapsing the columns
     local durationFrame = CreateFrame("Frame", nil, wrapper.bar)
-    durationFrame:SetSize(durationWidth, ConsumableTrackerConfiguration.rowSize)
+    durationFrame:SetSize(durationWidth, ConsumableTrackerAddon.db.profile.config.rowSize)
     durationFrame:SetPoint("RIGHT", wrapper.bar, "RIGHT", -6, 0)
+    wrapper.durationFrame = durationFrame
 
     wrapper.bar.durationText = durationFrame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     wrapper.bar.durationText:SetFont(utils.NotoSans, 8)
@@ -922,7 +942,10 @@ local function createBar(index)
     local toggleOffset = 3
     ---@type SelectionToggle
     local toggle = CreateFrame("Button", nil, wrapper)
-    toggle:SetSize(ConsumableTrackerConfiguration.rowSize - 1, ConsumableTrackerConfiguration.rowSize - 1)
+    toggle:SetSize(
+        ConsumableTrackerAddon.db.profile.config.rowSize - 1,
+        ConsumableTrackerAddon.db.profile.config.rowSize - 1
+    )
     if rightAlign then
         toggle:SetPoint("LEFT", wrapper, "RIGHT", toggleOffset, 0)
     else
@@ -966,7 +989,7 @@ local function createBar(index)
     do
         -- Bigger outset + brighter pulse range to make the edit-mode glow read clearly even
         -- on small row sizes / dimmed UI scales.
-        local outset = math.max(3, math.floor(ConsumableTrackerConfiguration.rowSize * 0.22))
+        local outset = math.max(3, math.floor(ConsumableTrackerAddon.db.profile.config.rowSize * 0.22))
         -- OVERLAY sub-level 7 (max) keeps the glow above other OVERLAY layers from nearby rows.
         local glow = wrapper:CreateTexture(nil, "OVERLAY", nil, 7)
         glow:SetTexture("Interface\\SpellActivationOverlay\\IconAlert")
@@ -1054,7 +1077,10 @@ local function createBar(index)
     else
         hoverFrame:SetPoint("LEFT", wrapper, "LEFT", -3, 0)
     end
-    hoverFrame:SetSize(ConsumableTrackerConfiguration.rowSize + 3, ConsumableTrackerConfiguration.rowSize)
+    hoverFrame:SetSize(
+        ConsumableTrackerAddon.db.profile.config.rowSize + 3,
+        ConsumableTrackerAddon.db.profile.config.rowSize
+    )
     hoverFrame:EnableMouse(true)
     wrapper.hoverFrame = hoverFrame
 
@@ -1210,12 +1236,21 @@ local function updateBar(wrapper, resolvedRow, barCount, rightAlign)
     -- re-anchors bar/absorbBar unconditionally too, so the two sides stay in sync.
     reanchorForRightAlign(wrapper, rightAlign)
 
+    -- Row chrome scales with rowSize. Children sized once at createBar would otherwise
+    -- stay frozen at their creation-time rowSize after the user changes the setting:
+    -- the icon clamps small, and the text/duration frames stop centering vertically.
+    local rowSize = ConsumableTrackerAddon.db.profile.config.rowSize
+    wrapper.bar.texture:SetSize(rowSize - (spacing / 2), rowSize - (spacing / 2))
+    wrapper.selectionToggle:SetSize(rowSize - 1, rowSize - 1)
+    wrapper.textFrame:SetHeight(rowSize)
+    wrapper.durationFrame:SetSize(durationWidth, rowSize)
+
     local k = applyBarButtons(wrapper, resolvedRow)
 
     -- Icon grid size. Zero when the row has no usable buttons (e.g. spells you can't cast); in
     -- edit mode such a row still gets a fold-out holding just the drop zone (see refreshEditMode),
     -- so you can still drop more onto it.
-    local iconSize = ConsumableTrackerConfiguration.itemIconSize
+    local iconSize = ConsumableTrackerAddon.db.profile.config.itemIconSize
     local gridWidth = math.min(k, 3) * iconSize
     local gridHeight = math.ceil(k / 3) * iconSize
     wrapper.iconHolder:SetSize(gridWidth, gridHeight)
@@ -1259,7 +1294,7 @@ local function updateBar(wrapper, resolvedRow, barCount, rightAlign)
 end
 
 local function setBuffContainerSize()
-    local minWidth = durationWidth + 1 + ConsumableTrackerConfiguration.rowSize
+    local minWidth = durationWidth + 1 + ConsumableTrackerAddon.db.profile.config.rowSize
     local frames = ConsumableTrackerAddon.frames
     frames.mainConsumablesContainer:SetResizeBounds(minWidth, 100, 400, UIParent:GetHeight())
     if frames.mainConsumablesContainer:GetWidth() < minWidth then
@@ -1268,7 +1303,7 @@ local function setBuffContainerSize()
 
     -- Header sits on the anchor edge so it stays in place across collapse/expand: top of the
     -- frame when mainAnchor is TOPLEFT, bottom when BOTTOMLEFT.
-    local bottomAnchor = ConsumableTrackerConfiguration.mainAnchor == "BOTTOMLEFT"
+    local bottomAnchor = ConsumableTrackerAddon.db.profile.config.mainAnchor == "BOTTOMLEFT"
     frames.headerRow:ClearAllPoints()
     if bottomAnchor then
         frames.headerRow:SetPoint("BOTTOMLEFT", frames.mainConsumablesContainer, "BOTTOMLEFT", 0, 0)
@@ -1333,7 +1368,7 @@ local function setBuffContainerSize()
         or "Interface\\ChatFrame\\UI-ChatIcon-ScrollUp-Up"
     local arrowExpanded = bottomAnchor and "Interface\\ChatFrame\\UI-ChatIcon-ScrollUp-Up"
         or "Interface\\ChatFrame\\UI-ChatIcon-ScrollDown-Up"
-    if ConsumableTrackerConfiguration.collapsed then
+    if ConsumableTrackerAddon.db.profile.config.collapsed then
         frames.minimizeButtonTexture:SetTexture(arrowCollapsed)
         frames.emptyMessage:Hide()
         frames.buffContainer:ClearAllPoints()
@@ -1346,7 +1381,7 @@ local function setBuffContainerSize()
 
         if #ConsumableTrackerAddon.addonState.resolvedConfiguration > 0 then
             frames.emptyMessage:Hide()
-            local height, hideActive = 0, ConsumableTrackerConfiguration.onlyShowMissingOrWarning
+            local height, hideActive = 0, ConsumableTrackerAddon.db.profile.config.onlyShowMissingOrWarning
             for index, v in ipairs(ConsumableTrackerAddon.addonState.resolvedConfiguration) do
                 local wrapper = ConsumableTrackerAddon.addonState.bars[index]
 
@@ -1376,9 +1411,9 @@ local function setBuffContainerSize()
                 local enableMouse = true
 
                 if editModeActive or (v.isSelected and (not hideActive or v.isMissingOrBelowWarning)) then
-                    wrapper:SetHeight(ConsumableTrackerConfiguration.rowSize)
+                    wrapper:SetHeight(ConsumableTrackerAddon.db.profile.config.rowSize)
                     wrapper:SetAlpha(1)
-                    height = height + ConsumableTrackerConfiguration.rowSize
+                    height = height + ConsumableTrackerAddon.db.profile.config.rowSize
                 else
                     wrapper:SetHeight(1) -- height 0 does not behave well
                     wrapper:SetAlpha(0) -- we use alpha 0 over hide as we need OnUpdate to still fire!
@@ -1431,7 +1466,7 @@ local function setBuffContainerSize()
             frames.mainConsumablesContainer:SetHeight(frames.headerRow:GetHeight())
         end
         frames.buffContainer:SetClipsChildren(false)
-        if ConsumableTrackerConfiguration.lockTracker then
+        if ConsumableTrackerAddon.db.profile.config.lockTracker then
             frames.resizeButton:Hide()
         else
             frames.resizeButton:Show()
@@ -1445,7 +1480,7 @@ local function attemptToUpdateVisibleRows()
         return
     end
     -- Visibility filter off → no rendering work needed; safe to clear the flag.
-    if not ConsumableTrackerConfiguration.onlyShowMissingOrWarning then
+    if not ConsumableTrackerAddon.db.profile.config.onlyShowMissingOrWarning then
         ConsumableTrackerAddon.addonState.requiresFrameUpdates = false
         return
     end
@@ -1563,8 +1598,8 @@ function ConsumableTrackerAddon:updateState(row, state)
             wrapper.state.lastWholeSecond = 0 -- triggers immediate update in the duration OnUpdate if only protection was updated.
             setConstraintsForProtectionBar(
                 wrapper,
-                ConsumableTrackerConfiguration.rightAlign,
-                ConsumableTrackerConfiguration.protectionPotionMode == "both"
+                ConsumableTrackerAddon.db.profile.config.rightAlign,
+                ConsumableTrackerAddon.db.profile.config.protectionPotionMode == "both"
             )
         else
             wrapper.absorbBar:SetMinMaxValues(0, 0)
@@ -1572,7 +1607,7 @@ function ConsumableTrackerAddon:updateState(row, state)
             wrapper.absorbBar.durationText:SetText("")
             wrapper.absorbBar:SetScript("OnEnter", nil)
             wrapper.absorbBar:SetScript("OnLeave", nil)
-            setConstraintsForProtectionBar(wrapper, ConsumableTrackerConfiguration.rightAlign, false)
+            setConstraintsForProtectionBar(wrapper, ConsumableTrackerAddon.db.profile.config.rightAlign, false)
         end
     end
 
@@ -1622,7 +1657,8 @@ function ConsumableTrackerAddon:updateState(row, state)
             local resolvedRow = ConsumableTrackerAddon.addonState.resolvedConfiguration[row]
 
             -- Determine warning level, either explicit per row or option default.
-            local configuredWarningLevel = resolvedRow.warning or ConsumableTrackerConfiguration.remainingTimeWarning
+            local configuredWarningLevel = resolvedRow.warning
+                or ConsumableTrackerAddon.db.profile.config.remainingTimeWarning
 
             local value, warningLevel
             if chargesPercentage > 0 and chargesPercentage < durationPercentage then
@@ -1637,13 +1673,14 @@ function ConsumableTrackerAddon:updateState(row, state)
                 and (
                     (
                         protectionPercentage < durationPercentage
-                        and ConsumableTrackerConfiguration.protectionPotionMode == "auto"
+                        and ConsumableTrackerAddon.db.profile.config.protectionPotionMode == "auto"
                     )
-                    or ConsumableTrackerConfiguration.protectionPotionMode == "amount"
+                    or ConsumableTrackerAddon.db.profile.config.protectionPotionMode == "amount"
                 )
             then
                 b.durationText:SetText(tostring(dmgRemaining))
-                value, warningLevel = protectionPercentage, ConsumableTrackerConfiguration.protectionPortionWarning
+                value, warningLevel =
+                    protectionPercentage, ConsumableTrackerAddon.db.profile.config.protectionPortionWarning
             else
                 b.durationText:SetText(utils.FormatDuration(remainingWholeSeconds))
                 value, warningLevel = durationPercentage, ((configuredWarningLevel / duration) * 100)
@@ -1652,7 +1689,7 @@ function ConsumableTrackerAddon:updateState(row, state)
 
             --We have this out here as we want to do this for all protection potion modes, not just (auto + lower percentage) and amount.
             warnRemainingDamage = haveProtectionPotion
-                and protectionPercentage <= ConsumableTrackerConfiguration.protectionPortionWarning
+                and protectionPercentage <= ConsumableTrackerAddon.db.profile.config.protectionPortionWarning
             local belowThreshold = value <= warningLevel or warnRemainingDamage
             if belowThreshold and not wrapper.state.belowThreshold then
                 -- For buffs that are shorter or equalto the warning level at full duration, we don't emit a warning or sound,
@@ -1676,9 +1713,9 @@ function ConsumableTrackerAddon:updateState(row, state)
                     then
                         if
                             ConsumableTrackerAddon.frames.mainConsumablesContainer:IsShown()
-                            and ConsumableTrackerConfiguration.playWarningAudio
-                            and ConsumableTrackerConfiguration.alarmSound
-                            and #ConsumableTrackerConfiguration.alarmSound > 0
+                            and ConsumableTrackerAddon.db.profile.config.playWarningAudio
+                            and ConsumableTrackerAddon.db.profile.config.alarmSound
+                            and #ConsumableTrackerAddon.db.profile.config.alarmSound > 0
                         then
                             -- Global 0.3s cooldown across all rows: any second row crossing its
                             -- warning threshold within that window is intentionally silenced to
@@ -1688,13 +1725,13 @@ function ConsumableTrackerAddon:updateState(row, state)
                                 or t - ConsumableTrackerAddon.addonState.lastSoundPlayed > 0.3
                             then
                                 PlaySoundFile(
-                                    ConsumableTrackerConfiguration.alarmSound,
-                                    ConsumableTrackerConfiguration.alarmChannel
+                                    ConsumableTrackerAddon.db.profile.config.alarmSound,
+                                    ConsumableTrackerAddon.db.profile.config.alarmChannel
                                 )
                                 ConsumableTrackerAddon.addonState.lastSoundPlayed = t
                             end
                         end
-                        if ConsumableTrackerConfiguration.warnInChat then
+                        if ConsumableTrackerAddon.db.profile.config.warnInChat then
                             local colorRed, colorSpell =
                                 { r = 1, g = 0.4, b = 0.4 }, { r = 50 / 255, g = 177 / 255, b = 212 / 255 }
 
@@ -1849,22 +1886,22 @@ local function reanchorMainContainer()
     local mainConsumablesContainer = ConsumableTrackerAddon.frames.mainConsumablesContainer
     local parentCenterX, parentCenterY = mainConsumablesContainer:GetParent():GetCenter()
     local x, y
-    if ConsumableTrackerConfiguration.mainAnchor == "TOPLEFT" then
+    if ConsumableTrackerAddon.db.profile.config.mainAnchor == "TOPLEFT" then
         x, y = mainConsumablesContainer:GetLeft() - parentCenterX, mainConsumablesContainer:GetTop() - parentCenterY
     else
         x, y = mainConsumablesContainer:GetLeft() - parentCenterX, mainConsumablesContainer:GetBottom() - parentCenterY
     end
     mainConsumablesContainer:ClearAllPoints()
-    mainConsumablesContainer:SetPoint(ConsumableTrackerConfiguration.mainAnchor, UIParent, "CENTER", x, y)
-    ConsumableTrackerWindowPosition.x = x
-    ConsumableTrackerWindowPosition.y = y
+    mainConsumablesContainer:SetPoint(ConsumableTrackerAddon.db.profile.config.mainAnchor, UIParent, "CENTER", x, y)
+    ConsumableTrackerAddon.db.profile.config.windowPosition.x = x
+    ConsumableTrackerAddon.db.profile.config.windowPosition.y = y
 end
 
 --- This function is run only once; it creates the UI elements we only create one time.
 ---@return UIElements
 local function buildMainContainers()
     local mainConsumablesContainer = CreateFrame("Frame", nil, UIParent)
-    mainConsumablesContainer:SetSize(ConsumableTrackerWindowPosition.width or 190, 100)
+    mainConsumablesContainer:SetSize(ConsumableTrackerAddon.db.profile.config.windowPosition.width or 190, 100)
     mainConsumablesContainer:SetResizable(true)
     mainConsumablesContainer:SetMovable(true)
     mainConsumablesContainer:SetClampedToScreen(true)
@@ -1881,18 +1918,18 @@ local function buildMainContainers()
     resizeButton:RegisterForDrag("LeftButton")
 
     resizeButton:SetScript("OnDragStart", function()
-        if ConsumableTrackerConfiguration.lockTracker then
+        if ConsumableTrackerAddon.db.profile.config.lockTracker then
             return
         end
         mainConsumablesContainer:StartSizing("RIGHT")
     end)
 
     resizeButton:SetScript("OnDragStop", function()
-        if ConsumableTrackerConfiguration.lockTracker then
+        if ConsumableTrackerAddon.db.profile.config.lockTracker then
             return
         end
         mainConsumablesContainer:StopMovingOrSizing()
-        ConsumableTrackerWindowPosition.width = mainConsumablesContainer:GetWidth()
+        ConsumableTrackerAddon.db.profile.config.windowPosition.width = mainConsumablesContainer:GetWidth()
         -- StartSizing can leave implicit anchors that conflict with the
         -- configured top/bottom mainAnchor — visible as the bar collapsing toward the middle
         -- instead of growing down/up. Re-assert mainAnchor here so the next layout pass uses
@@ -1913,13 +1950,13 @@ local function buildMainContainers()
     headerRow:SetMovable(true)
     headerRow:RegisterForDrag("LeftButton")
     headerRow:SetScript("OnDragStart", function()
-        if ConsumableTrackerConfiguration.lockTracker then
+        if ConsumableTrackerAddon.db.profile.config.lockTracker then
             return
         end
         mainConsumablesContainer:StartMoving()
     end)
     headerRow:SetScript("OnDragStop", function()
-        if ConsumableTrackerConfiguration.lockTracker then
+        if ConsumableTrackerAddon.db.profile.config.lockTracker then
             return
         end
         mainConsumablesContainer:StopMovingOrSizing()
@@ -1957,13 +1994,13 @@ local function buildMainContainers()
     -- can grab the container by the label as well; OnClick still fires when there's no drag.
     profileLabel:RegisterForDrag("LeftButton")
     profileLabel:SetScript("OnDragStart", function()
-        if ConsumableTrackerConfiguration.lockTracker then
+        if ConsumableTrackerAddon.db.profile.config.lockTracker then
             return
         end
         mainConsumablesContainer:StartMoving()
     end)
     profileLabel:SetScript("OnDragStop", function()
-        if ConsumableTrackerConfiguration.lockTracker then
+        if ConsumableTrackerAddon.db.profile.config.lockTracker then
             return
         end
         mainConsumablesContainer:StopMovingOrSizing()
@@ -2652,10 +2689,11 @@ showSettingsDropdown = function()
         -- flip it without opening the settings panel. Hides the resize grabber too.
         local lock = UIDropDownMenu_CreateInfo()
         lock.text = L.OPT_LOCK_NAME
-        lock.checked = ConsumableTrackerConfiguration.lockTracker == true
+        lock.checked = ConsumableTrackerAddon.db.profile.config.lockTracker == true
         lock.isNotRadio = true
         lock.func = function()
-            ConsumableTrackerConfiguration.lockTracker = not ConsumableTrackerConfiguration.lockTracker
+            ConsumableTrackerAddon.db.profile.config.lockTracker =
+                not ConsumableTrackerAddon.db.profile.config.lockTracker
             setBuffContainerSize()
         end
         UIDropDownMenu_AddButton(lock, level)
@@ -2679,7 +2717,7 @@ function ConsumableTrackerAddon:ToggleCollapse()
         return
     end
     if not editModeActive then
-        ConsumableTrackerConfiguration.collapsed = not ConsumableTrackerConfiguration.collapsed
+        ConsumableTrackerAddon.db.profile.config.collapsed = not ConsumableTrackerAddon.db.profile.config.collapsed
         setBuffContainerSize()
     end
 end
@@ -3097,7 +3135,7 @@ function ConsumableTrackerAddon:LoadConfiguration(configuration)
             wrapper = createBar(row)
             rowPool[row] = wrapper
         end
-        updateBar(wrapper, rowData, rowCount, ConsumableTrackerConfiguration.rightAlign)
+        updateBar(wrapper, rowData, rowCount, ConsumableTrackerAddon.db.profile.config.rightAlign)
         wrapper:Show()
         -- state.bars aliases rowPool, but keep the assignment explicit for clarity.
         state.bars[row] = wrapper
@@ -3185,122 +3223,9 @@ local function init(ignoreItemError, retriesLeft)
 end
 
 local function initConfig()
-    --- Migration logic
-    ---@type ConsumableTrackerConfiguration
-    if ConsumableTrackerConfiguration then
-        local loadedConfigVersion = (ConsumableTrackerConfiguration.version or 1)
-
-        if loadedConfigVersion < 2 then
-            for _, k in ipairs(getTrackedBuffs()) do
-                if k.enchant == "mainhand" then
-                    k.slot = "mainhand"
-                elseif k.enchant == "offhand" then
-                    k.slot = "offhand"
-                end
-                k.enchant = nil
-            end
-        end
-
-        if loadedConfigVersion < 3 then
-            ConsumableTrackerConfiguration.warnInChat = true
-            ConsumableTrackerConfiguration.alarmChannel = "SFX"
-            ConsumableTrackerConfiguration.rowSize = 17
-            ConsumableTrackerConfiguration.rightAlign = false
-            ConsumableTrackerConfiguration.playWarningAudio = #ConsumableTrackerConfiguration.alarmSound > 0
-        end
-        if loadedConfigVersion < 5 then
-            if ConsumableTrackerConfiguration.showIdOnTooltip == nil then
-                ConsumableTrackerConfiguration.showIdOnTooltip = true
-            end
-            if not ConsumableTrackerConfiguration.initialProtectionValue then
-                ConsumableTrackerConfiguration.initialProtectionValue = "avg"
-            end
-            if not ConsumableTrackerConfiguration.protectionPotionMode then
-                ConsumableTrackerConfiguration.protectionPotionMode = "both"
-            end
-            if not ConsumableTrackerConfiguration.protectionPortionWarning then
-                ConsumableTrackerConfiguration.protectionPortionWarning = 40
-            end
-            if not ConsumableTrackerConfiguration.itemIconSize then
-                ConsumableTrackerConfiguration.itemIconSize = 30
-            end
-        end
-        if loadedConfigVersion < 6 then
-            if ConsumableTrackerConfiguration.onlyShowMissingOrWarning == nil then
-                ConsumableTrackerConfiguration.onlyShowMissingOrWarning = false
-            end
-            if not ConsumableTrackerConfiguration.mainAnchor then
-                ConsumableTrackerConfiguration.mainAnchor = "TOPLEFT"
-            end
-        end
-        if loadedConfigVersion < 7 then
-            if not ConsumableTrackerConfiguration.mainVisibility then
-                ConsumableTrackerConfiguration.mainVisibility = "always"
-            end
-            if not ConsumableTrackerConfiguration.minimap then
-                ConsumableTrackerConfiguration.minimap = {
-                    hide = false,
-                }
-            end
-        end
-        if loadedConfigVersion < 8 then
-            if ConsumableTrackerConfiguration.lockTracker == nil then
-                ConsumableTrackerConfiguration.lockTracker = false
-            end
-        end
-        if loadedConfigVersion < 9 then
-            -- Fold-out icon min raised to 20; bump anything stored below it.
-            if ConsumableTrackerConfiguration.itemIconSize and ConsumableTrackerConfiguration.itemIconSize < 20 then
-                ConsumableTrackerConfiguration.itemIconSize = 20
-            end
-        end
-        if loadedConfigVersion < 10 then
-            -- One-time normalize across every stored profile: tidies legacy 1.x
-            -- `{buff=X, ids={...}}` entries against our current mapping tables. New saves
-            -- run normalize via setTrackedBuffs already, so this only catches configs that
-            -- haven't been edited under 2.x yet.
-            local profiles = ConsumableTrackerAddon.db
-                and ConsumableTrackerAddon.db.profile
-                and ConsumableTrackerAddon.db.profile.profiles
-            if type(profiles) == "table" then
-                for _, profile in ipairs(profiles) do
-                    if type(profile.buffs) == "table" then
-                        ns.Pure.NormalizeConfig(profile.buffs)
-                    end
-                end
-            end
-        end
-        ConsumableTrackerConfiguration.version = currentConfigVersion
-    else
-        ---@type ConsumableTrackerConfiguration
-        local sample = {
-            alarmSound = "Interface\\AddOns\\ConsumableTracker\\sounds\\alarm_bell.ogg",
-            playWarningAudio = true,
-            alarmChannel = "SFX",
-            hideInCombat = false,
-            collapsed = false,
-            remainingTimeWarning = 90,
-            showIdOnTooltip = true,
-            rightAlign = false,
-            mainAnchor = "TOPLEFT",
-            rowSize = 17,
-            warnInChat = true,
-            protectionPotionMode = "both",
-            initialProtectionValue = "avg",
-            protectionPortionWarning = 40,
-            itemIconSize = 30,
-            onlyShowMissingOrWarning = false,
-            version = currentConfigVersion,
-            mainVisibility = "always",
-            lockTracker = false,
-            autoSwitchSpecOnProfile = false,
-            minimap = {
-                hide = false,
-            },
-        }
-
-        ConsumableTrackerConfiguration = sample
-    end
+    --- Delegate the per-version migration steps to ns.MigrateProfileConfig.
+    --- so the tests can drive it by setting those globals before calling.
+    ns.MigrateProfileConfig(ConsumableTrackerAddon.db.profile.config, ns.CONFIG_DEFAULTS.version)
 end
 
 function ConsumableTrackerAddon:PLAYER_ENTERING_WORLD()
@@ -3348,7 +3273,7 @@ function ConsumableTrackerAddon:PLAYER_REGEN_DISABLED()
     pollEnchants()
 
     if not InCombatLockdown() then
-        if ConsumableTrackerConfiguration.hideInCombat then
+        if ConsumableTrackerAddon.db.profile.config.hideInCombat then
             ConsumableTrackerAddon.frames.mainConsumablesContainer:Hide()
         end
     end
@@ -3449,7 +3374,7 @@ end
 local function refreshEditMode()
     local frames = ConsumableTrackerAddon.frames
     local edit = editModeActive
-    local iconSize = ConsumableTrackerConfiguration.itemIconSize
+    local iconSize = ConsumableTrackerAddon.db.profile.config.itemIconSize
     local inCombat = InCombatLockdown()
 
     if frames.editButtonTexture then
@@ -3514,7 +3439,7 @@ function ConsumableTrackerAddon:ToggleEditMode()
     editModeActive = not editModeActive
     if editModeActive then
         -- Showing every row needs the container expanded.
-        ConsumableTrackerConfiguration.collapsed = false
+        ConsumableTrackerAddon.db.profile.config.collapsed = false
         startProfileLabelTicker()
     else
         -- Leaving edit mode tears down any open row-edit modal so it doesn't dangle outside its
@@ -4060,7 +3985,7 @@ function ConsumableTrackerAddon:ShowRowEditDialog(rowIndex)
     frame.hideBox:SetChecked(rowConfig.hidden == true)
     local hasCustomWarn = rowConfig.warning ~= nil
     frame.warnBox:SetChecked(hasCustomWarn)
-    frame.warnSlider:SetValue(rowConfig.warning or ConsumableTrackerConfiguration.remainingTimeWarning)
+    frame.warnSlider:SetValue(rowConfig.warning or ConsumableTrackerAddon.db.profile.config.remainingTimeWarning)
     local function setWarnEnabled(on)
         frame.warnSlider:SetEnabled(on)
         -- Alpha-dim the slider when disabled so the disabled state reads visibly. The native
@@ -5286,7 +5211,7 @@ showAddManualSpellDialog = function()
                     -- Bottom-anchored trackers grow upward, so a "new" row landing at the end
                     -- of the array would visually appear at the very top of an already-tall
                     -- list.
-                    local insertAtTop = ConsumableTrackerConfiguration.mainAnchor == "BOTTOMLEFT"
+                    local insertAtTop = ConsumableTrackerAddon.db.profile.config.mainAnchor == "BOTTOMLEFT"
                     local placement, rowIndex
                     if kind == "enchant" then
                         placement, rowIndex = ns.Pure.PlaceDroppedEnchant(
@@ -5388,7 +5313,7 @@ function ConsumableTrackerAddon:AddRowFromCursor()
     end
 
     local config = ns.Pure.DeepCopy(getTrackedBuffs())
-    local insertAtTop = ConsumableTrackerConfiguration.mainAnchor == "BOTTOMLEFT"
+    local insertAtTop = ConsumableTrackerAddon.db.profile.config.mainAnchor == "BOTTOMLEFT"
     local placement, rowIndex
     if cursorType == "item" then
         placement, rowIndex =
@@ -5418,7 +5343,7 @@ function ConsumableTrackerAddon:AddEnchantFromCursor(slot)
     end
 
     local config = ns.Pure.DeepCopy(getTrackedBuffs())
-    local insertAtTop = ConsumableTrackerConfiguration.mainAnchor == "BOTTOMLEFT"
+    local insertAtTop = ConsumableTrackerAddon.db.profile.config.mainAnchor == "BOTTOMLEFT"
     -- Drop-zone always merges into an existing same-slot row;
     -- the manual-add dialog is the only path that opts out via the merge checkbox.
     local placement, rowIndex = ns.Pure.PlaceDroppedEnchant(config, id, slot, label, insertAtTop, true)
@@ -5616,6 +5541,17 @@ end
 function ConsumableTrackerAddon:ReloadActiveProfile()
     self:EnsureProfileShape()
     self:ReloadActiveConfig()
+    -- ReloadActiveConfig rebuilds bars but doesn't re-anchor the container; the container's
+    -- SetPoint is only applied at OnInitialize. Re-apply here so a profile switch that
+    -- carries different windowPosition / mainAnchor / width actually moves + resizes the
+    -- frame to match the new values.
+    if self.frames and self.frames.mainConsumablesContainer then
+        local conf = self.db.profile.config
+        local container = self.frames.mainConsumablesContainer
+        container:ClearAllPoints()
+        container:SetPoint(conf.mainAnchor, UIParent, "CENTER", conf.windowPosition.x, conf.windowPosition.y)
+        container:SetWidth(conf.windowPosition.width or 190)
+    end
     self:Print(string.format(L.MSG_ACTIVE_PROFILE, getActiveProfile().name))
 end
 
@@ -5637,7 +5573,7 @@ function ConsumableTrackerAddon:SetActiveConfig(id)
     -- here with currentSpec matching, skipping this branch and committing the switch). Avoids
     -- the double-rebuild of switching the profile, then immediately switching again on spec
     -- change. Gated on the per-character auto-switch toggle (nil = default-on).
-    if ConsumableTrackerConfiguration.autoSwitchSpecOnProfile == true and ns.isDualSpecAvailable() then
+    if ConsumableTrackerAddon.db.profile.config.autoSwitchSpecOnProfile == true and ns.isDualSpecAvailable() then
         local currentSpec = ns.specGet()
         for spec, configId in pairs(p.specProfiles or {}) do
             if configId == id and spec ~= currentSpec then
@@ -5769,7 +5705,11 @@ function ConsumableTrackerAddon:OnInitialize()
     -- Account-wide saved var so the AceDBOptions panel can copy a whole character's profile onto
     -- another. The in-addon dropdown manages the configs inside the active profile.
     ---@type AceDBObject
-    self.db = LibStub("AceDB-3.0"):New("ConsumableTrackerProfiles", { profile = {} })
+    self.db = LibStub("AceDB-3.0"):New("ConsumableTrackerProfiles", {
+        profile = {
+            config = ns.CONFIG_DEFAULTS,
+        },
+    })
 
     -- Bind each character to its own AceDB profile keyed by "Name - <classID> - Realm". Class
     -- goes in as the integer ID (3rd UnitClass return) so the stored key has no locale or
@@ -5782,8 +5722,6 @@ function ConsumableTrackerAddon:OnInitialize()
     end
 
     self.db.RegisterCallback(self, "OnProfileChanged", "ReloadActiveProfile")
-    self.db.RegisterCallback(self, "OnProfileCopied", "ReloadActiveProfile")
-    self.db.RegisterCallback(self, "OnProfileReset", "ReloadActiveProfile")
     -- Deleting a non-active profile fires no "changed" event, so refresh the dropdown/options here.
     self.db.RegisterCallback(self, "OnProfileDeleted", "OnProfileListChanged")
 
@@ -5793,7 +5731,7 @@ function ConsumableTrackerAddon:OnInitialize()
     -- fresh default profile instead.
     local prof = self.db.profile
     if
-        ConsumableTrackerConfiguration
+        type(ConsumableTrackerConfiguration) == "table"
         and ConsumableTrackerConfiguration.trackedBuffs
         and type(prof.profiles) ~= "table"
     then
@@ -5826,13 +5764,15 @@ function ConsumableTrackerAddon:OnInitialize()
         end,
     })
 
-    LDBIcon:Register("MyAddon", minimapButton, ConsumableTrackerConfiguration.minimap)
+    local conf = ConsumableTrackerAddon.db.profile.config
+
+    LDBIcon:Register("ConsumableTracker", minimapButton, conf.minimap)
 
     local folder = "Interface\\AddOns\\ConsumableTracker\\sounds\\"
 
     -- default to first sound; can take this away in later version
-    if #ConsumableTrackerConfiguration.alarmSound == 0 then
-        ConsumableTrackerConfiguration.alarmSound = folder .. "alarm_bell.ogg"
+    if #conf.alarmSound == 0 then
+        conf.alarmSound = folder .. "alarm_bell.ogg"
     end
 
     ConsumableTrackerAddon.frames = buildMainContainers()
@@ -5842,26 +5782,26 @@ function ConsumableTrackerAddon:OnInitialize()
     ns.BuildOptions()
 
     -- Legacy anchoring logic
-    if ConsumableTrackerWindowPosition.anchor then
+    if conf.windowPosition.anchor then
         if
-            ConsumableTrackerWindowPosition.anchor == "BOTTOM"
-            or ConsumableTrackerWindowPosition.anchor == "BOTTOMLEFT"
-            or ConsumableTrackerWindowPosition.anchor == "BOTTOMRIGHT"
+            conf.windowPosition.anchor == "BOTTOM"
+            or conf.windowPosition.anchor == "BOTTOMLEFT"
+            or conf.windowPosition.anchor == "BOTTOMRIGHT"
         then
-            ConsumableTrackerConfiguration.mainAnchor = "BOTTOMLEFT"
+            conf.mainAnchor = "BOTTOMLEFT"
         end
-        ConsumableTrackerWindowPosition.x = 0
-        ConsumableTrackerWindowPosition.y = 0
-        ConsumableTrackerWindowPosition.anchor = nil
+        conf.windowPosition.x = 0
+        conf.windowPosition.y = 0
+        conf.windowPosition.anchor = nil
     end
     ConsumableTrackerAddon.frames.mainConsumablesContainer:SetPoint(
-        ConsumableTrackerConfiguration.mainAnchor,
+        conf.mainAnchor,
         UIParent,
         "CENTER",
-        ConsumableTrackerWindowPosition.x,
-        ConsumableTrackerWindowPosition.y
+        conf.windowPosition.x,
+        conf.windowPosition.y
     )
-    ConsumableTrackerAddon.frames.mainConsumablesContainer:SetWidth(ConsumableTrackerWindowPosition.width or 190)
+    ConsumableTrackerAddon.frames.mainConsumablesContainer:SetWidth(conf.windowPosition.width or 190)
     determineVisibility()
 
     refreshProfileLabel()
@@ -5951,11 +5891,11 @@ function ConsumableTrackerAddon:SlashCommand(msg)
             -- Re-center the window. Keep the user's mainAnchor choice (TOPLEFT vs
             -- BOTTOMLEFT) so the layout direction is preserved; just zero out the offset
             -- so the frame lands at UIParent's center.
-            ConsumableTrackerWindowPosition.x = 0
-            ConsumableTrackerWindowPosition.y = 0
+            ConsumableTrackerAddon.db.profile.config.windowPosition.x = 0
+            ConsumableTrackerAddon.db.profile.config.windowPosition.y = 0
             self.frames.mainConsumablesContainer:ClearAllPoints()
             self.frames.mainConsumablesContainer:SetPoint(
-                ConsumableTrackerConfiguration.mainAnchor,
+                ConsumableTrackerAddon.db.profile.config.mainAnchor,
                 UIParent,
                 "CENTER",
                 0,
@@ -6002,7 +5942,7 @@ function ConsumableTrackerAddon:PrintHelp()
 end
 
 GameTooltip:HookScript("OnTooltipSetItem", function(self)
-    if not ConsumableTrackerConfiguration.showIdOnTooltip then
+    if not ConsumableTrackerAddon.db.profile.config.showIdOnTooltip then
         return
     end
     local _, link = self:GetItem()
@@ -6015,7 +5955,7 @@ GameTooltip:HookScript("OnTooltipSetItem", function(self)
 end)
 
 GameTooltip:HookScript("OnTooltipSetSpell", function(self)
-    if not ConsumableTrackerConfiguration.showIdOnTooltip then
+    if not ConsumableTrackerAddon.db.profile.config.showIdOnTooltip then
         return
     end
     local _, id = self:GetSpell()

@@ -923,3 +923,124 @@ function ns.Pure.PlaceDroppedSpell(config, spellID, newName, resolveItemBuff, re
     config[#config + 1] = newRow
     return "added", #config
 end
+
+--- Walk a profile's `config` subtable through every per-version migration step up to
+--- `targetVersion` and stamp the version field. Reads + mutates global state: pulls the
+--- legacy SavedVariables (`ConsumableTrackerConfiguration`, `ConsumableTrackerWindowPosition`)
+--- in on first migration and nils them, reads the active profile and all stored profiles
+--- off `ConsumableTrackerAddon.db.profile` for v2 / v10 steps, prints a one-shot notice.
+--- Tests can drive it by setting those globals before calling.
+---
+---@param profileConfig ConsumableTrackerConfiguration  -- AceDB profile.config (mutated)
+---@param targetVersion integer    -- new value stamped onto profileConfig.version at the end
+---@return boolean firstMigration  -- true when this run materialized the legacy globals into profileConfig
+function ns.MigrateProfileConfig(profileConfig, targetVersion)
+    -- Trigger: presence of either legacy SavedVariable global. A brand-new profile
+    -- created from CONFIG_DEFAULTS is already at the latest schema and never enters
+    -- this branch; only characters that still have raw `ConsumableTrackerConfiguration`
+    -- or `ConsumableTrackerWindowPosition` need the one-shot fold-in.
+    local firstMigration = type(ConsumableTrackerConfiguration) == "table"
+        or type(ConsumableTrackerWindowPosition) == "table"
+    if firstMigration then
+        if type(ConsumableTrackerConfiguration) == "table" then
+            for k, v in pairs(ConsumableTrackerConfiguration) do
+                profileConfig[k] = v
+            end
+        end
+        if type(ConsumableTrackerWindowPosition) == "table" then
+            profileConfig.windowPosition = profileConfig.windowPosition or {}
+            for k, v in pairs(ConsumableTrackerWindowPosition) do
+                profileConfig.windowPosition[k] = v
+            end
+        end
+        -- Migration is one-shot per character. Nil the legacy globals so WoW persists
+        -- nothing further; TOC keeps the SavedVariablesPerCharacter declaration so a
+        -- character logged in late still gets one migration on their first session.
+        ConsumableTrackerConfiguration = nil
+        ConsumableTrackerWindowPosition = nil
+        if ConsumableTrackerAddon and ConsumableTrackerAddon.Print then
+            ConsumableTrackerAddon:Print("Profile migration complete.")
+        end
+    end
+
+    local loadedConfigVersion = profileConfig.version or 1
+
+    local prof = ConsumableTrackerAddon and ConsumableTrackerAddon.db and ConsumableTrackerAddon.db.profile
+    if loadedConfigVersion < 2 and prof and type(prof.profiles) == "table" then
+        for _, entry in ipairs(prof.profiles) do
+            if entry.id == prof.active and type(entry.buffs) == "table" then
+                for _, k in ipairs(entry.buffs) do
+                    if k.enchant == "mainhand" then
+                        k.slot = "mainhand"
+                    elseif k.enchant == "offhand" then
+                        k.slot = "offhand"
+                    end
+                    k.enchant = nil
+                end
+                break
+            end
+        end
+    end
+
+    if loadedConfigVersion < 3 then
+        profileConfig.warnInChat = true
+        profileConfig.alarmChannel = "SFX"
+        profileConfig.rowSize = 17
+        profileConfig.rightAlign = false
+        profileConfig.playWarningAudio = #(profileConfig.alarmSound or "") > 0
+    end
+    if loadedConfigVersion < 5 then
+        if profileConfig.showIdOnTooltip == nil then
+            profileConfig.showIdOnTooltip = true
+        end
+        if not profileConfig.initialProtectionValue then
+            profileConfig.initialProtectionValue = "avg"
+        end
+        if not profileConfig.protectionPotionMode then
+            profileConfig.protectionPotionMode = "both"
+        end
+        if not profileConfig.protectionPortionWarning then
+            profileConfig.protectionPortionWarning = 40
+        end
+        if not profileConfig.itemIconSize then
+            profileConfig.itemIconSize = 30
+        end
+    end
+    if loadedConfigVersion < 6 then
+        if profileConfig.onlyShowMissingOrWarning == nil then
+            profileConfig.onlyShowMissingOrWarning = false
+        end
+        if not profileConfig.mainAnchor then
+            profileConfig.mainAnchor = "TOPLEFT"
+        end
+    end
+    if loadedConfigVersion < 7 then
+        if not profileConfig.mainVisibility then
+            profileConfig.mainVisibility = "always"
+        end
+        if not profileConfig.minimap then
+            profileConfig.minimap = { hide = false }
+        end
+    end
+    if loadedConfigVersion < 8 then
+        if profileConfig.lockTracker == nil then
+            profileConfig.lockTracker = false
+        end
+    end
+    if loadedConfigVersion < 9 then
+        -- Fold-out icon min raised to 20; bump anything stored below it.
+        if profileConfig.itemIconSize and profileConfig.itemIconSize < 20 then
+            profileConfig.itemIconSize = 20
+        end
+    end
+    if loadedConfigVersion < 10 and prof and type(prof.profiles) == "table" then
+        for _, profile in ipairs(prof.profiles) do
+            if type(profile.buffs) == "table" then
+                ns.Pure.NormalizeConfig(profile.buffs)
+            end
+        end
+    end
+
+    profileConfig.version = targetVersion
+    return firstMigration
+end

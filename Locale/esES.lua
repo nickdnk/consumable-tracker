@@ -61,6 +61,7 @@ L.OPT_CREATE = "Crear"
 L.OPT_COPY_FROM_CHAR = "Copiar desde personaje"
 L.OPT_COPY_FROM_CHAR_DESC =
     "Reemplaza los perfiles de este personaje con todos los perfiles de otro personaje de tu cuenta. Se perderán los perfiles del personaje actual."
+L.OPT_COPY_INCLUDE_SETTINGS = "Incluir todos los ajustes"
 L.OPT_COPY = "Copiar"
 L.OPT_NO_OTHER_CHARS = "Ningún otro personaje con perfiles guardados."
 L.OPT_DELETE_PROFILE_CONFIRM = "¿Eliminar definitivamente el perfil '%s'? Esta acción no se puede deshacer."

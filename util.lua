@@ -1670,3 +1670,36 @@ function ns.specTabIcon(talentGroup)
     end
     return bestIcon
 end
+
+-- Defaults applied to the AceDB profile's `config` subtable (positions, sounds, anchors,
+-- sizes, etc). Lives under `db.profile.config` so copying an AceDB profile to another
+-- character carries the settings alongside the user-named CT profiles.
+-- `version` is stamped at the current schema: a brand-new profile created from these
+-- defaults is by definition already on the latest schema and needs no migration. The
+-- migration trigger is the presence of legacy SavedVariables, not a missing version.
+-- Bump `version` here when adding a step to ns.MigrateProfileConfig.
+---@type ConsumableTrackerConfiguration
+ns.CONFIG_DEFAULTS = {
+    version = 11,
+    alarmSound = "Interface\\AddOns\\ConsumableTracker\\sounds\\alarm_bell.ogg",
+    playWarningAudio = true,
+    alarmChannel = "SFX",
+    hideInCombat = false,
+    collapsed = false,
+    remainingTimeWarning = 90,
+    showIdOnTooltip = true,
+    rightAlign = false,
+    mainAnchor = "TOPLEFT",
+    rowSize = 17,
+    warnInChat = true,
+    protectionPotionMode = "both",
+    initialProtectionValue = "avg",
+    protectionPortionWarning = 40,
+    itemIconSize = 30,
+    onlyShowMissingOrWarning = false,
+    mainVisibility = "always",
+    lockTracker = false,
+    autoSwitchSpecOnProfile = false,
+    minimap = { hide = false },
+    windowPosition = { x = 0, y = 0, width = 190 },
+}

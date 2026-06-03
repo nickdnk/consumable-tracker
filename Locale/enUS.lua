@@ -138,6 +138,11 @@ L.OPT_COPY_FROM_CHAR = "Copy from character"
 -- copy REPLACES the current character's entire profile list with the source character's.
 L.OPT_COPY_FROM_CHAR_DESC =
     "Replace this character's profiles with all profiles from another character on your account. Your profiles on the current character will be lost."
+-- Checkbox next to the cross-character copy dropdown. When ON, the source character's
+-- entire settings block (sound, warnings, positions, sizes, anchoring, visibility, etc.)
+-- overwrites this character's; when OFF, only the profile list + active profile + spec
+-- bindings transfer, leaving this character's settings intact.
+L.OPT_COPY_INCLUDE_SETTINGS = "Include all settings"
 -- Button next to the cross-character dropdown that performs the copy.
 L.OPT_COPY = "Copy"
 -- Placeholder text shown in the cross-character dropdown if no other character has saved.

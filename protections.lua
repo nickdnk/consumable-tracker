@@ -134,7 +134,10 @@ end
 ---@param protectionPotion ProtectionState
 ---@return integer, integer
 function ConsumableTrackerAddon:ResolveProtectionFromPotion(protectionPotion)
-    return ns.Pure.ResolveProtectionFromPotion(protectionPotion, ConsumableTrackerConfiguration.initialProtectionValue)
+    return ns.Pure.ResolveProtectionFromPotion(
+        protectionPotion,
+        ConsumableTrackerAddon.db.profile.config.initialProtectionValue
+    )
 end
 
 local playerGuid = UnitGUID("player")

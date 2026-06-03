@@ -861,3 +861,206 @@ describe("Pure.ParseShareLinkText", function()
         assert.equals("not_string", err)
     end)
 end)
+
+describe("ns.MigrateProfileConfig", function()
+    local CURRENT_VERSION = ns.CONFIG_DEFAULTS.version
+
+    -- Build a fresh profileConfig matching what AceDB hands us in-game (deep-copy of
+    -- ns.CONFIG_DEFAULTS), optionally overlaying per-test overrides on top.
+    ---@param overrides table?
+    ---@return ConsumableTrackerConfiguration
+    local function freshConfig(overrides)
+        local cfg = Pure.DeepCopy(ns.CONFIG_DEFAULTS)
+        for k, v in pairs(overrides or {}) do
+            cfg[k] = v
+        end
+        return cfg
+    end
+
+    -- Reset the SavedVariables-style globals and the mock addon before each test so
+    -- prior runs don't bleed state. Default: legacy globals nil, addon has Print +
+    -- db.profile with an empty profile list.
+    before_each(function()
+        _G.ConsumableTrackerConfiguration = nil
+        _G.ConsumableTrackerWindowPosition = nil
+        _G.ConsumableTrackerAddon.Print = function() end
+        -- Mock shape: only the fields ns.MigrateProfileConfig reads. The full AceDB
+        -- object has many more fields + methods we don't exercise, so suppress the
+        -- missing-fields complaint with a directive scoped to this single assignment.
+        ---@diagnostic disable-next-line: missing-fields
+        _G.ConsumableTrackerAddon.db = { profile = { profiles = {}, active = 1 } }
+    end)
+
+    it("brand-new char (no legacy globals, AceDB-default config) is a no-op", function()
+        -- A freshly-created profile already carries the current schema via CONFIG_DEFAULTS,
+        -- so the migration has nothing to do — `firstMigration` is false, fields untouched.
+        local profileConfig = freshConfig()
+        local first = ns.MigrateProfileConfig(profileConfig, CURRENT_VERSION)
+        assert.is_false(first)
+        assert.equals(CURRENT_VERSION, profileConfig.version)
+        -- Defaults pass straight through untouched.
+        assert.is_true(profileConfig.warnInChat)
+        assert.equals("SFX", profileConfig.alarmChannel)
+        assert.equals(17, profileConfig.rowSize)
+        assert.is_false(profileConfig.rightAlign)
+        assert.is_true(profileConfig.showIdOnTooltip)
+        assert.equals("avg", profileConfig.initialProtectionValue)
+        assert.equals("both", profileConfig.protectionPotionMode)
+        assert.equals("always", profileConfig.mainVisibility)
+        assert.equals("table", type(profileConfig.minimap))
+        assert.is_false(profileConfig.minimap.hide)
+    end)
+
+    it("v10 char (already-migrated) just stamps the version, no shape change", function()
+        local profileConfig = freshConfig({ version = 10, rowSize = 24, alarmSound = "custom.ogg" })
+        local first = ns.MigrateProfileConfig(profileConfig, CURRENT_VERSION)
+        assert.is_false(first)
+        assert.equals(CURRENT_VERSION, profileConfig.version)
+        assert.equals(24, profileConfig.rowSize)
+        assert.equals("custom.ogg", profileConfig.alarmSound)
+    end)
+
+    it("folds legacy ConsumableTrackerConfiguration into profileConfig and nils the global", function()
+        _G.ConsumableTrackerConfiguration = { version = 10, rowSize = 22, alarmSound = "legacy.ogg", rightAlign = true }
+        local profileConfig = freshConfig({ alarmSound = "default.ogg" })
+        local first = ns.MigrateProfileConfig(profileConfig, CURRENT_VERSION)
+        assert.is_true(first)
+        assert.equals(22, profileConfig.rowSize)
+        assert.equals("legacy.ogg", profileConfig.alarmSound)
+        assert.is_true(profileConfig.rightAlign)
+        assert.equals(CURRENT_VERSION, profileConfig.version)
+        assert.is_nil(_G.ConsumableTrackerConfiguration)
+    end)
+
+    it("folds legacy ConsumableTrackerWindowPosition into profileConfig.windowPosition and nils the global", function()
+        _G.ConsumableTrackerWindowPosition = { x = 123, y = 456, width = 250, anchor = "BOTTOM" }
+        local profileConfig = freshConfig()
+        -- Wipe windowPosition so the legacy fold-in test exercises the "missing" path.
+        profileConfig.windowPosition = nil
+        ns.MigrateProfileConfig(profileConfig, CURRENT_VERSION)
+        assert.equals("table", type(profileConfig.windowPosition))
+        assert.equals(123, profileConfig.windowPosition.x)
+        assert.equals(456, profileConfig.windowPosition.y)
+        assert.equals(250, profileConfig.windowPosition.width)
+        assert.equals("BOTTOM", profileConfig.windowPosition.anchor)
+        assert.is_nil(_G.ConsumableTrackerWindowPosition)
+    end)
+
+    it("folds legacy globals in even when stored version is already current", function()
+        -- Legacy globals' presence is the trigger; stored version doesn't matter.
+        -- An already-migrated stored version means the user updated, was migrated, then
+        -- (somehow) acquired legacy SavedVars again. We still pull them in + nil them.
+        _G.ConsumableTrackerConfiguration = { rowSize = 14 }
+        local profileConfig = freshConfig({ version = CURRENT_VERSION, rowSize = 30 })
+        local first = ns.MigrateProfileConfig(profileConfig, CURRENT_VERSION)
+        assert.is_true(first)
+        assert.equals(14, profileConfig.rowSize) -- legacy overwrites
+        assert.is_nil(_G.ConsumableTrackerConfiguration)
+    end)
+
+    it("v2 migration converts the active profile's enchant field to slot", function()
+        -- Realistic 1.x-shape rows: each carries an `enchants` array so the v10
+        -- NormalizeConfig pass (which runs in the same call when starting from v1)
+        -- doesn't drop them as empty. The v2 step only touches the legacy `enchant`
+        -- field → `slot` field; everything else passes through.
+        ---@diagnostic disable-next-line: missing-fields
+        _G.ConsumableTrackerAddon.db.profile = {
+            active = 7,
+            profiles = {
+                {
+                    id = 7,
+                    name = "Active",
+                    buffs = {
+                        { enchant = "mainhand", name = "MH", enchants = { 12404 } },
+                        { enchant = "offhand", name = "OH", enchants = { 12404 } },
+                        { name = "Other", buffs = { 11735 } },
+                    },
+                },
+                {
+                    id = 8,
+                    name = "Other",
+                    buffs = { { enchant = "mainhand", name = "Untouched", enchants = { 12404 } } },
+                },
+            },
+        }
+        local profileConfig = freshConfig({ version = 1 })
+        ns.MigrateProfileConfig(profileConfig, CURRENT_VERSION)
+        local activeBuffs = _G.ConsumableTrackerAddon.db.profile.profiles[1].buffs
+        assert.equals("mainhand", activeBuffs[1].slot)
+        assert.is_nil(activeBuffs[1].enchant)
+        assert.equals("offhand", activeBuffs[2].slot)
+        assert.is_nil(activeBuffs[3].slot) -- no enchant → untouched
+        -- The non-active profile's buffs stay as-is (v2 migration is active-only).
+        local otherBuffs = _G.ConsumableTrackerAddon.db.profile.profiles[2].buffs
+        assert.equals("mainhand", otherBuffs[1].enchant)
+        assert.is_nil(otherBuffs[1].slot)
+    end)
+
+    it("v10 migration normalizes every profile's buffs (unwraps known buff entries)", function()
+        ---@diagnostic disable-next-line: missing-fields
+        _G.ConsumableTrackerAddon.db.profile = {
+            active = 1,
+            profiles = {
+                {
+                    id = 1,
+                    name = "P1",
+                    buffs = {
+                        { name = "R", items = { { buff = 19710, ids = { 16971, 12215 } } } },
+                    },
+                },
+                {
+                    id = 2,
+                    name = "P2",
+                    buffs = {
+                        { name = "R", items = { { buff = 99999, ids = { 16971 } } } },
+                    },
+                },
+            },
+        }
+        local profileConfig = freshConfig({ version = 9 })
+        ns.MigrateProfileConfig(profileConfig, CURRENT_VERSION)
+        local profiles = _G.ConsumableTrackerAddon.db.profile.profiles
+        -- P1 had a known buff → entry unwrapped to bare ids
+        assert.equals(16971, profiles[1].buffs[1].items[1])
+        assert.equals(12215, profiles[1].buffs[1].items[2])
+        -- P2 had an unknown buff → entry preserved
+        assert.equals("table", type(profiles[2].buffs[1].items[1]))
+        assert.equals(99999, profiles[2].buffs[1].items[1].buff)
+    end)
+
+    it("v9 migration bumps below-20 itemIconSize up to 20", function()
+        local profileConfig = freshConfig({ version = 8, itemIconSize = 12 })
+        ns.MigrateProfileConfig(profileConfig, CURRENT_VERSION)
+        assert.equals(20, profileConfig.itemIconSize)
+    end)
+
+    it("legacy minimap nested table survives the v7 step when already present", function()
+        local profileConfig = freshConfig({
+            version = 6,
+            minimap = { hide = true, custom = 42 },
+        })
+        ns.MigrateProfileConfig(profileConfig, CURRENT_VERSION)
+        assert.is_true(profileConfig.minimap.hide)
+        assert.equals(42, profileConfig.minimap.custom) -- v7 step only sets when missing
+    end)
+
+    it("calls ConsumableTrackerAddon:Print when legacy globals trigger a migration", function()
+        local printed = {}
+        _G.ConsumableTrackerAddon.Print = function(_, msg)
+            printed[#printed + 1] = msg
+        end
+        _G.ConsumableTrackerConfiguration = { version = 10 }
+        ns.MigrateProfileConfig(freshConfig(), CURRENT_VERSION)
+        assert.equals(1, #printed)
+        assert.equals("Profile migration complete.", printed[1])
+    end)
+
+    it("does not Print when there are no legacy globals (no migration runs)", function()
+        local printed = {}
+        _G.ConsumableTrackerAddon.Print = function(_, msg)
+            printed[#printed + 1] = msg
+        end
+        ns.MigrateProfileConfig(freshConfig(), CURRENT_VERSION)
+        assert.equals(0, #printed)
+    end)
+end)

@@ -13,8 +13,9 @@ local MUTED_GREY = { r = 0.55, g = 0.55, b = 0.55 }
 -- templates (UICheckButtonTemplate, OptionsSliderTemplate, UIDropDownMenuTemplate) so the look
 -- matches the rest of the game's UI.
 --
--- Setters write ConsumableTrackerConfiguration directly and call ns.scheduleSettingsApply() — the
--- existing debounced live-apply flow rebuilds the tracker ~0.2s after the last change.
+-- Setters write ConsumableTrackerAddon.db.profile.config directly and call
+-- ns.scheduleSettingsApply() — the existing debounced live-apply flow rebuilds the tracker
+-- ~0.2s after the last change.
 
 ---@alias ProfileSeed 'copy'|'defaults'|'blank'
 
@@ -59,13 +60,13 @@ local CHANNEL_VALUES = {
 
 ---@param key string
 local function Get(key)
-    return ConsumableTrackerConfiguration[key]
+    return ConsumableTrackerAddon.db.profile.config[key]
 end
 
 ---@param key string
 ---@param value any
 local function Set(key, value)
-    ConsumableTrackerConfiguration[key] = value
+    ConsumableTrackerAddon.db.profile.config[key] = value
     if ns.scheduleSettingsApply then
         ns.scheduleSettingsApply()
     end
@@ -643,7 +644,7 @@ local function buildAlertsPanel()
         L.OPT_WARNSOUND_DESC,
         function(value)
             if value and #value > 0 then
-                PlaySoundFile(value, ConsumableTrackerConfiguration.alarmChannel)
+                PlaySoundFile(value, ConsumableTrackerAddon.db.profile.config.alarmChannel)
             end
         end
     )
@@ -654,9 +655,9 @@ local function buildAlertsPanel()
         CHANNEL_VALUES,
         L.OPT_SOUNDCHANNEL_DESC,
         function()
-            local snd = ConsumableTrackerConfiguration.alarmSound
+            local snd = ConsumableTrackerAddon.db.profile.config.alarmSound
             if snd and #snd > 0 then
-                PlaySoundFile(snd, ConsumableTrackerConfiguration.alarmChannel)
+                PlaySoundFile(snd, ConsumableTrackerAddon.db.profile.config.alarmChannel)
             end
         end
     )
@@ -955,13 +956,12 @@ local function buildProfilesPanel()
     primaryDd = buildSpecDropdown(specRow, 1, L.SPEC_PRIMARY, 0)
     secondaryDd = buildSpecDropdown(specRow, 2, L.SPEC_SECONDARY, PROFILES_SPEC_DROPDOWN_W + 60)
 
-    -- Per-character toggle: gates the auto-spec-swap behavior in core.lua's SetActiveConfig. Stored
-    -- on the per-char saved var ConsumableTrackerConfiguration; nil treated as "on" so the default
-    -- on new characters matches the implied historical behavior.
+    -- Per-character toggle: gates the auto-spec-swap behavior in core.lua's SetActiveConfig.
+    -- Stored on db.profile.config.autoSwitchSpecOnProfile; default false via CONFIG_DEFAULTS.
     local autoSwitchCb = CreateFrame("CheckButton", nil, specRow, "UICheckButtonTemplate")
     autoSwitchCb:SetPoint("TOPLEFT", primaryDd, "BOTTOMLEFT", 18, -14)
     autoSwitchCb:SetScript("OnClick", function(self)
-        ConsumableTrackerConfiguration.autoSwitchSpecOnProfile = self:GetChecked() and true or false
+        ConsumableTrackerAddon.db.profile.config.autoSwitchSpecOnProfile = self:GetChecked() and true or false
     end)
     local autoSwitchLbl = specRow:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
     autoSwitchLbl:SetPoint("LEFT", autoSwitchCb, "RIGHT", 2, 1)
@@ -971,10 +971,12 @@ local function buildProfilesPanel()
 
     -- ----- Copy from another character -----
     -- AceDB stores each character's whole profile bundle (profiles[], active, specProfiles, nextId)
-    -- under that character's key. db:CopyProfile(srcKey) overwrites the current character's bundle
-    -- with the source's. The existing OnProfileCopied -> ReloadActiveProfile callback rebuilds
-    -- secure frames + fires ns.RefreshOptions so this panel re-renders.
-    local copyRow = addCard(panel, L.OPT_COPY_FROM_CHAR, L.OPT_COPY_FROM_CHAR_DESC, 30)
+    -- under that character's key. The OnAccept handler below deep-copies the source bundle,
+    -- merges it into the live profile on top of fresh defaults, then calls ReloadActiveProfile
+    -- to rebuild secure frames + refresh open panels.
+    -- Extra height (30 → 60) reserves a row for the include-settings checkbox below
+    -- the dropdown/buttons.
+    local copyRow = addCard(panel, L.OPT_COPY_FROM_CHAR, L.OPT_COPY_FROM_CHAR_DESC, 60)
 
     ---@type string?
     local selectedSource = nil
@@ -993,6 +995,19 @@ local function buildProfilesPanel()
     deleteBtn:SetSize(90, 22)
     deleteBtn:SetPoint("LEFT", copyBtn, "RIGHT", 6, 0)
     deleteBtn:SetText(DELETE)
+
+    -- Toggle whether the source character's full settings block (sound, warnings,
+    -- positions, sizes, anchoring, visibility, etc.) overwrites this character's.
+    -- Default off so a quick copy lands the source's profile list + spec bindings
+    -- but keeps the user's window placement and personal preferences intact.
+    local includeBtn = CreateFrame("CheckButton", nil, copyRow, "UICheckButtonTemplate")
+    includeBtn:SetPoint("TOPLEFT", copyDd, "BOTTOMLEFT", 18, -2)
+    local includeLbl = copyRow:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+    includeLbl:SetPoint("LEFT", includeBtn, "RIGHT", 2, 1)
+    includeLbl:SetText(L.OPT_COPY_INCLUDE_SETTINGS)
+    includeBtn:SetHitRectInsets(0, -math.floor(includeLbl:GetStringWidth() + 4), 0, 0)
+    includeBtn:SetChecked(false)
+    ns.applySkin(includeBtn, { "HandleCheckBox" })
 
     local function listOtherChars()
         local db = ConsumableTrackerAddon.db
@@ -1055,11 +1070,59 @@ local function buildProfilesPanel()
             button1 = ACCEPT,
             button2 = CANCEL,
             OnAccept = function(_, data)
-                if data and data.source then
-                    ConsumableTrackerAddon.db:CopyProfile(data.source)
-                    if data.onCopied then
-                        data.onCopied()
+                if not (data and data.source) then
+                    return
+                end
+                local db = ConsumableTrackerAddon.db
+                ---@type CTProfile?
+                local source = db.profiles[data.source]
+                if not source then
+                    return
+                end
+                -- Take an owned deep copy of the source profile so anything we do to
+                -- shape the destination never mutates the source character's data.
+                -- db.profiles[name] returns the raw SavedVariables table — AceDB strips
+                -- default-matching keys on save and only re-applies defaults when the
+                -- active profile is materialized. So source can be sparse (e.g. no
+                -- mainVisibility because it matched the default at save time).
+                -- Edge case: if the source character was last loaded on a pre-2.x
+                -- version, its config used to live in the per-char SavedVariable
+                -- ConsumableTrackerConfiguration (invisible from this session) and
+                -- payload.config is nil. includeSettings=true will then land on
+                -- AceDB defaults rather than source's real settings; accepted as-is
+                -- since it self-resolves the next time the source char logs in.
+                local payload = ns.Pure.DeepCopy(source)
+                -- Settings checkbox OFF: replace source's config in the payload with
+                -- a deep copy of THIS character's current config so the merge below
+                -- preserves the user's existing sound, warnings, positions, sizes,
+                -- visibility, etc. Only the profile list + active + spec bindings
+                -- effectively change.
+                if not data.includeSettings then
+                    payload.config = ns.Pure.DeepCopy(db.profile.config)
+                end
+                -- Wipe + re-apply AceDB defaults so any key the source omitted (because
+                -- it matched the default and AceDB stripped it) lands at the default
+                -- on dst instead of nil. Suppress callbacks; we fire ReloadActiveProfile
+                -- ourselves once dst is fully shaped.
+                db:ResetProfile(true, true)
+                local dst = db.profile
+                local function merge(src, into)
+                    for k, v in pairs(src) do
+                        if type(v) == "table" and type(into[k]) == "table" then
+                            merge(v, into[k])
+                        else
+                            into[k] = v
+                        end
                     end
+                end
+                merge(payload, dst)
+                ConsumableTrackerAddon:ReloadActiveProfile()
+                -- LDBIcon stored a reference to the pre-write minimap subtable. The new
+                -- payload's minimap is a fresh table — re-point LDBIcon at it so future
+                -- drags persist to the correct table.
+                LibStub("LibDBIcon-1.0"):Refresh("ConsumableTracker", db.profile.config.minimap)
+                if data.onCopied then
+                    data.onCopied()
                 end
             end,
             timeout = 0,
@@ -1079,7 +1142,11 @@ local function buildProfilesPanel()
         PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON)
         local dialog = StaticPopup_Show("CONSUMABLE_TRACKER_COPY_PROFILE", ns.DisplayProfileName(selectedSource))
         if dialog then
-            dialog.data = { source = selectedSource, onCopied = clearSelection }
+            dialog.data = {
+                source = selectedSource,
+                onCopied = clearSelection,
+                includeSettings = includeBtn:GetChecked() == true,
+            }
         end
     end)
 
@@ -1204,7 +1271,7 @@ local function buildProfilesPanel()
         setDdText(secondaryDd, 2)
 
         if autoSwitchCb then
-            autoSwitchCb:SetChecked(ConsumableTrackerConfiguration.autoSwitchSpecOnProfile)
+            autoSwitchCb:SetChecked(ConsumableTrackerAddon.db.profile.config.autoSwitchSpecOnProfile)
             autoSwitchCb:SetEnabled(available)
             if autoSwitchCb.label then
                 autoSwitchCb.label:SetTextColor(available and 1 or 0.5, available and 1 or 0.5, available and 1 or 0.5)
