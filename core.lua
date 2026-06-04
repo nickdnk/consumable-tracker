@@ -1236,9 +1236,7 @@ local function updateBar(wrapper, resolvedRow, barCount, rightAlign)
     -- re-anchors bar/absorbBar unconditionally too, so the two sides stay in sync.
     reanchorForRightAlign(wrapper, rightAlign)
 
-    -- Row chrome scales with rowSize. Children sized once at createBar would otherwise
-    -- stay frozen at their creation-time rowSize after the user changes the setting:
-    -- the icon clamps small, and the text/duration frames stop centering vertically.
+    -- Rescale row chrome from current rowSize (createBar's sizes are frozen at creation).
     local rowSize = ConsumableTrackerAddon.db.profile.config.rowSize
     wrapper.bar.texture:SetSize(rowSize - (spacing / 2), rowSize - (spacing / 2))
     wrapper.selectionToggle:SetSize(rowSize - 1, rowSize - 1)
@@ -5541,10 +5539,8 @@ end
 function ConsumableTrackerAddon:ReloadActiveProfile()
     self:EnsureProfileShape()
     self:ReloadActiveConfig()
-    -- ReloadActiveConfig rebuilds bars but doesn't re-anchor the container; the container's
-    -- SetPoint is only applied at OnInitialize. Re-apply here so a profile switch that
-    -- carries different windowPosition / mainAnchor / width actually moves + resizes the
-    -- frame to match the new values.
+    -- Re-anchor the container from config — ReloadActiveConfig doesn't move the frame,
+    -- so a profile switch with different windowPosition/mainAnchor/width needs this.
     if self.frames and self.frames.mainConsumablesContainer then
         local conf = self.db.profile.config
         local container = self.frames.mainConsumablesContainer
@@ -5701,24 +5697,69 @@ function ConsumableTrackerAddon:OnInitialize()
 
     ConsumableTrackerAddon:resetState()
 
-    -- The AceDB profile is per character (default key = character+realm); each holds N named configs.
-    -- Account-wide saved var so the AceDBOptions panel can copy a whole character's profile onto
-    -- another. The in-addon dropdown manages the configs inside the active profile.
+    -- Profile key "Name - <classID> - Realm". Numeric classID stays locale-stable; the UI
+    -- maps it back to a localized name at render time. Passed as defaultProfile so fresh
+    -- characters resolve directly here without an orphan "Name - Realm" via SetProfile.
+    local _, _, classId = UnitClass("player")
+    local charKey = (UnitName("player") or "?") .. " - " .. tostring(classId or 0) .. " - " .. (GetRealmName() or "?")
+
     ---@type AceDBObject
     self.db = LibStub("AceDB-3.0"):New("ConsumableTrackerProfiles", {
         profile = {
             config = ns.CONFIG_DEFAULTS,
         },
-    })
+    }, charKey)
 
-    -- Bind each character to its own AceDB profile keyed by "Name - <classID> - Realm". Class
-    -- goes in as the integer ID (3rd UnitClass return) so the stored key has no locale or
-    -- display concern; the UI translates back to the localized class name at render time. Run
-    -- BEFORE registering profile callbacks to avoid spurious reloads during setup.
-    local _, _, classId = UnitClass("player")
-    local charKey = (UnitName("player") or "?") .. " - " .. tostring(classId or 0) .. " - " .. (GetRealmName() or "?")
+    -- Returning chars whose stored profileKey differs (e.g. legacy token format) switch here.
     if self.db:GetCurrentProfile() ~= charKey then
         self.db:SetProfile(charKey)
+    end
+
+    -- Fold any legacy key for THIS char ("Name - Realm" or "Name - <classToken> - Realm")
+    -- into the id-format key. Empty legacy → just delete. Legacy with profiles → append
+    -- each one under the active key with a " (legacy)" suffix; idKey's existing profiles
+    -- are preserved. Runs before callback registration.
+    do
+        local playerName = UnitName("player") or "?"
+        local realm = GetRealmName() or "?"
+        local nameDashRealm = playerName .. " - " .. realm
+        for _, profileKey in ipairs(self.db:GetProfiles()) do
+            local isLegacyKey = false
+            if profileKey ~= charKey then
+                if profileKey == nameDashRealm then
+                    isLegacyKey = true
+                else
+                    local keyName, keyMid, keyRealm = profileKey:match("^(.-) %- (.-) %- (.+)$")
+                    isLegacyKey = keyName == playerName and keyRealm == realm and keyMid and not keyMid:match("^%d+$")
+                end
+            end
+            if isLegacyKey then
+                local legacyProfile = rawget(self.db.profiles, profileKey)
+                local legacyEntries = (legacyProfile and type(legacyProfile.profiles) == "table")
+                        and legacyProfile.profiles
+                    or {}
+                if #legacyEntries > 0 then
+                    local activeProfile = self.db.profile
+                    activeProfile.profiles = activeProfile.profiles or {}
+                    activeProfile.nextId = activeProfile.nextId or 1
+                    for _, legacyEntry in ipairs(legacyEntries) do
+                        local buffs = type(legacyEntry.buffs) == "table" and legacyEntry.buffs or {}
+                        if #buffs > 0 then
+                            ns.Pure.NormalizeConfig(buffs)
+                            local mergedEntry = {
+                                id = activeProfile.nextId,
+                                name = (legacyEntry.name or "?") .. " (old)",
+                                buffs = buffs,
+                            }
+                            activeProfile.profiles[#activeProfile.profiles + 1] = mergedEntry
+                            activeProfile.active = activeProfile.active or mergedEntry.id
+                            activeProfile.nextId = activeProfile.nextId + 1
+                        end
+                    end
+                end
+                self.db:DeleteProfile(profileKey, true)
+            end
+        end
     end
 
     self.db.RegisterCallback(self, "OnProfileChanged", "ReloadActiveProfile")

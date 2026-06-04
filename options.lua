@@ -1014,7 +1014,10 @@ local function buildProfilesPanel()
         local current = db:GetCurrentProfile()
         local out = {}
         for _, name in ipairs(db:GetProfiles()) do
-            if name ~= current then
+            -- Only id-format keys ("name - <classID> - realm"). Hides legacy token-format
+            -- keys for alts that haven't logged in under this version yet (their config
+            -- subtable is absent → copy would silently land on defaults).
+            if name ~= current and name:match("^.- %- %d+ %- .+$") then
                 out[#out + 1] = name
             end
         end
@@ -1079,31 +1082,17 @@ local function buildProfilesPanel()
                 if not source then
                     return
                 end
-                -- Take an owned deep copy of the source profile so anything we do to
-                -- shape the destination never mutates the source character's data.
-                -- db.profiles[name] returns the raw SavedVariables table — AceDB strips
-                -- default-matching keys on save and only re-applies defaults when the
-                -- active profile is materialized. So source can be sparse (e.g. no
-                -- mainVisibility because it matched the default at save time).
-                -- Edge case: if the source character was last loaded on a pre-2.x
-                -- version, its config used to live in the per-char SavedVariable
-                -- ConsumableTrackerConfiguration (invisible from this session) and
-                -- payload.config is nil. includeSettings=true will then land on
-                -- AceDB defaults rather than source's real settings; accepted as-is
-                -- since it self-resolves the next time the source char logs in.
+                -- Owned deep copy so we never mutate source. AceDB strips default-matching
+                -- keys on save → source may be sparse. Pre-2.x source has no config subtable
+                -- (lived in per-char globals); includeSettings=ON lands on defaults until
+                -- that char logs in and gets migrated.
                 local payload = ns.Pure.DeepCopy(source)
-                -- Settings checkbox OFF: replace source's config in the payload with
-                -- a deep copy of THIS character's current config so the merge below
-                -- preserves the user's existing sound, warnings, positions, sizes,
-                -- visibility, etc. Only the profile list + active + spec bindings
-                -- effectively change.
+                -- includeSettings OFF: keep this char's config; only profiles+specs change.
                 if not data.includeSettings then
                     payload.config = ns.Pure.DeepCopy(db.profile.config)
                 end
-                -- Wipe + re-apply AceDB defaults so any key the source omitted (because
-                -- it matched the default and AceDB stripped it) lands at the default
-                -- on dst instead of nil. Suppress callbacks; we fire ReloadActiveProfile
-                -- ourselves once dst is fully shaped.
+                -- Wipe + re-apply defaults so stripped-default keys land correctly on dst.
+                -- Suppress callbacks; we fire ReloadActiveProfile manually after the merge.
                 db:ResetProfile(true, true)
                 local dst = db.profile
                 local function merge(src, into)
@@ -1117,9 +1106,7 @@ local function buildProfilesPanel()
                 end
                 merge(payload, dst)
                 ConsumableTrackerAddon:ReloadActiveProfile()
-                -- LDBIcon stored a reference to the pre-write minimap subtable. The new
-                -- payload's minimap is a fresh table — re-point LDBIcon at it so future
-                -- drags persist to the correct table.
+                -- Re-point LDBIcon at the new minimap subtable (its reference is now stale).
                 LibStub("LibDBIcon-1.0"):Refresh("ConsumableTracker", db.profile.config.minimap)
                 if data.onCopied then
                     data.onCopied()
