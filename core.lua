@@ -109,6 +109,7 @@ local durationWidth = 32 -- minimum width of the container holding the time rema
 ---@field requiresFrameUpdates boolean
 ---@field requiresVisibilityUpdate boolean
 ---@field groupType 'solo'|'party'|'raid'
+---@field windowDragActive boolean? @true while a drag/resize is in progress; nil otherwise
 
 ---@return 'raid'|'party'|'solo'
 local function getGroupType()
@@ -1867,6 +1868,21 @@ local function reanchorMainContainer()
     ConsumableTrackerAddon.db.profile.config.windowPosition.y = y
 end
 
+-- Idempotent drag teardown. Called by OnDragStop on every drag-handle frame and by
+-- PLAYER_REGEN_DISABLED to force-stop before combat lockdown engages. The combat guard
+-- is defensive: PLAYER_REGEN_DISABLED is expected to fire just ahead of lockdown, but
+-- bail if we somehow reach this with lockdown active so we never trip ADDON_ACTION_BLOCKED.
+local function stopWindowDrag()
+    if not ConsumableTrackerAddon.addonState.windowDragActive or InCombatLockdown() then
+        return
+    end
+    local container = ConsumableTrackerAddon.frames.mainConsumablesContainer
+    ConsumableTrackerAddon.db.profile.config.windowPosition.width = container:GetWidth()
+    container:StopMovingOrSizing()
+    reanchorMainContainer()
+    ConsumableTrackerAddon.addonState.windowDragActive = nil
+end
+
 --- This function is run only once; it creates the UI elements we only create one time.
 ---@return UIElements
 local function buildMainContainers()
@@ -1888,23 +1904,15 @@ local function buildMainContainers()
     resizeButton:RegisterForDrag("LeftButton")
 
     resizeButton:SetScript("OnDragStart", function()
-        if ConsumableTrackerAddon.db.profile.config.lockTracker then
+        if ConsumableTrackerAddon.db.profile.config.lockTracker or InCombatLockdown() then
             return
         end
         mainConsumablesContainer:StartSizing("RIGHT")
+        ConsumableTrackerAddon.addonState.windowDragActive = true
     end)
 
     resizeButton:SetScript("OnDragStop", function()
-        if ConsumableTrackerAddon.db.profile.config.lockTracker then
-            return
-        end
-        mainConsumablesContainer:StopMovingOrSizing()
-        ConsumableTrackerAddon.db.profile.config.windowPosition.width = mainConsumablesContainer:GetWidth()
-        -- StartSizing can leave implicit anchors that conflict with the
-        -- configured top/bottom mainAnchor — visible as the bar collapsing toward the middle
-        -- instead of growing down/up. Re-assert mainAnchor here so the next layout pass uses
-        -- the right edge as the pivot.
-        reanchorMainContainer()
+        stopWindowDrag()
     end)
 
     local headerRow = CreateFrame("Frame", nil, mainConsumablesContainer)
@@ -1920,17 +1928,14 @@ local function buildMainContainers()
     headerRow:SetMovable(true)
     headerRow:RegisterForDrag("LeftButton")
     headerRow:SetScript("OnDragStart", function()
-        if ConsumableTrackerAddon.db.profile.config.lockTracker then
+        if ConsumableTrackerAddon.db.profile.config.lockTracker or InCombatLockdown() then
             return
         end
         mainConsumablesContainer:StartMoving()
+        ConsumableTrackerAddon.addonState.windowDragActive = true
     end)
     headerRow:SetScript("OnDragStop", function()
-        if ConsumableTrackerAddon.db.profile.config.lockTracker then
-            return
-        end
-        mainConsumablesContainer:StopMovingOrSizing()
-        reanchorMainContainer()
+        stopWindowDrag()
     end)
 
     local buttonFrame = CreateFrame("Frame", nil, headerRow)
@@ -1964,17 +1969,14 @@ local function buildMainContainers()
     -- can grab the container by the label as well; OnClick still fires when there's no drag.
     profileLabel:RegisterForDrag("LeftButton")
     profileLabel:SetScript("OnDragStart", function()
-        if ConsumableTrackerAddon.db.profile.config.lockTracker then
+        if ConsumableTrackerAddon.db.profile.config.lockTracker or InCombatLockdown() then
             return
         end
         mainConsumablesContainer:StartMoving()
+        ConsumableTrackerAddon.addonState.windowDragActive = true
     end)
     profileLabel:SetScript("OnDragStop", function()
-        if ConsumableTrackerAddon.db.profile.config.lockTracker then
-            return
-        end
-        mainConsumablesContainer:StopMovingOrSizing()
-        reanchorMainContainer()
+        stopWindowDrag()
     end)
     local profileText = profileLabel:CreateFontString(nil, "OVERLAY")
     profileText:SetPoint("LEFT", 0, 0)
@@ -3223,6 +3225,12 @@ function ConsumableTrackerAddon:PLAYER_REGEN_DISABLED()
     if not ConsumableTrackerAddon.addonState.didLoad then
         return
     end
+
+    -- Force-stop any active window drag/resize BEFORE combat lockdown engages.
+    -- PLAYER_REGEN_DISABLED fires just ahead of lockdown, so secure-frame ops still work here.
+    -- Without this, a drag that crosses into combat would leave the cursor stuck moving the
+    -- frame until combat ends, with StopMovingOrSizing blocked the entire time.
+    stopWindowDrag()
 
     -- Editing isn't allowed in combat; auto-exit edit mode.
     if editModeActive then
