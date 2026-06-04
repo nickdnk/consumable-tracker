@@ -606,20 +606,6 @@ local function createBtnPoolSlot(wrapper, idx)
     -- Left-down uses the item/spell (secure type1); right-up is for shift+right removal.
     btn:RegisterForClicks("LeftButtonDown", "RightButtonUp")
     btn:SetFrameStrata("HIGH")
-    -- Close the foldout when cursor leaves a button to outside the row's hover region. The
-    -- parent itemContainer's own _onleave can be suppressed when a higher-strata mouse-enabled
-    -- child (this button) had focus, so the foldout would otherwise stay open until another
-    -- row is hovered. Walk up to itemContainer (iconHolder -> itemContainer) and bail if the
-    -- cursor is still on either the foldout or its row's hover frame.
-    btn:SetAttribute(
-        "_onleave",
-        [[
-        local ic = self:GetParent():GetParent();
-        local hf = ic:GetFrameRef('hover');
-        if ic:IsMouseOver() or (hf and hf:IsMouseOver()) then return end;
-        ic:SetAttribute('foldout', false)
-    ]]
-    )
 
     btn.cooldown = CreateFrame("Cooldown", nil, btn, "CooldownFrameTemplate")
     btn.cooldown:SetAllPoints()
@@ -1025,15 +1011,20 @@ local function createBar(index)
     itemContainer:SetAttribute("foldout", false)
     itemContainer.buttons = {}
     itemContainer.btnPool = {}
+    -- Mouse-enable so RegisterAutoHide + _onleave both treat cursor-over-empty-cell as
+    -- "still inside foldout". Without this, buttons (HIGH strata) capture mouse but the
+    -- gaps between them don't, so cursor on an empty cell falls through and autohide fires.
+    itemContainer:EnableMouse(true)
     itemContainer:Hide()
     itemContainer:SetAttribute(
         "_onattributechanged",
         [[
         if name == "foldout" then
-            -- For some reason, RegisterAutoHide and UnregisterAutoHide are only available inside the template.
             if value then
                 self:Show()
                 self:RegisterAutoHide(0.3)
+                local hf = self:GetFrameRef('hover')
+                if hf then self:AddToAutoHide(hf) end
             else
                 self:Hide()
                 self:UnregisterAutoHide()
@@ -1068,35 +1059,24 @@ local function createBar(index)
     containerBg:SetColorTexture(0, 0, 0, 0.5)
 
     local hoverFrame = CreateFrame("Frame", nil, wrapper, "SecureHandlerEnterLeaveTemplate")
-    -- Cover the icon, protruding 3 points on the bar-side to meet the itemContainer's 3px
-    -- offset edge-to-edge. Earlier 5px protrusion caused a 2px overlap with itemContainer,
-    -- which let the cursor leave hoverFrame without triggering a foldout close (the leave
-    -- snippet bailed because itemContainer was still under the cursor in the overlap strip).
     if rightAlign then
-        hoverFrame:SetPoint("RIGHT", wrapper, "RIGHT", 3, 0)
+        hoverFrame:SetPoint("RIGHT", wrapper, "RIGHT", 0, 0)
     else
-        hoverFrame:SetPoint("LEFT", wrapper, "LEFT", -3, 0)
+        hoverFrame:SetPoint("LEFT", wrapper, "LEFT", 0, 0)
     end
     hoverFrame:SetSize(
-        ConsumableTrackerAddon.db.profile.config.rowSize + 3,
+        ConsumableTrackerAddon.db.profile.config.rowSize,
         ConsumableTrackerAddon.db.profile.config.rowSize
     )
     hoverFrame:EnableMouse(true)
     wrapper.hoverFrame = hoverFrame
 
-    -- Wire itemContainer to fire its own leave: when the cursor exits the foldout into empty
-    -- space (not back onto hoverFrame), explicitly clear the foldout attribute so the
-    -- _onattributechanged handler runs Hide + UnregisterAutoHide. RegisterAutoHide alone calls
-    -- Hide() directly and leaves the attribute stale at true, which breaks the next show.
+    -- Close is driven entirely by RegisterAutoHide(0.3) + _onhide (clears the attribute
+    -- after autohide's Hide() so the next show fires the handler). hoverFrame is added
+    -- to the autohide set inside _onattributechanged so cursor over the row icon counts
+    -- as "still over the foldout" — without it, a quick hover that never enters the
+    -- foldout itself wouldn't trigger autohide's leave-detection.
     itemContainer:SetFrameRef("hover", hoverFrame)
-    itemContainer:SetAttribute(
-        "_onleave",
-        [[
-        local hf = self:GetFrameRef('hover');
-        if hf and hf:IsUnderMouse(true) then return end;
-        self:SetAttribute('foldout', false)
-    ]]
-    )
 
     local function rowClick(_, button)
         if editModeActive and (button == "LeftButton" or button == "RightButton") then
@@ -1215,9 +1195,9 @@ local function reanchorForRightAlign(wrapper, rightAlign)
 
     wrapper.hoverFrame:ClearAllPoints()
     if rightAlign then
-        wrapper.hoverFrame:SetPoint("RIGHT", wrapper, "RIGHT", 3, 0)
+        wrapper.hoverFrame:SetPoint("RIGHT", wrapper, "RIGHT", 0, 0)
     else
-        wrapper.hoverFrame:SetPoint("LEFT", wrapper, "LEFT", -3, 0)
+        wrapper.hoverFrame:SetPoint("LEFT", wrapper, "LEFT", 0, 0)
     end
 end
 
@@ -1262,7 +1242,7 @@ local function updateBar(wrapper, resolvedRow, barCount, rightAlign)
     local clickable = resolvedRow.clickable ~= false and k > 0
     if wrapper.lastBarCount ~= barCount or wrapper.lastClickable ~= clickable then
         local index = wrapper.index
-        local enterSnippet, leaveSnippet
+        local enterSnippet = ""
         if clickable then
             local showActions = "if self:GetAttribute('ctEditMode') == 'true' then return end;"
             for i = 1, barCount do
@@ -1270,16 +1250,8 @@ local function updateBar(wrapper, resolvedRow, barCount, rightAlign)
                     .. string.format("self:GetFrameRef('row_%d'):SetAttribute('foldout', %s);", i, tostring(i == index))
             end
             enterSnippet = showActions
-            leaveSnippet = string.format(
-                "local ic = self:GetFrameRef('row_%d');if ic:IsUnderMouse(true) then return end;ic:SetAttribute('foldout', false)",
-                index
-            )
-        else
-            enterSnippet = ""
-            leaveSnippet = string.format("self:GetFrameRef('row_%d'):SetAttribute('foldout', false)", index)
         end
         wrapper.hoverFrame:SetAttribute("_onenter", enterSnippet)
-        wrapper.hoverFrame:SetAttribute("_onleave", leaveSnippet)
         wrapper.lastBarCount = barCount
         wrapper.lastClickable = clickable
     end
