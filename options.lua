@@ -3,6 +3,9 @@ local addonName, ns = ...
 local L = ns.L
 local utils = ns.utils
 
+---@type ConsumableTrackerAddon
+local ConsumableTrackerAddon = ConsumableTrackerAddon
+
 local LABEL_YELLOW = { r = 1, g = 0.82, b = 0 }
 local CMD_GREEN = { r = 0.25, g = 1, b = 0.25 }
 local MUTED_GREY = { r = 0.55, g = 0.55, b = 0.55 }
@@ -244,10 +247,17 @@ end
 ---@param step integer
 ---@param tooltip string?
 ---@param formatFn? fun(value:integer):string  optional value-to-text formatter (defaults to tostring)
-local function addSlider(panel, key, label, min, max, step, tooltip, formatFn)
+---@param siblingOf? Region   if set, anchor to the right of this widget on the same row; help renders compact under this slider, panel.lastAnchor stays at the previous row's anchor
+---@param compact? boolean    if true (or implied when siblingOf is set), render help below this slider constrained to slider width instead of panel-wide
+local function addSlider(panel, key, label, min, max, step, tooltip, formatFn, siblingOf, compact)
     formatFn = formatFn or tostring
     local s = CreateFrame("Slider", nil, panel, "OptionsSliderTemplate")
-    anchorBelow(panel, s, ns.layout.GAP_BEFORE_SLIDER)
+    if siblingOf then
+        s:SetPoint("TOPLEFT", siblingOf, "TOPRIGHT", 80, 0)
+        compact = true
+    else
+        anchorBelow(panel, s, ns.layout.GAP_BEFORE_SLIDER)
+    end
     s:SetWidth(220)
     s:SetMinMaxValues(min, max)
     s:SetValueStep(step)
@@ -276,7 +286,23 @@ local function addSlider(panel, key, label, min, max, step, tooltip, formatFn)
         valueText:SetText(formatFn(v))
     end)
     if tooltip then
-        addInlineHelp(panel, tooltip, SLIDER_HELP_INDENT, ns.layout.HELP_GAP_SLIDER)
+        if compact then
+            -- Compact help: anchored under the slider itself, constrained to roughly the
+            -- slider's width so two side-by-side sliders' helps don't overlap.
+            local f = panel:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
+            f:SetPoint("TOPLEFT", s, "BOTTOMLEFT", 0, -ns.layout.HELP_GAP_SLIDER)
+            f:SetWidth(s:GetWidth() + 40)
+            f:SetJustifyH("LEFT")
+            f:SetJustifyV("TOP")
+            f:SetText(tooltip)
+            -- Only advance panel.lastAnchor on the first (non-sibling) slider so the next
+            -- widget below anchors past this row. The sibling shares the row vertically.
+            if not siblingOf then
+                panel.lastAnchor = f
+            end
+        else
+            addInlineHelp(panel, tooltip, SLIDER_HELP_INDENT, ns.layout.HELP_GAP_SLIDER)
+        end
     end
     return s
 end
@@ -588,7 +614,8 @@ local function buildDisplayPanel()
     local panel = newPanel(L.OPT_HDR_SIZE)
     addTitle(panel, L.OPT_HDR_SIZE)
 
-    addSlider(panel, "rowSize", L.OPT_ROWSIZE_NAME, 14, 30, 1, L.OPT_ROWSIZE_DESC)
+    local rowSizeSlider = addSlider(panel, "rowSize", L.OPT_ROWSIZE_NAME, 14, 30, 1, L.OPT_ROWSIZE_DESC, nil, nil, true)
+    addSlider(panel, "barFontSize", L.OPT_BARFONTSIZE_NAME, 6, 16, 1, L.OPT_BARFONTSIZE_DESC, nil, rowSizeSlider)
     addSlider(panel, "itemIconSize", L.OPT_ICONSIZE_NAME, 20, 40, 1, L.OPT_ICONSIZE_DESC)
 
     -- rightAlign is stored as a bool; expose as a two-value dropdown to match the existing UX.

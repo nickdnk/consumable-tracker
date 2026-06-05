@@ -5,6 +5,9 @@ local L = ns.L
 ---@type ConsumableTrackerUtils
 local utils = ns.utils
 
+---@type ConsumableTrackerAddon
+local ConsumableTrackerAddon = ConsumableTrackerAddon
+
 ---@class MainConfigPanel : Frame
 ---@field undoEditBox UndoEditBox
 ---@field saveButton Button
@@ -13,8 +16,8 @@ local utils = ns.utils
 ---@type MainConfigPanel?
 local mainConfigPanel
 
---- @type BuffConfig[]?,ResolvedRow[]?, FunctionContainer?, FunctionContainer?, boolean
-local configurationToSave, rowsToLoad, retryTimer, debounceTimer, isWaiting = nil, nil, nil, nil, false
+--- @type BuffConfig[]?, FunctionContainer?, FunctionContainer?, boolean
+local configurationToSave, retryTimer, debounceTimer, isWaiting = nil, nil, nil, false
 
 local function shouldEnableSaveButton()
     if mainConfigPanel and mainConfigPanel.saveButton then
@@ -25,12 +28,11 @@ end
 ---@param inputObject BuffConfig[]
 ---@param ignoreItemError boolean
 local function checkConfiguration(inputObject, ignoreItemError)
-    local result, rows, configErrorDescription = ns.Validator.Validate(ignoreItemError, inputObject)
+    local result, _, configErrorDescription = ns.Validator.Validate(ignoreItemError, inputObject)
     ---@cast mainConfigPanel MainConfigPanel -- non-nil this
     local fontString = mainConfigPanel.resultText
     if result ~= 0 then
         configurationToSave = nil
-        rowsToLoad = nil
         if result == 1 and ignoreItemError then
             fontString:SetTextColor(
                 utils.ActiveBarWarningColor.r,
@@ -53,7 +55,6 @@ local function checkConfiguration(inputObject, ignoreItemError)
         fontString:SetTextColor(0, 1, 0)
         fontString:SetText(string.format(#inputObject == 1 and L.CFG_VALID_ONE or L.CFG_VALID_MANY, #inputObject))
         configurationToSave = inputObject
-        rowsToLoad = rows
     end
     shouldEnableSaveButton()
 end
@@ -69,11 +70,8 @@ local function closeSettings(save)
     end
 
     ns.settingsClosedAt = GetTime()
-    if save then
-        if configurationToSave then
-            ns.setTrackedBuffs(configurationToSave)
-        end
-        ConsumableTrackerAddon:LoadConfiguration(rowsToLoad)
+    if save and configurationToSave then
+        ConsumableTrackerAddon:SaveProfileBuffs(configurationToSave)
     end
 
     if retryTimer then
@@ -88,7 +86,7 @@ local function closeSettings(save)
     mainConfigPanel.undoEditBox:KillTimer()
     mainConfigPanel:Hide()
 
-    rowsToLoad, configurationToSave, isWaiting = nil, nil, false
+    configurationToSave, isWaiting = nil, false
 end
 
 ---@return boolean
@@ -173,7 +171,7 @@ function ConsumableTrackerAddon:OpenSettings()
             mainConfigPanel,
             topAnchor,
             mainConfigPanel,
-            utils.PrettyPrintTable(ns.getTrackedBuffs() or {})
+            utils.PrettyPrintTable(ConsumableTrackerAddon:GetActiveProfile().buffs or {})
         )
         ns.applySkin(scrollContainer, { "HandleEditBox", "HandleFrame" })
         mainConfigPanel.undoEditBox = scrollContainer
@@ -241,14 +239,14 @@ function ConsumableTrackerAddon:OpenSettings()
     -- Per-open: reset editbox content to the latest tracked buffs, clear undo history, kick
     -- off validation, and show the panel.
     isWaiting = false
-    configurationToSave, rowsToLoad = nil, nil
+    configurationToSave = nil
     if mainConfigPanel.resultText then
         mainConfigPanel.resultText:SetText("")
     end
     if mainConfigPanel.saveButton then
         mainConfigPanel.saveButton:SetEnabled(false)
     end
-    local newText = utils.PrettyPrintTable(ns.getTrackedBuffs() or {})
+    local newText = utils.PrettyPrintTable(ConsumableTrackerAddon:GetActiveProfile().buffs or {})
     mainConfigPanel.undoEditBox.ResetForReuse(newText)
     if checkConfigCallback then
         checkConfigCallback(newText)

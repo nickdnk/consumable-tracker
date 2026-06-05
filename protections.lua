@@ -1,5 +1,8 @@
 local _, ns = ...
 
+---@type ConsumableTrackerAddon
+local ConsumableTrackerAddon = ConsumableTrackerAddon
+
 ---@class ProtectionPotion : ProtectionPotionLike
 ---@field school 'Fire'|'Shadow'|'Arcane'|'Frost'|'Nature'|'Holy'|'All'
 

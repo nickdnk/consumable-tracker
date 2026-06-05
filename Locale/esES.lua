@@ -200,6 +200,8 @@ L.OPT_ROWSIZE_NAME = "Tamaño de filas"
 L.OPT_ROWSIZE_DESC = "El tamaño de los iconos y la altura de las barras de duración de los buffos."
 L.OPT_ICONSIZE_NAME = "Tamaño de icono de objeto"
 L.OPT_ICONSIZE_DESC = "El tamaño de los iconos de objeto clicables en el menú desplegable."
+L.OPT_BARFONTSIZE_NAME = "Tamaño de fuente"
+L.OPT_BARFONTSIZE_DESC = "Tamaño de fuente para el texto de la ventana principal."
 L.OPT_ICONANCHOR_NAME = "Anclaje de iconos"
 L.OPT_ICONANCHOR_DESC =
     "Indica si anclar los iconos y el menú desplegable a la izquierda o a la derecha de las barras de duración de los buffos."

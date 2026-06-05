@@ -1680,7 +1680,7 @@ end
 -- Bump `version` here when adding a step to ns.MigrateProfileConfig.
 ---@type ConsumableTrackerConfiguration
 ns.CONFIG_DEFAULTS = {
-    version = 11,
+    version = 12,
     alarmSound = "Interface\\AddOns\\ConsumableTracker\\sounds\\alarm_bell.ogg",
     playWarningAudio = true,
     alarmChannel = "SFX",
@@ -1696,6 +1696,7 @@ ns.CONFIG_DEFAULTS = {
     initialProtectionValue = "avg",
     protectionPortionWarning = 40,
     itemIconSize = 30,
+    barFontSize = 8,
     onlyShowMissingOrWarning = false,
     mainVisibility = "always",
     lockTracker = false,

@@ -38,8 +38,8 @@ local utils = ns.utils
 ---@field ResetProfile fun(self: AceDBObject, noChildren?: boolean, noCallbacks?: boolean)
 ---@field RegisterCallback fun(target: any, event: string, method: string|function)
 
--- The active profile entry. Falls back to the first profile if `active` doesn't match one (init +
--- migration guarantee ≥1 profile, so this is non-nil in practice).
+-- The active profile entry. Falls back to the first profile if `active` doesn't match one
+-- (EnsureProfileShape + migration guarantee ≥1 profile, so this is non-nil in practice).
 ---@return CTProfileEntry
 local function getActiveProfile()
     local p = ConsumableTrackerAddon.db.profile
@@ -67,21 +67,91 @@ local function setTrackedBuffs(buffs)
     getActiveProfile().buffs = buffs
 end
 
--- Exposed for settings.lua (the advanced editor reads/writes the active profile's buff list) and
--- manageProfiles.lua (status bar shows the active profile's name).
-ns.getTrackedBuffs = getTrackedBuffs
-ns.setTrackedBuffs = setTrackedBuffs
-ns.getActiveProfile = getActiveProfile
-
 ---@class ConsumableTrackerAddon : AceAddon-3.0,AceEvent-3.0,AceConsole-3.0,AceComm-3.0,AceSerializer-3.0
 ---@field addonState ConsumableTrackerState
 ---@field protectionPots table<integer, ProtectionPotion>
 ---@field frames UIElements
 ---@field db AceDBObject
----@field Serialize fun(self:ConsumableTrackerAddon, ...:any):string
----@field Deserialize fun(self:ConsumableTrackerAddon, str:string):boolean, any
+-- AceEvent-3.0
+---@field RegisterEvent fun(self:ConsumableTrackerAddon, event:string, method?:string|function, ...:any)
+---@field UnregisterEvent fun(self:ConsumableTrackerAddon, event:string)
+---@field UnregisterAllEvents fun(self:ConsumableTrackerAddon)
+---@field SendMessage fun(self:ConsumableTrackerAddon, message:string, ...:any)
+---@field RegisterMessage fun(self:ConsumableTrackerAddon, message:string, method?:string|function, ...:any)
+---@field UnregisterMessage fun(self:ConsumableTrackerAddon, message:string)
+-- AceConsole-3.0
+---@field Print fun(self:ConsumableTrackerAddon, ...:any)
+---@field Printf fun(self:ConsumableTrackerAddon, fmt:string, ...:any)
+---@field RegisterChatCommand fun(self:ConsumableTrackerAddon, command:string, method:string|function, persist?:boolean)
+---@field UnregisterChatCommand fun(self:ConsumableTrackerAddon, command:string)
+-- AceComm-3.0
 ---@field SendCommMessage fun(self:ConsumableTrackerAddon, prefix:string, text:string, distribution:string, target:string?, prio:string?, callback:function?, callbackArg:any?)
 ---@field RegisterComm fun(self:ConsumableTrackerAddon, prefix:string, method:string|function?)
+-- AceSerializer-3.0
+---@field Serialize fun(self:ConsumableTrackerAddon, ...:any):string
+---@field Deserialize fun(self:ConsumableTrackerAddon, str:string):boolean, any
+-- Public CT profile API (mutates / reads the active CT profile)
+---@field GetActiveProfile fun(self:ConsumableTrackerAddon):CTProfileEntry
+---@field SaveProfileBuffs fun(self:ConsumableTrackerAddon, buffs:BuffConfig[])
+---@field SetActiveConfig fun(self:ConsumableTrackerAddon, id:integer)
+---@field CreateConfig fun(self:ConsumableTrackerAddon, name:string, seed:ProfileSeed)
+---@field RenameConfig fun(self:ConsumableTrackerAddon, id:integer, newName:string)
+---@field DeleteConfig fun(self:ConsumableTrackerAddon, id:integer)
+---@field MoveConfig fun(self:ConsumableTrackerAddon, id:integer, delta:integer)
+---@field AssignSpecProfile fun(self:ConsumableTrackerAddon, spec:integer, configId:integer?)
+---@field EnsureProfileShape fun(self:ConsumableTrackerAddon)
+---@field BuildDefaultConfig fun(self:ConsumableTrackerAddon):BuffConfig[]
+-- Bar / row mutation API (operates on the active CT profile's buff list)
+---@field AddRowFromCursor fun(self:ConsumableTrackerAddon)
+---@field AddEnchantFromCursor fun(self:ConsumableTrackerAddon, slot:WeaponSlot)
+---@field AddCursorToRow fun(self:ConsumableTrackerAddon, rowIndex:integer)
+---@field AddIdToRow fun(self:ConsumableTrackerAddon, rowIndex:integer, key:string, id:integer, label:string?)
+---@field RemoveTrackedEntry fun(self:ConsumableTrackerAddon, rowIndex:integer, id:integer)
+---@field RemoveTrackedRow fun(self:ConsumableTrackerAddon, rowIndex:integer)
+---@field MoveRow fun(self:ConsumableTrackerAddon, src:integer, dst:integer)
+---@field ToggleRowHidden fun(self:ConsumableTrackerAddon, rowIndex:integer)
+-- Profile sharing (AceComm payloads)
+---@field ImportSharedProfile fun(self:ConsumableTrackerAddon, importName:string, buffs:BuffConfig[])
+---@field ShareProfileToChat fun(self:ConsumableTrackerAddon, entry:CTProfileEntry)
+-- UI surfaces (modal / panel toggles)
+---@field ShowRowEditDialog fun(self:ConsumableTrackerAddon, rowIndex:integer)
+---@field CloseRowEditDialog fun(self:ConsumableTrackerAddon)
+---@field OpenSettings fun(self:ConsumableTrackerAddon)
+---@field OpenBlizzardSettings fun(self:ConsumableTrackerAddon)
+---@field CloseConfigForCombat fun(self:ConsumableTrackerAddon)
+---@field IsConfigOpen fun(self:ConsumableTrackerAddon):boolean
+---@field IsEditModeActive fun(self:ConsumableTrackerAddon):boolean
+---@field ToggleEditMode fun(self:ConsumableTrackerAddon)
+---@field ToggleCollapse fun(self:ConsumableTrackerAddon)
+-- Cross-AceDB-profile lifecycle
+---@field ReloadActiveProfile fun(self:ConsumableTrackerAddon)
+---@field OnProfileListChanged fun(self:ConsumableTrackerAddon)
+-- State + updates
+---@field updateState fun(self:ConsumableTrackerAddon, row:integer, state:StateUpdate)
+---@field refreshEditMode fun()
+---@field refreshProfileLabel fun()
+-- Lifecycle (Ace + slash)
+---@field OnInitialize fun(self:ConsumableTrackerAddon)
+---@field OnEnable fun(self:ConsumableTrackerAddon)
+---@field SlashCommand fun(self:ConsumableTrackerAddon, msg:string)
+---@field PrintHelp fun(self:ConsumableTrackerAddon)
+-- Event handlers (Ace event dispatch)
+---@field PLAYER_ENTERING_WORLD fun(self:ConsumableTrackerAddon)
+---@field PLAYER_REGEN_DISABLED fun(self:ConsumableTrackerAddon)
+---@field PLAYER_REGEN_ENABLED fun(self:ConsumableTrackerAddon)
+---@field BAG_UPDATE_DELAYED fun(self:ConsumableTrackerAddon)
+---@field BAG_UPDATE_COOLDOWN fun(self:ConsumableTrackerAddon)
+---@field GROUP_ROSTER_UPDATE fun(self:ConsumableTrackerAddon)
+---@field PLAYER_EQUIPMENT_CHANGED fun(self:ConsumableTrackerAddon, _:string, slot:integer, hasCurrent:boolean)
+---@field UNIT_AURA fun(self:ConsumableTrackerAddon, _:string, target:string, data:any)
+---@field ACTIVE_TALENT_GROUP_CHANGED fun(self:ConsumableTrackerAddon)
+---@field COMBAT_LOG_EVENT_UNFILTERED fun(self:ConsumableTrackerAddon)
+---@field OnCursorChanged fun(self:ConsumableTrackerAddon)
+-- Protections (defined in protections.lua)
+---@field getAverageForProtection fun(self:ConsumableTrackerAddon, protectionPot:any):integer
+---@field ResolveProtectionFromPotion fun(self:ConsumableTrackerAddon, protectionPotion:any):integer, integer
+
+---@type ConsumableTrackerAddon
 ConsumableTrackerAddon = LibStub("AceAddon-3.0"):NewAddon(
     "ConsumableTracker",
     "AceEvent-3.0",
@@ -91,7 +161,19 @@ ConsumableTrackerAddon = LibStub("AceAddon-3.0"):NewAddon(
 )
 
 local spacing = 1 -- space between rows
-local durationWidth = 32 -- minimum width of the container holding the time remaining text
+-- Container width for the bar's time-remaining text. Measured against a sample timer
+-- string at the configured font size so the container always fits its widest payload.
+-- Reference is "00:00:00" so hour-scale formats (h:mm:ss) fit without truncation.
+local durationMeasureFS
+local function getDurationWidth()
+    if not durationMeasureFS then
+        durationMeasureFS = UIParent:CreateFontString(nil, "BACKGROUND")
+        durationMeasureFS:Hide()
+    end
+    durationMeasureFS:SetFont(utils.NotoSans, ConsumableTrackerAddon.db.profile.config.barFontSize)
+    durationMeasureFS:SetText("00:00:00")
+    return math.ceil(durationMeasureFS:GetStringWidth()) + 2
+end
 
 --- This keeps track of the current state of the loaded configuration.
 ---@class ConsumableTrackerState
@@ -107,7 +189,6 @@ local durationWidth = 32 -- minimum width of the container holding the time rema
 ---@field enchantIdIdToResolvedBuff table<16|17, table<integer, ResolvedBuff>>
 ---@field resolvedConfiguration ResolvedRow[]
 ---@field requiresFrameUpdates boolean
----@field requiresVisibilityUpdate boolean
 ---@field groupType 'solo'|'party'|'raid'
 ---@field windowDragActive boolean? @true while a drag/resize is in progress; nil otherwise
 
@@ -124,7 +205,7 @@ end
 ---@type BuffBarWrapper[]
 local rowPool = {}
 
-function ConsumableTrackerAddon:resetState()
+local function resetState()
     if ConsumableTrackerAddon.addonState then
         local s = ConsumableTrackerAddon.addonState
         -- Stop per-bar tickers + pulse animation but keep the frames alive in the pool.
@@ -170,7 +251,6 @@ function ConsumableTrackerAddon:resetState()
         lastSoundPlayed = 0,
         initAfterCombatEnds = false,
         requiresFrameUpdates = false,
-        requiresVisibilityUpdate = false,
         auraInstances = {},
         bars = rowPool,
         spellIdToResolvedBuff = {},
@@ -241,6 +321,7 @@ end
 ---@field protectionPotionMode 'auto'|'amount'|'both'
 ---@field protectionPortionWarning number
 ---@field itemIconSize integer
+---@field barFontSize integer
 ---@field onlyShowMissingOrWarning boolean
 ---@field mainVisibility 'always'|'raid_party'|'raid'
 ---@field lockTracker boolean
@@ -424,7 +505,6 @@ local function determineVisibility()
     elseif not ConsumableTrackerAddon.frames.mainConsumablesContainer:IsShown() and visible then
         ConsumableTrackerAddon.frames.mainConsumablesContainer:Show()
     end
-    ConsumableTrackerAddon.addonState.requiresVisibilityUpdate = false
 end
 
 ---@param wrapper BuffBarWrapper
@@ -880,7 +960,7 @@ local function createBar(index)
     wrapper.textFrame = textFrame
 
     wrapper.bar.text = textFrame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    wrapper.bar.text:SetFont(utils.NotoSans, 8)
+    wrapper.bar.text:SetFont(utils.NotoSans, ConsumableTrackerAddon.db.profile.config.barFontSize)
     wrapper.bar.text:SetPoint("LEFT", textFrame, "LEFT", 4, 0)
     wrapper.bar.text:SetPoint("RIGHT", textFrame, "RIGHT", 0, 0)
     wrapper.bar.text:SetWordWrap(false)
@@ -900,12 +980,12 @@ local function createBar(index)
 
     -- duration frame is used to cover the title when collapsing the columns
     local durationFrame = CreateFrame("Frame", nil, wrapper.bar)
-    durationFrame:SetSize(durationWidth, ConsumableTrackerAddon.db.profile.config.rowSize)
+    durationFrame:SetSize(getDurationWidth(), ConsumableTrackerAddon.db.profile.config.rowSize)
     durationFrame:SetPoint("RIGHT", wrapper.bar, "RIGHT", -6, 0)
     wrapper.durationFrame = durationFrame
 
     wrapper.bar.durationText = durationFrame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    wrapper.bar.durationText:SetFont(utils.NotoSans, 8)
+    wrapper.bar.durationText:SetFont(utils.NotoSans, ConsumableTrackerAddon.db.profile.config.barFontSize)
     wrapper.bar.durationText:SetPoint("RIGHT", 0, 0)
     wrapper.bar.durationText:SetJustifyH("RIGHT")
     wrapper.bar.durationText:SetTextColor(1, 1, 1, 1)
@@ -918,7 +998,10 @@ local function createBar(index)
     wrapper.absorbBar:SetValue(0)
     wrapper.absorbBar:SetStatusBarColor(157 / 255, 77 / 255, 225 / 255, 1)
     wrapper.absorbBar.durationText = wrapper.absorbBar:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    wrapper.absorbBar.durationText:SetFont(utils.NotoSans, 6)
+    wrapper.absorbBar.durationText:SetFont(
+        utils.NotoSans,
+        math.max(6, ConsumableTrackerAddon.db.profile.config.barFontSize - 2)
+    )
     wrapper.absorbBar.durationText:SetPoint("RIGHT", -6, 0)
     wrapper.absorbBar.durationText:SetJustifyH("RIGHT")
     wrapper.absorbBar.durationText:SetTextColor(1, 1, 1, 1)
@@ -1205,7 +1288,7 @@ end
 ---Apply per-load row state to a pooled wrapper. Rebuilds buttons, re-anchors when
 ---rightAlign flipped, re-emits the hoverFrame secure snippets when barCount changed,
 ---and updates the visibility toggle's slash + tooltip state. Assumed to run out of
----combat (LoadConfiguration defers via init when in lockdown).
+---combat (the bar rebuild defers when in lockdown).
 ---@param wrapper BuffBarWrapper
 ---@param resolvedRow ResolvedRow
 ---@param barCount integer
@@ -1222,7 +1305,11 @@ local function updateBar(wrapper, resolvedRow, barCount, rightAlign)
     wrapper.bar.texture:SetSize(rowSize - (spacing / 2), rowSize - (spacing / 2))
     wrapper.selectionToggle:SetSize(rowSize - 1, rowSize - 1)
     wrapper.textFrame:SetHeight(rowSize)
-    wrapper.durationFrame:SetSize(durationWidth, rowSize)
+    wrapper.durationFrame:SetSize(getDurationWidth(), rowSize)
+    local barFontSize = ConsumableTrackerAddon.db.profile.config.barFontSize
+    wrapper.bar.text:SetFont(utils.NotoSans, barFontSize)
+    wrapper.bar.durationText:SetFont(utils.NotoSans, barFontSize)
+    wrapper.absorbBar.durationText:SetFont(utils.NotoSans, math.max(6, barFontSize - 2))
 
     local k = applyBarButtons(wrapper, resolvedRow)
 
@@ -1265,7 +1352,7 @@ local function updateBar(wrapper, resolvedRow, barCount, rightAlign)
 end
 
 local function setBuffContainerSize()
-    local minWidth = durationWidth + 1 + ConsumableTrackerAddon.db.profile.config.rowSize
+    local minWidth = getDurationWidth() + 1 + ConsumableTrackerAddon.db.profile.config.rowSize
     local frames = ConsumableTrackerAddon.frames
     frames.mainConsumablesContainer:SetResizeBounds(minWidth, 100, 400, UIParent:GetHeight())
     if frames.mainConsumablesContainer:GetWidth() < minWidth then
@@ -1830,7 +1917,6 @@ local function refreshProfileLabel()
         btn.text:SetText(getActiveProfile().name)
     end
 end
-ConsumableTrackerAddon.refreshProfileLabel = refreshProfileLabel
 
 local function startProfileLabelTicker()
     if profileLabelTicker then
@@ -1981,7 +2067,7 @@ local function buildMainContainers()
     local profileText = profileLabel:CreateFontString(nil, "OVERLAY")
     profileText:SetPoint("LEFT", 0, 0)
     profileText:SetPoint("RIGHT", 0, 0)
-    profileText:SetFont(utils.NotoSans, 8)
+    profileText:SetFont(utils.NotoSans, ConsumableTrackerAddon.db.profile.config.barFontSize)
     profileText:SetTextColor(0.6, 0.8, 1)
     profileText:SetJustifyH("LEFT")
     profileText:SetWordWrap(false)
@@ -3087,118 +3173,25 @@ local function stopEnchantPoller()
     end
 end
 
----Assumes the input has been validated.
----Pass nil to reload the current config.
----@param configuration ResolvedRow[]?
-function ConsumableTrackerAddon:LoadConfiguration(configuration)
-    if not configuration and #ConsumableTrackerAddon.addonState.resolvedConfiguration == 0 then
-        return
-    end
-
-    local existingConfig = ConsumableTrackerAddon.addonState.resolvedConfiguration
-    ConsumableTrackerAddon:resetState() -- resets state, so we retain existing config above first, if we want to reuse it.
-    local state = ConsumableTrackerAddon.addonState
-
-    state.resolvedConfiguration = configuration or existingConfig
-    local rowCount = #state.resolvedConfiguration
-    for row, rowData in ipairs(state.resolvedConfiguration) do
-        local wrapper = rowPool[row]
-        if not wrapper then
-            wrapper = createBar(row)
-            rowPool[row] = wrapper
-        end
-        updateBar(wrapper, rowData, rowCount, ConsumableTrackerAddon.db.profile.config.rightAlign)
-        wrapper:Show()
-        -- state.bars aliases rowPool, but keep the assignment explicit for clarity.
-        state.bars[row] = wrapper
-        for _, v in ipairs(rowData.buffs) do
-            if rowData.enchantSlot then
-                state.enchantIdIdToResolvedBuff[rowData.enchantSlot][v.enchant.id] = v
-            elseif v.spell then
-                state.spellIdToResolvedBuff[v.spell.spellID] = v
-            end
-        end
-    end
-
-    -- Hide any leftover pool slots from larger previous loads. Wipe their buttons lookup
-    -- so iteration code (cooldown polling, edit-mode blocker toggling) doesn't operate on
-    -- stale buttons that belonged to a different row at a previous load.
-    for i = rowCount + 1, #rowPool do
-        local orphan = rowPool[i]
-        orphan:Hide()
-        for k in pairs(orphan.itemContainer.buttons) do
-            orphan.itemContainer.buttons[k] = nil
-        end
-    end
-
-    -- set all the frame references so each bar knows how to access others, limited to the
-    -- live rows (pool slots beyond rowCount stay hidden and don't need cross-refs).
-    -- This is used to hide item containers of other rows when hovering a row.
-    for i = 1, rowCount do
-        local parentBar = rowPool[i]
-        for j = 1, rowCount do
-            local barToMap = rowPool[j]
-            parentBar.hoverFrame:SetFrameRef("row_" .. barToMap.index, barToMap.itemContainer)
-        end
-    end
-
-    -- make sure we never try anything before successful load.
-    state.didLoad = true
-
-    countItems() -- also checks enchants
-    checkBuffs()
-    checkItemCooldowns()
-
-    -- Sets the height of the parent frame to match the number of rows loaded, as well as shows/hides rows
-    -- Do this after count/check as we'll know which rows to hide.
-    setBuffContainerSize()
-
-    -- Re-apply edit-mode visibility to the freshly built rows (edit mode persists across reloads).
-    ConsumableTrackerAddon.refreshEditMode()
-end
+-- Bar-rebuild API:
+--
+--   reloadActiveConfig (private) — validate the active profile's buffs, defer in combat,
+--                                  retry on transient item-cache misses, rebuild bars on
+--                                  success + refresh label/edit/options + determineVisibility.
+--                                  In-file callers use this directly.
+--   SaveProfileBuffs(buffs)      — public: write a new buff list to the active profile and
+--                                  trigger a reload. Used by external surfaces (advanced
+--                                  editor) that hand back a fresh BuffConfig list.
+--   ReloadActiveProfile          — EnsureProfileShape + MigrateProfileConfig + bar reload
+--                                  + container re-anchor. Call when the AceDB profile
+--                                  changes (cross-character copy, AceDBOptions switch).
 
 local MAX_INIT_RETRIES = 3
 
----@param ignoreItemError boolean
----@param retriesLeft integer? defaults to MAX_INIT_RETRIES on the first call
----@return LoadResult
----@return string? errorDescription
-local function init(ignoreItemError, retriesLeft)
-    retriesLeft = retriesLeft or MAX_INIT_RETRIES
-    local loadResult, configuration, errorDescription = ns.Validator.Validate(ignoreItemError, getTrackedBuffs())
-
-    if InCombatLockdown() then
-        ConsumableTrackerAddon.addonState.initAfterCombatEnds = true
-        return loadResult, errorDescription
-    end
-
-    if loadResult ~= 0 then
-        -- Item lookups need server round-trips. Retry a few times with leniency
-        -- so missing items in the client cache can catch up. After retries are
-        -- exhausted, fall through to the strict error print below.
-        if loadResult == 1 and retriesLeft > 0 then
-            if ConsumableTrackerAddon.addonState.retryLoadTimer then
-                ConsumableTrackerAddon.addonState.retryLoadTimer:Cancel()
-            end
-            ConsumableTrackerAddon.addonState.retryLoadTimer = C_Timer.NewTimer(1, function()
-                ConsumableTrackerAddon.addonState.retryLoadTimer = nil
-                init(true, retriesLeft - 1)
-            end)
-            return loadResult, errorDescription
-        end
-        ConsumableTrackerAddon:Print(errorDescription)
-    else
-        ConsumableTrackerAddon:LoadConfiguration(configuration)
-    end
-    determineVisibility()
-    return loadResult, errorDescription
-end
-
-local function initConfig()
-    --- Delegate the per-version migration steps to ns.MigrateProfileConfig.
-    --- so the tests can drive it by setting those globals before calling.
-    ns.MigrateProfileConfig(ConsumableTrackerAddon.db.profile.config, ns.CONFIG_DEFAULTS.version)
-end
+-- Forward decl so call sites earlier in the file (event handlers, drop commits, etc.)
+-- can reference the bar reload helper that's only defined further down.
+---@type fun(retriesLeft: integer?)
+local reloadActiveConfig
 
 function ConsumableTrackerAddon:PLAYER_ENTERING_WORLD()
     if ConsumableTrackerAddon.addonState.didLoad then
@@ -3217,7 +3210,8 @@ function ConsumableTrackerAddon:PLAYER_ENTERING_WORLD()
 
     -- Debounce loading in case we get a lot of these at the same time.
     ConsumableTrackerAddon.addonState.loadTimer = C_Timer.NewTimer(0.5, function()
-        init(true)
+        ConsumableTrackerAddon.addonState.loadTimer = nil
+        reloadActiveConfig()
     end)
 end
 
@@ -3263,7 +3257,7 @@ function ConsumableTrackerAddon:PLAYER_REGEN_ENABLED()
         C_Timer.After(0, function()
             if not InCombatLockdown() and ConsumableTrackerAddon.addonState.initAfterCombatEnds then
                 ConsumableTrackerAddon.addonState.initAfterCombatEnds = false
-                init(true)
+                reloadActiveConfig()
             end
         end)
         return
@@ -3308,8 +3302,6 @@ function ConsumableTrackerAddon:GROUP_ROSTER_UPDATE()
     ConsumableTrackerAddon.addonState.groupType = groupType
     if not InCombatLockdown() then
         determineVisibility()
-    else
-        ConsumableTrackerAddon.addonState.requiresVisibilityUpdate = true
     end
 end
 
@@ -3437,7 +3429,8 @@ end
 -- the rebuilt toggle reflects the new state.
 ---@param rowIndex integer
 function ConsumableTrackerAddon:ToggleRowHidden(rowIndex)
-    -- No combat guard needed: edit mode only (auto-exits on combat) and init() defers anyway.
+    -- No combat guard needed: edit-mode-only path (auto-exits on combat) and the bar
+    -- rebuild defers in combat anyway.
     local rowConfig = getTrackedBuffs()[rowIndex]
     if not rowConfig then
         return
@@ -3453,7 +3446,7 @@ function ConsumableTrackerAddon:ToggleRowHidden(rowIndex)
     if dialog and dialog.activeRow == rowConfig then
         dialog.hideBox:SetChecked(rowConfig.hidden == true)
     end
-    init(true)
+    reloadActiveConfig()
 end
 
 -- Tear the row-edit modal down: hide it, detach from UIParent, and drop the singleton ref so
@@ -4169,7 +4162,7 @@ function ConsumableTrackerAddon:ShowRowEditDialog(rowIndex)
                     end
                 end
                 if src and swapCells(src, self.iconInfo) then
-                    init(true)
+                    reloadActiveConfig()
                     rebuildIconGrid()
                 end
             end)
@@ -4608,7 +4601,7 @@ function ConsumableTrackerAddon:ShowRowEditDialog(rowIndex)
         else
             rowConfig.warning = nil
         end
-        init(true)
+        reloadActiveConfig()
     end
     frame.saveBtn:SetText(L.BTN_CLOSE)
     frame.saveBtn:SetScript("OnClick", function()
@@ -4668,13 +4661,13 @@ function ConsumableTrackerAddon:ShowRowEditDialog(rowIndex)
                 frame.ingBox:SetText("")
                 clearPreview()
                 ingResolveState.lastAttempt = nil
-                init(true)
+                reloadActiveConfig()
                 return
             end
             rowConfig.ingredient = item.itemID
             showResolved(item)
             ingResolveState.lastAttempt = nil
-            init(true)
+            reloadActiveConfig()
         end
         local function resolveIngredient()
             local text = frame.ingBox:GetText() or ""
@@ -4684,7 +4677,7 @@ function ConsumableTrackerAddon:ShowRowEditDialog(rowIndex)
                     rowConfig.ingredient = nil
                     clearPreview()
                     ingResolveState.lastAttempt = nil
-                    init(true)
+                    reloadActiveConfig()
                 end
                 return
             end
@@ -4749,9 +4742,9 @@ function ConsumableTrackerAddon:ShowRowEditDialog(rowIndex)
         setWarnEnabled(frame.warnBox:GetChecked())
         commit()
     end)
-    -- Debounce slider commits: dragging fires OnValueChanged per pixel; each commit calls
-    -- init(true) which rebuilds the tracker rows, flashing them. Coalesce updates into a single
-    -- commit ~0.15s after the user stops moving the slider.
+    -- Debounce slider commits: dragging fires OnValueChanged per pixel; each commit triggers
+    -- a full bar rebuild that flashes the rows. Coalesce updates into a single commit ~0.15s
+    -- after the user stops moving the slider.
     local warnCommitTimer
     frame.warnSlider:SetScript("OnValueChanged", function(self, value)
         local rounded = math.floor(value + 0.5)
@@ -4839,7 +4832,7 @@ local function commitDrop(config, placement, rowIndex, label)
         return
     end
     setTrackedBuffs(config)
-    init(true)
+    reloadActiveConfig()
 end
 
 -- Manual-add dialog body. Opens via the drop-zone click. Accepts an item or spell ID,
@@ -5280,7 +5273,8 @@ end
 
 -- Bottom zone: add (or merge) a tracked entry from the cursor's item/spell.
 function ConsumableTrackerAddon:AddRowFromCursor()
-    -- No combat guard needed: edit mode only (auto-exits on combat) and init() defers anyway.
+    -- No combat guard needed: edit-mode-only path (auto-exits on combat) and the bar
+    -- rebuild defers in combat anyway.
     local cursorType = GetCursorInfo()
     if cursorType ~= "item" and cursorType ~= "spell" then
         return
@@ -5310,7 +5304,7 @@ end
 ---@param slot WeaponSlot
 function ConsumableTrackerAddon:AddEnchantFromCursor(slot)
     -- No combat guard needed: the enchant drop zone only shows in edit mode (which auto-exits
-    -- on combat), and commitDrop's init() defers the rebuild until after combat anyway.
+    -- on combat), and commitDrop's bar rebuild defers in combat anyway.
     local cursorType = GetCursorInfo()
     if cursorType ~= "item" and cursorType ~= "spell" then
         return
@@ -5362,7 +5356,7 @@ end
 ---@param rowIndex integer
 function ConsumableTrackerAddon:AddCursorToRow(rowIndex)
     -- No combat guard needed: the per-row drop zone is only shown in edit mode (which auto-exits
-    -- on combat), and commitDrop's init() defers the rebuild until after combat anyway.
+    -- on combat), and commitDrop's bar rebuild defers in combat anyway.
     local cursorType, arg1, _, arg3 = GetCursorInfo()
     if cursorType ~= "item" and cursorType ~= "spell" then
         return
@@ -5388,18 +5382,6 @@ function ConsumableTrackerAddon:AddCursorToRow(rowIndex)
     self:AddIdToRow(rowIndex, key, id, label)
 end
 
--- Commit a config copy after a removal and rebuild bars. Removals always yield a valid
--- (smaller) config, so we skip validation; an emptied config clears all bars.
----@param config BuffConfig[]
-local function commitRemoval(config)
-    setTrackedBuffs(config)
-    if #config == 0 then
-        ConsumableTrackerAddon:LoadConfiguration({})
-    else
-        init(true)
-    end
-end
-
 -- Edit-mode delete button on a fold-out icon: stop tracking that single item/spell.
 ---@param rowIndex integer
 ---@param id integer
@@ -5411,7 +5393,7 @@ function ConsumableTrackerAddon:RemoveTrackedEntry(rowIndex, id)
     end
     local config = getTrackedBuffs()
     ns.Pure.RemoveTrackedId(config, rowIndex, id)
-    commitRemoval(config)
+    ConsumableTrackerAddon:SaveProfileBuffs(config)
 end
 
 -- Shift+right-click on a row's icon: stop tracking that whole row.
@@ -5424,7 +5406,7 @@ function ConsumableTrackerAddon:RemoveTrackedRow(rowIndex)
     end
     local config = getTrackedBuffs()
     ns.Pure.RemoveRow(config, rowIndex)
-    commitRemoval(config)
+    ConsumableTrackerAddon:SaveProfileBuffs(config)
 end
 
 -- Move a row from `src` to `dst` (drag-to-reorder in edit mode). Rows between the two
@@ -5440,7 +5422,7 @@ function ConsumableTrackerAddon:MoveRow(src, dst)
     if not ns.Pure.MoveRow(config, src, dst) then
         return
     end
-    commitRemoval(config) -- same commit path: assign + rebuild (no validation needed)
+    ConsumableTrackerAddon:SaveProfileBuffs(config) -- same commit path: assign + rebuild (no validation needed)
 end
 
 ---@param _ string event name (unused)
@@ -5497,29 +5479,141 @@ local function entryById(id)
     end
 end
 
--- Rebuild the UI for the active config + refresh chrome. Secure-frame rebuild is deferred in combat.
-function ConsumableTrackerAddon:ReloadActiveConfig()
+-- Rebuild bars from an already-validated configuration. No Validator pass — caller owns
+-- correctness. Shared between reloadActiveConfig (post-validate path) and applySettings
+-- (replays cached resolvedConfiguration so slider drags skip the validate + retry latency).
+---@param configuration ResolvedRow[]
+local function applyConfig(configuration)
+    resetState() -- clears state.bars + cancels timers; bars rebuilt below.
+    local state = ConsumableTrackerAddon.addonState
+    state.resolvedConfiguration = configuration
+    local rowCount = #configuration
+    for row, rowData in ipairs(configuration) do
+        local wrapper = rowPool[row]
+        if not wrapper then
+            wrapper = createBar(row)
+            rowPool[row] = wrapper
+        end
+        updateBar(wrapper, rowData, rowCount, ConsumableTrackerAddon.db.profile.config.rightAlign)
+        wrapper:Show()
+        -- state.bars aliases rowPool, but keep the assignment explicit for clarity.
+        state.bars[row] = wrapper
+        for _, v in ipairs(rowData.buffs) do
+            if rowData.enchantSlot then
+                state.enchantIdIdToResolvedBuff[rowData.enchantSlot][v.enchant.id] = v
+            elseif v.spell then
+                state.spellIdToResolvedBuff[v.spell.spellID] = v
+            end
+        end
+    end
+
+    -- Hide any leftover pool slots from larger previous loads. Wipe their buttons lookup
+    -- so iteration code (cooldown polling, edit-mode blocker toggling) doesn't operate on
+    -- stale buttons that belonged to a different row at a previous load.
+    for i = rowCount + 1, #rowPool do
+        local orphan = rowPool[i]
+        orphan:Hide()
+        for k in pairs(orphan.itemContainer.buttons) do
+            orphan.itemContainer.buttons[k] = nil
+        end
+    end
+
+    -- Cross-row frame refs: each bar's hoverFrame needs handles to every other row's
+    -- itemContainer so the secure _onenter snippet can close peers' foldouts.
+    for i = 1, rowCount do
+        local parentBar = rowPool[i]
+        for j = 1, rowCount do
+            local barToMap = rowPool[j]
+            parentBar.hoverFrame:SetFrameRef("row_" .. barToMap.index, barToMap.itemContainer)
+        end
+    end
+
+    state.didLoad = true
+
+    countItems() -- also checks enchants
+    checkBuffs()
+    checkItemCooldowns()
+
+    -- Sets height + row visibility based on the freshly populated state.
+    setBuffContainerSize()
+
+    -- Re-apply edit-mode visibility to the freshly built rows (persists across reloads).
+    ConsumableTrackerAddon.refreshEditMode()
+
+    -- Label font + text refresh now that bars match.
+    if ConsumableTrackerAddon.frames and ConsumableTrackerAddon.frames.profileLabel then
+        ConsumableTrackerAddon.frames.profileLabel.text:SetFont(
+            utils.NotoSans,
+            ConsumableTrackerAddon.db.profile.config.barFontSize
+        )
+    end
+    refreshProfileLabel()
+end
+
+-- Rebuild the UI for the active config + refresh chrome. Defers in combat, retries transient
+-- item-cache misses, then on success runs the full bar rebuild + label refresh + open-panel
+-- refresh. Always finishes with determineVisibility.
+---@param retriesLeft integer? defaults to MAX_INIT_RETRIES on the first call
+function reloadActiveConfig(retriesLeft)
+    retriesLeft = retriesLeft or MAX_INIT_RETRIES
+
     if InCombatLockdown() then
-        self.addonState.initAfterCombatEnds = true
-    else
-        init(true)
+        ConsumableTrackerAddon.addonState.initAfterCombatEnds = true
+        return
     end
-    if self.frames and self.frames.profileLabel then
-        ConsumableTrackerAddon.refreshProfileLabel()
-    end
-    -- Refresh any open Settings panels (the Profiles sub-category needs to re-render row state
-    -- when the active config changes from a different surface, e.g. the foldout dropdown).
+
+    -- Settings panels (Profiles list, spec bindings, etc.) refresh eagerly so a
+    -- cross-character copy renders the new profile list immediately, even if the bar
+    -- rebuild has to wait on a transient item-cache miss. The header label stays in
+    -- sync with the bars (refreshed inside applyConfig) so name/bars don't desync
+    -- during retry.
     if ns.RefreshOptions then
         ns.RefreshOptions()
     end
+
+    local loadResult, configuration, errorDescription = ns.Validator.Validate(true, getTrackedBuffs())
+    if loadResult ~= 0 then
+        -- Item lookups need server round-trips. Retry a few times with leniency so missing
+        -- items in the client cache can catch up. After retries exhausted, print the error.
+        if loadResult == 1 and retriesLeft > 0 then
+            if ConsumableTrackerAddon.addonState.retryLoadTimer then
+                ConsumableTrackerAddon.addonState.retryLoadTimer:Cancel()
+            end
+            ConsumableTrackerAddon.addonState.retryLoadTimer = C_Timer.NewTimer(1, function()
+                ConsumableTrackerAddon.addonState.retryLoadTimer = nil
+                reloadActiveConfig(retriesLeft - 1)
+            end)
+            return
+        end
+        ConsumableTrackerAddon:Print(errorDescription)
+    else
+        applyConfig(configuration)
+    end
+    determineVisibility()
+end
+
+-- Public commit: stash a fresh buff list into the active CT profile and reload bars.
+-- External surfaces (the advanced JSON editor) call this after the user clicks save.
+---@param buffs BuffConfig[]
+function ConsumableTrackerAddon:SaveProfileBuffs(buffs)
+    setTrackedBuffs(buffs)
+    reloadActiveConfig()
+end
+
+-- Public read: hands out the currently-active CT profile entry. External surfaces use it
+-- to read the buff list or the profile's display name.
+---@return CTProfileEntry
+function ConsumableTrackerAddon:GetActiveProfile()
+    return getActiveProfile()
 end
 
 -- AceDB callback when the (per-character) profile changes / is copied / reset via the AceDBOptions
 -- panel. Ensure the new profile is shaped, then reload its active config.
 function ConsumableTrackerAddon:ReloadActiveProfile()
     self:EnsureProfileShape()
-    self:ReloadActiveConfig()
-    -- Re-anchor the container from config — ReloadActiveConfig doesn't move the frame,
+    ns.MigrateProfileConfig(self.db.profile.config, ns.CONFIG_DEFAULTS.version)
+    reloadActiveConfig()
+    -- Re-anchor the container from config — reloadActiveConfig doesn't move the frame,
     -- so a profile switch with different windowPosition/mainAnchor/width needs this.
     if self.frames and self.frames.mainConsumablesContainer then
         local conf = self.db.profile.config
@@ -5560,7 +5654,7 @@ function ConsumableTrackerAddon:SetActiveConfig(id)
     end
 
     p.active = id
-    self:ReloadActiveConfig()
+    reloadActiveConfig()
     self:Print(string.format(L.MSG_ACTIVE_PROFILE, getActiveProfile().name))
 end
 
@@ -5588,7 +5682,7 @@ function ConsumableTrackerAddon:CreateConfig(name, seed)
     p.nextId = p.nextId + 1
     p.profiles[#p.profiles + 1] = entry
     p.active = entry.id
-    self:ReloadActiveConfig()
+    reloadActiveConfig()
     self:Print(string.format(L.MSG_ACTIVE_PROFILE, name))
 end
 
@@ -5610,8 +5704,10 @@ function ConsumableTrackerAddon:RenameConfig(id, newName)
         end
     end
     target.name = newName
-    if self.frames and self.frames.profileLabel then
-        ConsumableTrackerAddon.refreshProfileLabel()
+    -- Only refresh the header label when the active profile itself was renamed; non-active
+    -- renames don't change what the label displays.
+    if target.id == self.db.profile.active and self.frames and self.frames.profileLabel then
+        refreshProfileLabel()
     end
 end
 
@@ -5635,7 +5731,7 @@ function ConsumableTrackerAddon:DeleteConfig(id)
     end
     if p.active == id then
         p.active = p.profiles[1].id
-        self:ReloadActiveConfig()
+        reloadActiveConfig()
     end
 end
 
@@ -5658,7 +5754,7 @@ end
 -- A profile was deleted from outside our manage dialog (no active-config change here): refresh chrome.
 function ConsumableTrackerAddon:OnProfileListChanged()
     if self.frames and self.frames.profileLabel then
-        ConsumableTrackerAddon.refreshProfileLabel()
+        refreshProfileLabel()
     end
     if ns.RefreshOptions then
         ns.RefreshOptions()
@@ -5675,7 +5771,7 @@ function ConsumableTrackerAddon:OnInitialize()
         ConsumableTrackerAddonProtections = {}
     end
 
-    ConsumableTrackerAddon:resetState()
+    resetState()
 
     -- Profile key "Name - <classID> - Realm". Numeric classID stays locale-stable; the UI
     -- maps it back to a localized name at render time. Passed as defaultProfile so fresh
@@ -5765,8 +5861,10 @@ function ConsumableTrackerAddon:OnInitialize()
     -- Initialize a fresh profile if none exists yet (no OnProfileChanged on load).
     self:EnsureProfileShape()
 
-    -- This loads the config object, it does not create frames, so safe to do in combat and *must* be the first thing we do.
-    initConfig()
+    -- Run pre-frame migration on the loaded profile's config. ReloadActiveProfile covers
+    -- subsequent profile switches; this catches session load (SetProfile above fires before
+    -- callbacks register, so OnProfileChanged → ReloadActiveProfile doesn't fire here).
+    ns.MigrateProfileConfig(self.db.profile.config, ns.CONFIG_DEFAULTS.version)
 
     local LDB = LibStub("LibDataBroker-1.1")
     local LDBIcon = LibStub("LibDBIcon-1.0")
@@ -5825,6 +5923,8 @@ function ConsumableTrackerAddon:OnInitialize()
     ConsumableTrackerAddon.frames.mainConsumablesContainer:SetWidth(conf.windowPosition.width or 190)
     determineVisibility()
 
+    -- Initial label paint so the header isn't blank during the ~0.5s PLAYER_ENTERING_WORLD
+    -- loadTimer delay before the bar reload fires. Bars catch up on that reload.
     refreshProfileLabel()
 end
 
@@ -5860,7 +5960,7 @@ function ConsumableTrackerAddon:OnEnable()
 end
 
 -- The active talent group (spec) changed: switch to the config bound to it, if one is assigned and
--- still exists. SetActiveConfig defers its secure rebuild in combat (see init).
+-- still exists. SetActiveConfig defers its secure rebuild in combat (handled by the bar reload).
 function ConsumableTrackerAddon:ACTIVE_TALENT_GROUP_CHANGED()
     if not ns.specGet then
         return
@@ -5877,7 +5977,10 @@ local function applySettings()
     if InCombatLockdown() then
         return false
     end
-    ConsumableTrackerAddon:LoadConfiguration(nil)
+    -- Replay the cached resolved config instead of re-validating: buffs haven't changed,
+    -- only their rendering inputs (rowSize/fontSize/etc.) and we don't want a transient
+    -- item-cache miss to schedule a retry that delays the visual update by ~1s.
+    applyConfig(ConsumableTrackerAddon.addonState.resolvedConfiguration)
     reanchorMainContainer() -- if top/bottom anchor was changed, we need to store the correct value
     determineVisibility()
     return true
@@ -5906,7 +6009,7 @@ function ConsumableTrackerAddon:SlashCommand(msg)
             -- config surfaces (advanced editor, Bliz options, row-edit modal) first.
             self:CloseConfigForCombat()
             setTrackedBuffs(ConsumableTrackerAddon:BuildDefaultConfig())
-            init(true) -- may return 1 on first run while item cache populates; retry runs in the background
+            reloadActiveConfig() -- may return 1 on first run while item cache populates; retry runs in the background
             local className = UnitClass("player")
             self:Print(string.format(L.MSG_CONFIG_RESET, ns.ColorCurrentPlayerName(className)))
             -- Re-center the window. Keep the user's mainAnchor choice (TOPLEFT vs

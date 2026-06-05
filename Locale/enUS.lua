@@ -431,6 +431,9 @@ L.OPT_ROWSIZE_DESC = "The size of the icons and height of the buff duration bars
 -- Icon-grid icon size slider (size of icons inside the fold-out menu).
 L.OPT_ICONSIZE_NAME = "Item Icon Size"
 L.OPT_ICONSIZE_DESC = "The size of the clickable item icons in the fold-out menu."
+-- Bar font size slider (text + duration on each bar + profile label).
+L.OPT_BARFONTSIZE_NAME = "Font Size"
+L.OPT_BARFONTSIZE_DESC = "Font size for text in the main window."
 -- "Icon Anchor" dropdown: left or right side. Determines which side the row icon sits.
 L.OPT_ICONANCHOR_NAME = "Icon Anchor"
 L.OPT_ICONANCHOR_DESC = "Whether to anchor icons and the foldout-menu to the left or right of the buff duration bars."

@@ -201,6 +201,8 @@ L.OPT_ROWSIZE_NAME = "Taille des lignes"
 L.OPT_ROWSIZE_DESC = "La taille des icônes et la hauteur des barres de durée des buffs."
 L.OPT_ICONSIZE_NAME = "Taille des icônes d'objet"
 L.OPT_ICONSIZE_DESC = "La taille des icônes d'objet cliquables dans le menu déroulant."
+L.OPT_BARFONTSIZE_NAME = "Taille de police"
+L.OPT_BARFONTSIZE_DESC = "Taille de police pour le texte de la fenêtre principale."
 L.OPT_ICONANCHOR_NAME = "Ancrage des icônes"
 L.OPT_ICONANCHOR_DESC =
     "Ancrer les icônes et le menu déroulant à gauche ou à droite des barres de durée des buffs."

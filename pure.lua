@@ -1040,6 +1040,11 @@ function ns.MigrateProfileConfig(profileConfig, targetVersion)
             end
         end
     end
+    if loadedConfigVersion < 12 then
+        if not profileConfig.barFontSize then
+            profileConfig.barFontSize = 8
+        end
+    end
 
     profileConfig.version = targetVersion
     return firstMigration
