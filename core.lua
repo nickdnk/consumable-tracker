@@ -2750,9 +2750,17 @@ showSettingsDropdown = function()
         lock.checked = ConsumableTrackerAddon.db.profile.config.lockTracker == true
         lock.isNotRadio = true
         lock.func = function()
-            ConsumableTrackerAddon.db.profile.config.lockTracker =
-                not ConsumableTrackerAddon.db.profile.config.lockTracker
-            setBuffContainerSize()
+            local locked = not ConsumableTrackerAddon.db.profile.config.lockTracker
+            ConsumableTrackerAddon.db.profile.config.lockTracker = locked
+            -- Direct grabber toggle: avoids setBuffContainerSize's SetPoint chain on
+            -- mainConsumablesContainer, which would trip ADDON_ACTION_BLOCKED in combat
+            -- because the container has secure descendants. The drag-start guards read
+            -- lockTracker at event time, so no further setup is needed.
+            ConsumableTrackerAddon.frames.resizeButton:SetShown(not locked)
+            -- Keep the options panel's lock checkbox in sync if it's open.
+            if ns.RefreshOptions then
+                ns.RefreshOptions()
+            end
         end
         UIDropDownMenu_AddButton(lock, level)
 
