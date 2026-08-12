@@ -5492,6 +5492,10 @@ end
 -- (replays cached resolvedConfiguration so slider drags skip the validate + retry latency).
 ---@param configuration ResolvedRow[]
 local function applyConfig(configuration)
+    -- resetState wipes each bar's belowThreshold, so checkBuffs below re-detects
+    -- already-warned buffs as fresh threshold crossings. Suppress the alert sound/chat
+    -- for this rebuild; the state write still records the crossing so nothing re-fires.
+    ns.settingsClosedAt = GetTime()
     resetState() -- clears state.bars + cancels timers; bars rebuilt below.
     local state = ConsumableTrackerAddon.addonState
     state.resolvedConfiguration = configuration
