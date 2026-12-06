@@ -3014,6 +3014,19 @@ local function setBuffTimer(resolvedBuff, auraData)
     ConsumableTrackerAddon:updateState(resolvedBuff.row, computed.state)
 end
 
+-- False while combat restrictions hide the aura's fields as secret values.
+---@param auraData AuraData
+---@return boolean
+local function isAuraReadable(auraData)
+    local api = ns.api
+    return not (
+        api.IsSecret(auraData.spellId)
+        or api.IsSecret(auraData.auraInstanceID)
+        or api.IsSecret(auraData.expirationTime)
+        or api.IsSecret(auraData.duration)
+    )
+end
+
 ---@param auraIds integer[]
 local function updateBuffsFromAuras(auraIds)
     for _, auraId in pairs(auraIds) do
@@ -3021,7 +3034,7 @@ local function updateBuffsFromAuras(auraIds)
         if ConsumableTrackerAddon.addonState.auraInstances[auraId] then
             local auraData = C_UnitAuras.GetAuraDataByAuraInstanceID("player", auraId)
 
-            if auraData then
+            if auraData and isAuraReadable(auraData) then
                 setBuffTimer(ConsumableTrackerAddon.addonState.spellIdToResolvedBuff[auraData.spellId], auraData)
             end
         end
@@ -3055,7 +3068,10 @@ local function removeBuffsFromAuras(auraIds)
                 -- In all cases, this aura should exist on the player at this point.
                 local replacingAura = C_UnitAuras.GetAuraDataByAuraInstanceID("player", auraInstanceId)
                 if replacingAura then
-                    setBuffTimer(otherBuff, replacingAura)
+                    -- An unreadable aura is still present: keep the row instead of resetting it.
+                    if isAuraReadable(replacingAura) then
+                        setBuffTimer(otherBuff, replacingAura)
+                    end
                     replaced = true
                     break
                 end
@@ -3070,6 +3086,9 @@ end
 ---@param auraData AuraData
 ---@return ResolvedBuff|nil
 local function addBuffFromAuraData(auraData)
+    if not isAuraReadable(auraData) then
+        return nil
+    end
     -- filters to only the buffs we are monitoring
     local buff = ConsumableTrackerAddon.addonState.spellIdToResolvedBuff[auraData.spellId]
     if buff then
@@ -3084,18 +3103,28 @@ end
 
 ---@return nil
 local function checkBuffs()
+    ---@type AuraData[]
+    local auras = {}
+    for i = 1, 40 do
+        local auraData = C_UnitAuras.GetBuffDataByIndex("player", i)
+        if not auraData then
+            break
+        end
+        -- A full rescan with hidden auras would reset rows that are still active; keep the
+        -- current state until the auras are readable again.
+        if not isAuraReadable(auraData) then
+            return
+        end
+        auras[#auras + 1] = auraData
+    end
+
     -- reset aura mappings
     ConsumableTrackerAddon.addonState.auraInstances = {}
 
     ---@type table<integer, boolean>
     local rowsToNotReset = {}
 
-    for i = 1, 40 do
-        local auraData = C_UnitAuras.GetBuffDataByIndex("player", i)
-        if not auraData then
-            break
-        end
-
+    for _, auraData in ipairs(auras) do
         -- returns nil if the aura is not tracked
         local addedBuffData = addBuffFromAuraData(auraData)
         if addedBuffData then
@@ -3118,6 +3147,10 @@ end
 ---@param enable integer?
 ---@param modrate number?
 local function applyCooldown(cd, start, duration, enable, modrate)
+    -- Secret cooldown values can't be compared; keep the current swipe until they're readable.
+    if ns.api.IsSecret(duration) or ns.api.IsSecret(enable) then
+        return
+    end
     if enable and duration > 0 then
         cd:SetCooldown(start, duration, modrate)
     else
@@ -3145,7 +3178,7 @@ local function refreshButtonCooldown(btn)
     if not spell then
         return
     end
-    applyCooldown(btn.cooldown, GetSpellCooldown(spell))
+    applyCooldown(btn.cooldown, ns.api.GetSpellCooldown(spell))
 end
 
 local function checkItemCooldowns()
@@ -3982,10 +4015,10 @@ function ConsumableTrackerAddon:ShowRowEditDialog(rowIndex)
         for _, cell in ipairs(cells) do
             local id = ns.Pure.RowEditCellId(cell)
             if cell.sourceArray == rowConfig.buffs then
-                local name, _, icon = GetSpellInfo(id)
+                local name, _, icon = ns.api.GetSpellInfo(id)
                 cell.icon = icon or ns.icons.UNKNOWN
                 cell.name = name or tostring(id)
-                cell.rank = GetSpellSubtext(id)
+                cell.rank = ns.api.GetSpellSubtext(id)
             elseif cell.sourceArray == rowConfig.enchants then
                 -- Enchant entries hold either enchant-item ids or imbue-spell ids. The
                 -- numeric ranges overlap, so we can't blindly try GetItemInfo first — a
@@ -3994,19 +4027,19 @@ function ConsumableTrackerAddon:ShowRowEditDialog(rowIndex)
                 ---@type string?, string|integer|nil
                 local displayName, icon
                 if ns.mappedEnchantSpells[id] then
-                    local spellName, _, spellIcon = GetSpellInfo(id)
+                    local spellName, _, spellIcon = ns.api.GetSpellInfo(id)
                     displayName, icon = spellName, spellIcon
-                    cell.rank = GetSpellSubtext(id)
+                    cell.rank = ns.api.GetSpellSubtext(id)
                 else
-                    local itemName, _, itemQuality = GetItemInfo(id)
-                    displayName, icon = itemName, GetItemIcon(id)
+                    local itemName, _, itemQuality = ns.api.GetItemInfo(id)
+                    displayName, icon = itemName, ns.api.GetItemIcon(id)
                     cell.quality = itemQuality
                 end
                 cell.icon = icon or ns.icons.UNKNOWN
                 cell.name = displayName or tostring(id)
             else
-                local name, _, quality = GetItemInfo(id)
-                cell.icon = GetItemIcon(id) or ns.icons.UNKNOWN
+                local name, _, quality = ns.api.GetItemInfo(id)
+                cell.icon = ns.api.GetItemIcon(id) or ns.icons.UNKNOWN
                 cell.name = name or tostring(id)
                 cell.quality = quality
             end
@@ -4103,7 +4136,7 @@ function ConsumableTrackerAddon:ShowRowEditDialog(rowIndex)
                             -- checklist entry; surface that so the user knows the icon won't
                             -- fire anything.
                             local id = ns.Pure.RowEditCellId(self.iconInfo)
-                            if GetItemSpell(id) == nil and ns.mappedItemBuffs[id] == nil then
+                            if ns.api.GetItemSpell(id) == nil and ns.mappedItemBuffs[id] == nil then
                                 GameTooltip:AddLine(L.TOOLTIP_ITEM_NO_ONUSE, 0.7, 0.7, 0.7, true)
                             end
                         end
@@ -6096,7 +6129,7 @@ GameTooltip:HookScript("OnTooltipSetSpell", function(self)
     end
     local _, id = self:GetSpell()
     if id then
-        local rank = GetSpellSubtext(id)
+        local rank = ns.api.GetSpellSubtext(id)
         if rank and rank ~= "" then
             self:AddLine(rank, 0.7, 0.7, 0.7)
         end

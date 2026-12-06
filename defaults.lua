@@ -108,6 +108,21 @@ function ConsumableTrackerAddon:BuildDefaultConfig()
             jujuMight = "Juju Might",
         }
 
+        -- WoW Forever turns Greater Firepower into a Holy elixir, adds a 30-minute elixir line and
+        -- a healing elixir row for healers.
+        if ns.isForever then
+            local items = ns.mappedItems
+            elixirSets.fire = { items.ELIXIR_OF_FIRE_POWER }
+            elixirSets.strength = concat(elixirSets.strength, { items.ELIXIR_OF_THE_GRIZZLY, items.ELIXIR_OF_FEROCITY })
+            elixirSets.mongoose = concat(elixirSets.mongoose, { items.ELIXIR_OF_CUNNING })
+            elixirSets.spell = concat(elixirSets.spell, { items.ELIXIR_OF_THE_OWL })
+            elixirSets.mageblood = concat(elixirSets.mageblood, { items.GREATER_MAGEBLOOD_ELIXIR })
+            elixirSets.fortitude = { items.ELIXIR_OF_GREATER_FORTITUDE, items.ELIXIR_OF_FORTITUDE_FOREVER }
+            elixirSets.defense = concat(elixirSets.defense, { items.ELIXIR_OF_THE_PHALANX })
+            elixirSets.cleric = { items.GREATER_CLERICS_ELIXIR }
+            elixirNames.cleric = "Cleric's Elixir"
+        end
+
         -- Blasted Lands / Zanza sets.
         local zanzaSets = {
             melee = {
@@ -213,6 +228,95 @@ function ConsumableTrackerAddon:BuildDefaultConfig()
             ns.mappedImbues.WINDFURY_WEAPON_4,
         }
 
+        local classicFood = {
+            ns.mappedItems.CLAMLETTE_SURPRISE,
+            ns.mappedItems.HEAVY_KODO_STEW,
+            ns.mappedItems.MONSTER_OMELETTE,
+            ns.mappedItems.SPICED_CHILI_CRAB,
+            ns.mappedItems.SPIDER_SAUSAGE,
+            ns.mappedItems.TENDER_WOLF_STEAK,
+            ns.mappedItems.GRILLED_SQUID,
+            ns.mappedItems.DIRGES_CHIMERA_CHOPS,
+            ns.mappedItems.SMOKED_DESERT_DUMPLING,
+            ns.mappedItems.NIGHTFIN_SOUP,
+            ns.mappedItems.BLESSED_SUNFRUIT,
+            ns.mappedItems.BLESSED_SUNFRUIT_JUICE,
+        }
+
+        -- WoW Forever food grants one stat per item; sets hold the highest tiers of each stat.
+        local foreverFoodSets = {
+            stamina = {
+                ns.mappedItems.SAVORY_TURTLE_STEW,
+                ns.mappedItems.CLAM_LINGUINE,
+                ns.mappedItems.DIRGES_CHIMERA_CHOPS,
+                ns.mappedItems.MONSTER_OMELETTE,
+                ns.mappedItems.SPIDER_SAUSAGE,
+            },
+            agility = {
+                ns.mappedItems.FLANK_AU_POIVRE,
+                ns.mappedItems.SWIFTSTRIKE_STEAK,
+                ns.mappedItems.TENDER_WOLF_STEAK,
+                ns.mappedItems.TENDER_WOLF_STEAK_FOREVER,
+                ns.mappedItems.JUNGLE_STEW,
+            },
+            intellect = {
+                ns.mappedItems.SOARING_PAMPLONA,
+                ns.mappedItems.BAT_HACHEE,
+                ns.mappedItems.PREHISTORIC_PULLED_RAPTOR,
+                ns.mappedItems.RUNN_TUM_TUBER_SURPRISE,
+            },
+            strength = {
+                ns.mappedItems.SMOKED_DESERT_DUMPLING,
+                ns.mappedItems.BEAR_BRUSCITTI,
+                ns.mappedItems.STEAMING_STAG_STEAK,
+                ns.mappedItems.BLESSED_SUNFRUIT,
+            },
+            ap = {
+                ns.mappedItems.POACHED_SUNSCALE_SALMON,
+                ns.mappedItems.MIGHTFISH_STEAK,
+            },
+            spell = {
+                ns.mappedItems.LOBSTER_STEW,
+                ns.mappedItems.BAKED_SALMON,
+            },
+            crit = {
+                ns.mappedItems.GRILLED_SQUID,
+                ns.mappedItems.HOT_SMOKED_BASS,
+            },
+            healing = {
+                ns.mappedItems.SAGES_TEA,
+            },
+            spirit = {
+                ns.mappedItems.WICKED_SMOOTHIE,
+                ns.mappedItems.BLESSED_SUNFRUIT_JUICE,
+            },
+            armor = {
+                ns.mappedItems.PLATED_ARMORFISH,
+            },
+        }
+
+        -- Stats each class's default rows are built around (melee, caster or healer).
+        local foreverFoodByClass = {
+            [1] = { "strength", "ap", "crit", "stamina", "armor" }, -- Warrior
+            [2] = { "healing", "intellect", "spirit", "stamina" }, -- Paladin
+            [3] = { "agility", "ap", "crit", "stamina" }, -- Hunter
+            [4] = { "agility", "ap", "crit", "stamina" }, -- Rogue
+            [5] = { "healing", "spell", "intellect", "spirit", "stamina" }, -- Priest
+            [7] = { "healing", "intellect", "spirit", "stamina" }, -- Shaman
+            [8] = { "spell", "intellect", "stamina" }, -- Mage
+            [9] = { "spell", "intellect", "stamina" }, -- Warlock
+            [11] = { "healing", "intellect", "spirit", "stamina" }, -- Druid
+        }
+
+        ---@return integer[]
+        local function foodItems()
+            local stats = ns.isForever and foreverFoodByClass[classIndex]
+            if not stats then
+                return classicFood
+            end
+            return pickSets(foreverFoodSets, unpack(stats))
+        end
+
         -- Shared rows (apply to all classes).
         local sharedRows = {
             elixir("fortitude"),
@@ -228,20 +332,7 @@ function ConsumableTrackerAddon:BuildDefaultConfig()
             },
             {
                 name = L.ROW_FOOD,
-                items = {
-                    ns.mappedItems.CLAMLETTE_SURPRISE,
-                    ns.mappedItems.HEAVY_KODO_STEW,
-                    ns.mappedItems.MONSTER_OMELETTE,
-                    ns.mappedItems.SPICED_CHILI_CRAB,
-                    ns.mappedItems.SPIDER_SAUSAGE,
-                    ns.mappedItems.TENDER_WOLF_STEAK,
-                    ns.mappedItems.GRILLED_SQUID,
-                    ns.mappedItems.DIRGES_CHIMERA_CHOPS,
-                    ns.mappedItems.SMOKED_DESERT_DUMPLING,
-                    ns.mappedItems.NIGHTFIN_SOUP,
-                    ns.mappedItems.BLESSED_SUNFRUIT,
-                    ns.mappedItems.BLESSED_SUNFRUIT_JUICE,
-                },
+                items = foodItems(),
             },
         }
 
@@ -307,12 +398,16 @@ function ConsumableTrackerAddon:BuildDefaultConfig()
             }
         end
         local function healerRows()
-            return {
+            local healer = {
                 manaOil("mainhand"),
                 flask("healer"),
                 elixir("mageblood"),
                 zanza("caster"),
             }
+            if ns.isForever then
+                healer[#healer + 1] = elixir("cleric")
+            end
+            return healer
         end
 
         local rows = {}
@@ -321,15 +416,15 @@ function ConsumableTrackerAddon:BuildDefaultConfig()
             -- Warrior
             rows = concatTables(meleeRows(), { elixir("arthas") })
         elseif classIndex == 2 then
-            -- Paladin
-            rows = concatTables({
-                {
-                    name = L.ROW_SALVATION,
-                    buffs = {
-                        ns.mappedClassSpells.SALVATION,
-                        ns.mappedClassSpells.GREATER_SALVATION,
-                    },
+            -- Paladin (WoW Forever has no Blessing of Salvation)
+            local salvationRow = {
+                name = L.ROW_SALVATION,
+                buffs = {
+                    ns.mappedClassSpells.SALVATION,
+                    ns.mappedClassSpells.GREATER_SALVATION,
                 },
+            }
+            rows = concatTables(ns.isForever and {} or { salvationRow }, {
                 {
                     name = L.ROW_AURA,
                     buffs = {
@@ -355,7 +450,7 @@ function ConsumableTrackerAddon:BuildDefaultConfig()
                     name = L.ROW_ASPECT,
                     buffs = {
                         -- AQ20 book for classic
-                        IsSpellKnown(ns.mappedClassSpells.ASPECT_HAWK_7) and ns.mappedClassSpells.ASPECT_HAWK_7
+                        ns.api.IsSpellKnown(ns.mappedClassSpells.ASPECT_HAWK_7) and ns.mappedClassSpells.ASPECT_HAWK_7
                             or ns.mappedClassSpells.ASPECT_HAWK_6,
                         ns.mappedClassSpells.ASPECT_MONKEY,
                         ns.mappedClassSpells.ASPECT_WILD,
@@ -425,6 +520,9 @@ function ConsumableTrackerAddon:BuildDefaultConfig()
                 elixir("mageblood"),
                 zanza("caster"),
             }
+            if ns.isForever then
+                rows[#rows + 1] = elixir("cleric")
+            end
         elseif classIndex == 8 then
             -- Mage
             rows = concatTables({
@@ -462,7 +560,8 @@ function ConsumableTrackerAddon:BuildDefaultConfig()
                         ns.mappedClassSpells.TOUCH_OF_SHADOW_SUCCUBUS,
                         ns.mappedClassSpells.BLOOD_PACT_5,
                         ns.mappedClassSpells.SOUL_LINK,
-                        ns.mappedClassSpells.MASTER_DEMONOLOGIST,
+                            -- WoW Forever has no Master Demonologist; trailing nil is dropped.
+                        not ns.isForever and ns.mappedClassSpells.MASTER_DEMONOLOGIST or nil,
                     },
                 },
                 elixir("shadow"),

@@ -712,13 +712,13 @@ function ns.Pure.ResolveIdLookup(rowConfig, id)
             -- Mapping table confirms validity; missing name means client cache hasn't
             -- populated yet → return nil so the caller retries instead of committing the
             -- bare numeric id as a "label".
-            local name = GetItemInfo(id)
+            local name = ns.api.GetItemInfo(id)
             if name then
                 return name, false
             end
             return nil, false
         elseif ns.mappedEnchantSpells[id] then
-            local name = GetSpellInfo(id)
+            local name = ns.api.GetSpellInfo(id)
             if name then
                 return name, false
             end
@@ -728,7 +728,7 @@ function ns.Pure.ResolveIdLookup(rowConfig, id)
     end
 
     if rowKind == rk.BUFFS then
-        local name = GetSpellInfo(id)
+        local name = ns.api.GetSpellInfo(id)
         if name then
             return name, false
         end
@@ -736,10 +736,10 @@ function ns.Pure.ResolveIdLookup(rowConfig, id)
     end
 
     -- ITEMS
-    if not GetItemInfoInstant(id) then
+    if not ns.api.GetItemInfoInstant(id) then
         return nil, true
     end
-    local name = GetItemInfo(id)
+    local name = ns.api.GetItemInfo(id)
     if not name then
         return nil, false
     end

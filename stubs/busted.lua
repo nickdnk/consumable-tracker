@@ -15,6 +15,12 @@ function before_each(fn) end
 ---@param fn fun()
 function after_each(fn) end
 
+---@param fn fun()
+function setup(fn) end
+
+---@param fn fun()
+function teardown(fn) end
+
 ---@class BustedAssert
 ---@field equals fun(expected:any, actual:any, msg:string?)
 ---@field same fun(expected:any, actual:any, msg:string?)

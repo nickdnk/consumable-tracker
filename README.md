@@ -2,7 +2,7 @@
 
 ### <img src="https://media.forgecdn.net/attachments/1708/634/tbc_logo-png.png" height="48" align="absmiddle" />
 
-*NEWS: Version 2.x now supports The Burning Crusade.*
+*NEWS: Version 2.4 adds support for WoW Forever. Version 2.x supports The Burning Crusade.*
 
 A nifty little tool that helps you keep track of your active buffs and consumables. Especially handy when you're raiding
 and have a lot to keep up.
@@ -63,6 +63,25 @@ counts. Any row you've stocked above its target turns green, which makes the lis
 
 _Note: this addon adds a line to the game tooltip showing Item and Spell IDs on hover. If another addon (such as ElvUI)
 already shows these, you can turn it off in the addon options._
+
+# Supported game versions
+
+- **Classic Era** (including Season of Discovery)
+- **The Burning Crusade Classic**
+- **WoW Forever**
+
+## WoW Forever
+
+Forever runs on the modern game client, and a few things work differently there:
+
+- **Food.** Forever reworked cooked food: each food grants a single stat (Stamina, Agility, Intellect, Strength,
+  Attack Power, Spell Damage, Critical Strike and so on) with its own Well Fed buff. The addon knows these, including
+  Forever's new foods, teas and smoothies, so food rows track the right buff.
+- **Weapon enchants.** Shaman imbues last an hour and rogue poisons carry more charges.
+- **Defaults.** Class defaults use Forever's foods and elixirs, matched to the stats each class uses. Spells that do not
+  exist on Forever, such as Blessing of Salvation, are left out.
+- **In combat.** Forever hides some aura details from addons while combat restrictions are active. When that happens,
+  rows keep their last known state instead of updating, and catch up once the details are readable again.
 
 # Defaults
 

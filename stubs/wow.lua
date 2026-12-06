@@ -947,23 +947,56 @@ C_Timer = {
 ---@class C_Item
 ---@field GetItemInfo fun(id:integer|string):string?, string?, integer?, integer?, integer?, string?, string?, integer?, string?, integer?
 ---@field GetItemSpell fun(id:integer):string?, integer?
+---@field GetItemInfoInstant fun(id:integer|string):integer?, string?, string?, string?, integer?, integer?, integer?
+---@field GetItemIconByID fun(id:integer):integer?
 ---@field GetItemCount fun(id:integer, includeBank:boolean?, includeCharges:boolean?):integer
 C_Item = {
     GetItemInfo = GetItemInfo,
     GetItemSpell = GetItemSpell,
+    GetItemInfoInstant = GetItemInfoInstant,
+    GetItemIconByID = GetItemIcon,
     GetItemCount = function(id)
         return WowMockFixtures.itemCounts[id] or 0
     end,
 }
 
+---@class SpellCooldownInfo
+---@field startTime number
+---@field duration number
+---@field isEnabled boolean
+---@field modRate number
+
 ---@class C_Spell
 ---@field GetSpellInfo fun(id:integer):WowSpell?
+---@field GetSpellSubtext fun(id:integer):string?
+---@field GetSpellCooldown fun(id:integer):SpellCooldownInfo?
 C_Spell = {
     -- The real C_Spell.GetSpellInfo returns a SpellInfo table; our WowSpell record carries
     -- the same field names (name, iconID, castTime, ...) so we hand it back directly.
     GetSpellInfo = function(id)
         return WowMockFixtures.spells[id]
     end,
+    GetSpellSubtext = GetSpellSubtext,
+    GetSpellCooldown = function()
+        return { startTime = 0, duration = 0, isEnabled = true, modRate = 1 }
+    end,
+}
+
+---@class C_SpellBook
+---@field IsSpellKnown (fun(id:integer, bank:integer?):boolean)?
+---@field IsSpellInSpellBook fun(id:integer, bank:integer?):boolean
+---@field GetSpellBookItemName fun(index:integer, bank:integer):string?
+C_SpellBook = {
+    IsSpellInSpellBook = function(id)
+        return IsSpellKnown(id)
+    end,
+    GetSpellBookItemName = function()
+        return nil
+    end,
+}
+
+Enum = {
+    SpellBookSpellBank = { Player = 0, Pet = 1 },
 }
 
 ---@class C_UnitAuras

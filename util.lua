@@ -4,6 +4,114 @@ local _, ns = ...
 -- this file loads; missing keys fall back to the key / English default.
 ns.L = LibStub("AceLocale-3.0"):GetLocale("ConsumableTracker")
 
+-- WoW Forever runs the Mainline API (WOW_PROJECT_CAMELOT, 18) while reporting expansion level 0,
+-- so content tables follow the vanilla path and API calls go through ns.api. Classic Era and TBC
+-- keep the legacy globals.
+ns.isForever = WOW_PROJECT_ID ~= nil and WOW_PROJECT_ID == (WOW_PROJECT_CAMELOT or 18)
+
+---@class ConsumableTrackerApi
+ns.api = {}
+
+-- Mainline clients mark some values (aura fields, cooldowns) as secret while combat restrictions
+-- are active; comparing, indexing with or doing arithmetic on one throws.
+---@param value any
+---@return boolean
+function ns.api.IsSecret(value)
+    return issecretvalue ~= nil and issecretvalue(value) == true
+end
+
+---@param spell integer
+---@return string? name, string? rank, string|integer|nil icon, integer? castTime, integer? minRange, integer? maxRange, integer? spellID
+function ns.api.GetSpellInfo(spell)
+    if not ns.isForever then
+        return GetSpellInfo(spell)
+    end
+    local info = C_Spell.GetSpellInfo(spell)
+    if not info then
+        return nil
+    end
+    return info.name, nil, info.iconID, info.castTime, info.minRange, info.maxRange, info.spellID
+end
+
+---@param spell integer
+---@return string?
+function ns.api.GetSpellSubtext(spell)
+    if not ns.isForever then
+        return GetSpellSubtext(spell)
+    end
+    return C_Spell.GetSpellSubtext(spell)
+end
+
+---@param spell integer
+---@return number? start, number? duration, boolean|integer|nil enabled, number? modRate
+function ns.api.GetSpellCooldown(spell)
+    if not ns.isForever then
+        return GetSpellCooldown(spell)
+    end
+    local info = C_Spell.GetSpellCooldown(spell)
+    if not info then
+        return nil
+    end
+    return info.startTime, info.duration, info.isEnabled, info.modRate
+end
+
+---@param spellId integer
+---@param isPet boolean?
+---@return boolean
+function ns.api.IsSpellKnown(spellId, isPet)
+    if not ns.isForever then
+        return IsSpellKnown(spellId, isPet)
+    end
+    if C_SpellBook.IsSpellKnown then
+        return C_SpellBook.IsSpellKnown(spellId, isPet and Enum.SpellBookSpellBank.Pet or nil) == true
+    end
+    local bank = isPet and Enum.SpellBookSpellBank.Pet or Enum.SpellBookSpellBank.Player
+    return C_SpellBook.IsSpellInSpellBook(spellId, bank) == true
+end
+
+---@param index integer
+---@return string?
+function ns.api.GetPlayerSpellBookItemName(index)
+    if not ns.isForever then
+        return GetSpellBookItemName(index, "spell")
+    end
+    return C_SpellBook.GetSpellBookItemName(index, Enum.SpellBookSpellBank.Player)
+end
+
+---@param item integer
+function ns.api.GetItemInfo(item)
+    if not ns.isForever then
+        return GetItemInfo(item)
+    end
+    return C_Item.GetItemInfo(item)
+end
+
+---@param item integer
+function ns.api.GetItemInfoInstant(item)
+    if not ns.isForever then
+        return GetItemInfoInstant(item)
+    end
+    return C_Item.GetItemInfoInstant(item)
+end
+
+---@param item integer
+---@return string? spellName, integer? spellId
+function ns.api.GetItemSpell(item)
+    if not ns.isForever then
+        return GetItemSpell(item)
+    end
+    return C_Item.GetItemSpell(item)
+end
+
+---@param itemId integer
+---@return integer?
+function ns.api.GetItemIcon(itemId)
+    if not ns.isForever then
+        return GetItemIcon(itemId)
+    end
+    return C_Item.GetItemIconByID(itemId)
+end
+
 ---@class ConsumableTrackerUtils
 ---@field ENCHANT_SLOT_MAINHAND 16
 ---@field ENCHANT_SLOT_OFFHAND 17
@@ -368,7 +476,7 @@ end
 ---@return boolean
 local function IsSpellKnownByName(spellName)
     for i = 1, 200 do -- Arbitrary upper limit
-        local name = GetSpellBookItemName(i, "spell")
+        local name = ns.api.GetPlayerSpellBookItemName(i)
         if not name then
             return false
         end
@@ -388,7 +496,7 @@ function ns.utils.ValidateSpell(spellId)
 
     local spellInfo = C_Spell.GetSpellInfo(spellId)
     if spellInfo then
-        local isKnown = IsSpellKnown(spellInfo.spellID, false)
+        local isKnown = ns.api.IsSpellKnown(spellInfo.spellID, false)
         ---@type ResolvedSpell
         local spell = {
             spellID = spellInfo.spellID,
@@ -1149,6 +1257,81 @@ ns.mappedItems = {
     ["THE_GOLDEN_LINK"] = 33026,
     ["WINDBLOSSOM_BERRIES"] = 11950,
     ["BAD_EGG_NOG"] = 17199,
+    ["WINTER_VEIL_COOKIE"] = 21254,
+    -- WoW Forever food (only mapped to buffs on Forever; see ns.isForever in mappedItemBuffs).
+    ["WESTFALL_STEW"] = 733,
+    ["SLITHERSKIN_MACKEREL"] = 787,
+    ["ROASTED_BOAR_MEAT"] = 2681,
+    ["COOKED_CRAB_CLAW"] = 2682,
+    ["SUCCULENT_PORK_RIBS"] = 2685,
+    ["LONGJAW_MUD_SNAPPER"] = 4592,
+    ["BRISTLE_WHISKER_CATFISH"] = 4593,
+    ["ROCKSCALE_COD"] = 4594,
+    ["RAINBOW_FIN_ALBACORE"] = 5095,
+    ["CLAM_CHOWDER"] = 5526,
+    ["BRILLIANT_SMALLFISH"] = 6290,
+    ["LOCH_FRENZY_DELIGHT"] = 6316,
+    ["SPOTTED_YELLOWTAIL"] = 6887,
+    ["SMOKED_BEAR_MEAT"] = 6890,
+    ["MITHRIL_HEAD_TROUT"] = 8364,
+    ["SPINEFIN_HALIBUT"] = 8957,
+    ["GOLDTHORN_TEA"] = 10841,
+    ["FILET_OF_REDGILL"] = 13930,
+    ["LOBSTER_STEW"] = 13933,
+    ["BAKED_SALMON"] = 13935,
+    ["UNDERMINE_CLAM_CHOWDER"] = 16766,
+    ["FILET_O_FLANK"] = 238638,
+    ["PEACE_TEA"] = 249865,
+    ["ROYAL_TEA"] = 249866,
+    ["ROOT_TEA"] = 249867,
+    ["TRIAGE_TEA"] = 249868,
+    ["SUNNY_TEA"] = 249869,
+    ["SAGES_TEA"] = 249870,
+    ["VENOMOUS_SMOOTHIE"] = 249871,
+    ["SLIMY_SMOOTHIE"] = 249872,
+    ["MRRGGL_SMRRTHLE"] = 249873,
+    ["CALCIFIED_SMOOTHIE"] = 249874,
+    ["SPICY_SMOOTHIE"] = 249875,
+    ["WICKED_SMOOTHIE"] = 249876,
+    ["SAVORY_STAG_SLIDERS"] = 250065,
+    ["SOARING_PAMPLONA"] = 250066,
+    ["BAT_HACHEE"] = 250067,
+    ["SAVORY_TURTLE_STEW"] = 250068,
+    ["FLANK_AU_POIVRE"] = 250069,
+    ["BEAR_BRUSCITTI"] = 250070,
+    ["STEAMING_STAG_STEAK"] = 250071,
+    ["SWIFTSTRIKE_STEAK"] = 250072,
+    ["RAGING_RAPTOR_RIBS"] = 250073,
+    ["BEAR_BRISKET"] = 250074,
+    ["PREHISTORIC_PULLED_RAPTOR"] = 250075,
+    ["RAPTOR_ROULADEN"] = 250076,
+    ["TWICE_SPICED_RAPTOR_SLICE"] = 250077,
+    ["GIANT_SCRAMBLED_EGGS"] = 250078,
+    ["TASTY_RAPTOR_BITES"] = 250079,
+    ["BREAKFAST_OMELETTE"] = 250080,
+    ["CLAM_LINGUINE"] = 250081,
+    ["SKYWALL_SOUFFLE"] = 263509,
+    ["PINCER_BITES"] = 263512,
+    ["SWEETPAW_JAM"] = 267341,
+    ["EXPIRING_CRAB_CAKE"] = 268912,
+    ["EXPIRING_CROCOLISK_STEAK"] = 268913,
+    ["BRINY_SEAFOOD_STEW"] = 274971,
+    ["PLAIN_OL_PALETUSK"] = 274976,
+    ["PLATED_ARMORFISH"] = 286152,
+    ["TENDER_WOLF_STEAK_FOREVER"] = 287973,
+    -- WoW Forever consumables
+    ["ELEMENTAL_SHARPENING_STONE_FOREVER"] = 287980,
+    ["ROUGH_SHARPENING_STONE_FOREVER"] = 287978,
+    ["ELIXIR_OF_FIRE_POWER"] = 6373,
+    ["ELIXIR_OF_THE_GRIZZLY"] = 250351,
+    ["ELIXIR_OF_FEROCITY"] = 250350,
+    ["ELIXIR_OF_CUNNING"] = 250328,
+    ["ELIXIR_OF_THE_OWL"] = 250337,
+    ["GREATER_MAGEBLOOD_ELIXIR"] = 250341,
+    ["GREATER_CLERICS_ELIXIR"] = 250333,
+    ["ELIXIR_OF_FORTITUDE_FOREVER"] = 250334,
+    ["ELIXIR_OF_GREATER_FORTITUDE"] = 250335,
+    ["ELIXIR_OF_THE_PHALANX"] = 250329,
 }
 
 -- Weapon imbue *spell* IDs (shaman). Kept separate from ns.mappedItems because
@@ -1399,6 +1582,39 @@ if expansionLevel >= 2 then
         ns.mappedEnchantItems[k] = v
     end
 end
+-- WoW Forever: shaman imbues last an hour, rogue poisons carry more charges and some stones
+-- come in a second item that applies the same enchant.
+if ns.isForever then
+    ns.mappedEnchantItems[ns.mappedItems.ELEMENTAL_SHARPENING_STONE_FOREVER] = { duration = 30, id = 2506, level = nil }
+    ns.mappedEnchantItems[ns.mappedItems.ROUGH_SHARPENING_STONE_FOREVER] = { duration = 30, id = 40, level = nil }
+
+    for _, imbue in pairs(ns.mappedEnchantSpells) do
+        imbue.duration = 60
+    end
+
+    for item, charges in pairs({
+        [ns.mappedItems.INSTANT_POISON_1] = 60,
+        [ns.mappedItems.INSTANT_POISON_2] = 85,
+        [ns.mappedItems.INSTANT_POISON_3] = 105,
+        [ns.mappedItems.INSTANT_POISON_4] = 130,
+        [ns.mappedItems.INSTANT_POISON_5] = 150,
+        [ns.mappedItems.INSTANT_POISON_6] = 250,
+        [ns.mappedItems.DEADLY_POISON_1] = 90,
+        [ns.mappedItems.DEADLY_POISON_2] = 115,
+        [ns.mappedItems.DEADLY_POISON_3] = 135,
+        [ns.mappedItems.DEADLY_POISON_4] = 240,
+        [ns.mappedItems.DEADLY_POISON_5] = 240,
+        [ns.mappedItems.WOUND_POISON_1] = 90,
+        [ns.mappedItems.WOUND_POISON_2] = 115,
+        [ns.mappedItems.WOUND_POISON_3] = 135,
+        [ns.mappedItems.WOUND_POISON_4] = 240,
+        [ns.mappedItems.MIND_NUMBING_POISON] = 75,
+        [ns.mappedItems.MIND_NUMBING_POISON_2] = 115,
+        [ns.mappedItems.MIND_NUMBING_POISON_3] = 225,
+    }) do
+        ns.mappedEnchantItems[item].charges = charges
+    end
+end
 
 -- luacheck: ignore ConsumableTrackerFoods
 -- WIP: not yet wired up.
@@ -1610,7 +1826,146 @@ ns.mappedItemBuffs = {
     [ns.mappedItems.WINDBLOSSOM_BERRIES] = 18191,
     [ns.mappedItems.BAD_EGG_NOG] = 19705,
     [ns.mappedItems.BOPPING_APPLE] = 24870,
+    [ns.mappedItems.WINTER_VEIL_COOKIE] = 24870,
 }
+
+-- WoW Forever reworked cooked food: each item's eating spell applies one per-stat Well Fed buff
+-- (scaled per food) in place of the vanilla buffs above. Food unchanged on Forever keeps its entry.
+if ns.isForever then
+    local wellFed = {
+        STAMINA = 1248406,
+        AGILITY = 1248420,
+        INTELLECT = 1248421,
+        STRENGTH = 1248422,
+        ATTACK_POWER = 1249519,
+        SPELL_DAMAGE = 1249520,
+        FISHING = 1249521,
+        CRIT = 1249523,
+        SPIRIT = 1249926,
+        HEALING = 1249927,
+        ARMOR = 1319310,
+        AGILITY_STAMINA = 1225779,
+        HERBALISM = 1249907,
+        SPEED_WESTFALL = 1248688,
+        SPEED_HYJAL = 1294007,
+    }
+    for itemId, buffId in pairs({
+        [ns.mappedItems.MURLOC_FIN_SOUP] = wellFed.STAMINA,
+        [ns.mappedItems.CURIOUSLY_TASTY_OMELET] = wellFed.STAMINA,
+        [ns.mappedItems.GOOEY_SPIDER_CAKE] = wellFed.STAMINA,
+        [ns.mappedItems.SOOTHING_TURTLE_BISQUE] = wellFed.STAMINA,
+        [ns.mappedItems.KALDOREI_SPIDER_KABOB] = wellFed.STAMINA,
+        [ns.mappedItems.ROASTED_KODO_MEAT] = wellFed.STAMINA,
+        [ns.mappedItems.CRISPY_LIZARD_TAIL] = wellFed.STAMINA,
+        [ns.mappedItems.BOILED_CLAMS] = wellFed.STAMINA,
+        [ns.mappedItems.CLAM_CHOWDER] = wellFed.STAMINA,
+        [ns.mappedItems.GOBLIN_DEVILED_CLAMS] = wellFed.STAMINA,
+        [ns.mappedItems.GIANT_CLAM_SCORCHO] = wellFed.STAMINA,
+        [ns.mappedItems.HERB_BAKED_EGG] = wellFed.STAMINA,
+        [ns.mappedItems.CARRION_SURPRISE] = wellFed.STAMINA,
+        [ns.mappedItems.MYSTERY_STEW] = wellFed.STAMINA,
+        [ns.mappedItems.HEAVY_KODO_STEW] = wellFed.STAMINA,
+        [ns.mappedItems.MONSTER_OMELETTE] = wellFed.STAMINA,
+        [ns.mappedItems.UNDERMINE_CLAM_CHOWDER] = wellFed.STAMINA,
+        [ns.mappedItems.SPIDER_SAUSAGE] = wellFed.STAMINA,
+        [ns.mappedItems.SAVORY_TURTLE_STEW] = wellFed.STAMINA,
+        [ns.mappedItems.GIANT_SCRAMBLED_EGGS] = wellFed.STAMINA,
+        [ns.mappedItems.BREAKFAST_OMELETTE] = wellFed.STAMINA,
+        [ns.mappedItems.CLAM_LINGUINE] = wellFed.STAMINA,
+        [ns.mappedItems.SKYWALL_SOUFFLE] = wellFed.STAMINA,
+        [ns.mappedItems.EXPIRING_CRAB_CAKE] = wellFed.STAMINA,
+        [ns.mappedItems.EXPIRING_CROCOLISK_STEAK] = wellFed.STAMINA,
+        [ns.mappedItems.SEASONED_WOLF_KABOB] = wellFed.AGILITY,
+        [ns.mappedItems.SPICED_WOLF_MEAT] = wellFed.AGILITY,
+        [ns.mappedItems.CROCOLISK_STEAK] = wellFed.AGILITY,
+        [ns.mappedItems.COYOTE_STEAK] = wellFed.AGILITY,
+        [ns.mappedItems.CROCOLISK_GUMBO] = wellFed.AGILITY,
+        [ns.mappedItems.HOT_LION_CHOPS] = wellFed.AGILITY,
+        [ns.mappedItems.TASTY_LION_STEAK] = wellFed.AGILITY,
+        [ns.mappedItems.LEAN_WOLF_STEAK] = wellFed.AGILITY,
+        [ns.mappedItems.JUNGLE_STEW] = wellFed.AGILITY,
+        [ns.mappedItems.HOT_WOLF_RIBS] = wellFed.AGILITY,
+        [ns.mappedItems.TENDER_WOLF_STEAK] = wellFed.AGILITY,
+        [ns.mappedItems.HEAVY_CROCOLISK_STEW] = wellFed.AGILITY,
+        [ns.mappedItems.FLANK_AU_POIVRE] = wellFed.AGILITY,
+        [ns.mappedItems.SWIFTSTRIKE_STEAK] = wellFed.AGILITY,
+        [ns.mappedItems.TENDER_WOLF_STEAK_FOREVER] = wellFed.AGILITY,
+        [ns.mappedItems.REDRIDGE_GOULASH] = wellFed.INTELLECT,
+        [ns.mappedItems.COOKED_CRAB_CLAW] = wellFed.INTELLECT,
+        [ns.mappedItems.CRAB_CAKE] = wellFed.INTELLECT,
+        [ns.mappedItems.BARBECUED_BUZZARD_WING] = wellFed.INTELLECT,
+        [ns.mappedItems.STRIDER_STEW] = wellFed.INTELLECT,
+        [ns.mappedItems.ROAST_RAPTOR] = wellFed.INTELLECT,
+        [ns.mappedItems.SPICED_CHILI_CRAB] = wellFed.INTELLECT,
+        [ns.mappedItems.CRISPY_BAT_WING] = wellFed.INTELLECT,
+        [ns.mappedItems.RUNN_TUM_TUBER_SURPRISE] = wellFed.INTELLECT,
+        [ns.mappedItems.SOARING_PAMPLONA] = wellFed.INTELLECT,
+        [ns.mappedItems.BAT_HACHEE] = wellFed.INTELLECT,
+        [ns.mappedItems.RAGING_RAPTOR_RIBS] = wellFed.INTELLECT,
+        [ns.mappedItems.PREHISTORIC_PULLED_RAPTOR] = wellFed.INTELLECT,
+        [ns.mappedItems.RAPTOR_ROULADEN] = wellFed.INTELLECT,
+        [ns.mappedItems.TWICE_SPICED_RAPTOR_SLICE] = wellFed.INTELLECT,
+        [ns.mappedItems.TASTY_RAPTOR_BITES] = wellFed.INTELLECT,
+        [ns.mappedItems.PINCER_BITES] = wellFed.INTELLECT,
+        [ns.mappedItems.GORETUSK_LIVER_PIE] = wellFed.STRENGTH,
+        [ns.mappedItems.ROASTED_BOAR_MEAT] = wellFed.STRENGTH,
+        [ns.mappedItems.SUCCULENT_PORK_RIBS] = wellFed.STRENGTH,
+        [ns.mappedItems.DRY_PORK_RIBS] = wellFed.STRENGTH,
+        [ns.mappedItems.BEER_BASTED_BOAR_RIBS] = wellFed.STRENGTH,
+        [ns.mappedItems.BLOOD_SAUSAGE] = wellFed.STRENGTH,
+        [ns.mappedItems.BIG_BEAR_STEAK] = wellFed.STRENGTH,
+        [ns.mappedItems.LEAN_VENISON] = wellFed.STRENGTH,
+        [ns.mappedItems.SMOKED_BEAR_MEAT] = wellFed.STRENGTH,
+        [ns.mappedItems.SMOKED_DESERT_DUMPLING] = wellFed.STRENGTH,
+        [ns.mappedItems.SAVORY_STAG_SLIDERS] = wellFed.STRENGTH,
+        [ns.mappedItems.BEAR_BRUSCITTI] = wellFed.STRENGTH,
+        [ns.mappedItems.STEAMING_STAG_STEAK] = wellFed.STRENGTH,
+        [ns.mappedItems.BEAR_BRISKET] = wellFed.STRENGTH,
+        [ns.mappedItems.PLAIN_OL_PALETUSK] = wellFed.STRENGTH,
+        [ns.mappedItems.SLITHERSKIN_MACKEREL] = wellFed.ATTACK_POWER,
+        [ns.mappedItems.LONGJAW_MUD_SNAPPER] = wellFed.ATTACK_POWER,
+        [ns.mappedItems.BRILLIANT_SMALLFISH] = wellFed.ATTACK_POWER,
+        [ns.mappedItems.MITHRIL_HEAD_TROUT] = wellFed.ATTACK_POWER,
+        [ns.mappedItems.COOKED_GLOSSY_MIGHTFISH] = wellFed.ATTACK_POWER,
+        [ns.mappedItems.POACHED_SUNSCALE_SALMON] = wellFed.ATTACK_POWER,
+        [ns.mappedItems.MIGHTFISH_STEAK] = wellFed.ATTACK_POWER,
+        [ns.mappedItems.RAINBOW_FIN_ALBACORE] = wellFed.SPELL_DAMAGE,
+        [ns.mappedItems.SPOTTED_YELLOWTAIL] = wellFed.SPELL_DAMAGE,
+        [ns.mappedItems.NIGHTFIN_SOUP] = wellFed.SPELL_DAMAGE,
+        [ns.mappedItems.LOBSTER_STEW] = wellFed.SPELL_DAMAGE,
+        [ns.mappedItems.BAKED_SALMON] = wellFed.SPELL_DAMAGE,
+        [ns.mappedItems.SMOKED_SAGEFISH] = wellFed.SPELL_DAMAGE,
+        [ns.mappedItems.SAGEFISH_DELIGHT] = wellFed.SPELL_DAMAGE,
+        [ns.mappedItems.BRINY_SEAFOOD_STEW] = wellFed.SPELL_DAMAGE,
+        [ns.mappedItems.BRISTLE_WHISKER_CATFISH] = wellFed.FISHING,
+        [ns.mappedItems.ROCKSCALE_COD] = wellFed.FISHING,
+        [ns.mappedItems.FILLET_OF_FRENZY] = wellFed.FISHING,
+        [ns.mappedItems.LOCH_FRENZY_DELIGHT] = wellFed.FISHING,
+        [ns.mappedItems.SPINEFIN_HALIBUT] = wellFed.FISHING,
+        [ns.mappedItems.FILET_OF_REDGILL] = wellFed.FISHING,
+        [ns.mappedItems.GRILLED_SQUID] = wellFed.CRIT,
+        [ns.mappedItems.HOT_SMOKED_BASS] = wellFed.CRIT,
+        [ns.mappedItems.VENOMOUS_SMOOTHIE] = wellFed.SPIRIT,
+        [ns.mappedItems.SLIMY_SMOOTHIE] = wellFed.SPIRIT,
+        [ns.mappedItems.MRRGGL_SMRRTHLE] = wellFed.SPIRIT,
+        [ns.mappedItems.CALCIFIED_SMOOTHIE] = wellFed.SPIRIT,
+        [ns.mappedItems.SPICY_SMOOTHIE] = wellFed.SPIRIT,
+        [ns.mappedItems.WICKED_SMOOTHIE] = wellFed.SPIRIT,
+        [ns.mappedItems.PEACE_TEA] = wellFed.HEALING,
+        [ns.mappedItems.ROYAL_TEA] = wellFed.HEALING,
+        [ns.mappedItems.ROOT_TEA] = wellFed.HEALING,
+        [ns.mappedItems.TRIAGE_TEA] = wellFed.HEALING,
+        [ns.mappedItems.SUNNY_TEA] = wellFed.HEALING,
+        [ns.mappedItems.SAGES_TEA] = wellFed.HEALING,
+        [ns.mappedItems.PLATED_ARMORFISH] = wellFed.ARMOR,
+        [ns.mappedItems.WESTFALL_STEW] = wellFed.SPEED_WESTFALL,
+        [ns.mappedItems.SWEETPAW_JAM] = wellFed.SPEED_HYJAL,
+        [ns.mappedItems.GOLDTHORN_TEA] = wellFed.HERBALISM,
+        [ns.mappedItems.FILET_O_FLANK] = wellFed.AGILITY_STAMINA,
+    }) do
+        ns.mappedItemBuffs[itemId] = buffId
+    end
+end
 
 -- Reverse lookup: buff spell ID → set of item IDs that produce that buff. A non-nil
 -- subtable means "we know this buff"; the subtable is a set so membership tests are O(1).
