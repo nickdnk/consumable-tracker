@@ -80,6 +80,8 @@ Forever runs on the modern game client, and a few things work differently there:
 - **Weapon enchants.** Shaman imbues last an hour and rogue poisons carry more charges.
 - **Defaults.** Class defaults use Forever's foods and elixirs, matched to the stats each class uses. Spells that do not
   exist on Forever, such as Blessing of Salvation, are left out.
+- **Protection potions.** These last 2 minutes on Forever, and the combat log is not available to addons, so protection
+  potion rows show the estimated absorb without draining as damage is absorbed.
 - **In combat.** Forever hides some aura details from addons while combat restrictions are active. When that happens,
   rows keep their last known state instead of updating, and catch up once the details are readable again.
 

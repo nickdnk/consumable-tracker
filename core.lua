@@ -3014,6 +3014,10 @@ local function setBuffTimer(resolvedBuff, auraData)
     ConsumableTrackerAddon:updateState(resolvedBuff.row, computed.state)
 end
 
+-- Set when an aura update could not be read because combat restrictions hid it; the next readable
+-- UNIT_AURA or the end of combat runs a full rescan.
+local auraRefreshPending = false
+
 -- False while combat restrictions hide the aura's fields as secret values.
 ---@param auraData AuraData
 ---@return boolean
@@ -3030,8 +3034,10 @@ end
 ---@param auraIds integer[]
 local function updateBuffsFromAuras(auraIds)
     for _, auraId in pairs(auraIds) do
+        if ns.api.IsSecret(auraId) then
+            auraRefreshPending = true
         -- check if the buff is one we're tracking
-        if ConsumableTrackerAddon.addonState.auraInstances[auraId] then
+        elseif ConsumableTrackerAddon.addonState.auraInstances[auraId] then
             local auraData = C_UnitAuras.GetAuraDataByAuraInstanceID("player", auraId)
 
             if auraData and isAuraReadable(auraData) then
@@ -3047,8 +3053,10 @@ local function removeBuffsFromAuras(auraIds)
     local rowsToReset = {}
     for _, auraId in pairs(auraIds) do
         -- check if the buff is one we're tracking
-        local spellId = ConsumableTrackerAddon.addonState.auraInstances[auraId]
-        if spellId then
+        local spellId = not ns.api.IsSecret(auraId) and ConsumableTrackerAddon.addonState.auraInstances[auraId]
+        if ns.api.IsSecret(auraId) then
+            auraRefreshPending = true
+        elseif spellId then
             local removedBuff = ConsumableTrackerAddon.addonState.spellIdToResolvedBuff[spellId]
             -- Make sure we don't try this again before it's added back
             ConsumableTrackerAddon.addonState.auraInstances[auraId] = nil
@@ -3113,10 +3121,12 @@ local function checkBuffs()
         -- A full rescan with hidden auras would reset rows that are still active; keep the
         -- current state until the auras are readable again.
         if not isAuraReadable(auraData) then
+            auraRefreshPending = true
             return
         end
         auras[#auras + 1] = auraData
     end
+    auraRefreshPending = false
 
     -- reset aura mappings
     ConsumableTrackerAddon.addonState.auraInstances = {}
@@ -3303,6 +3313,10 @@ function ConsumableTrackerAddon:PLAYER_REGEN_ENABLED()
         end)
         return
     elseif not InCombatLockdown() then
+        if auraRefreshPending then
+            checkBuffs()
+            attemptToUpdateVisibleRows()
+        end
         determineVisibility() -- always call this because of "hide in combat" feature.
         if ConsumableTrackerAddon.addonState.requiresFrameUpdates then
             setBuffContainerSize()
@@ -5476,7 +5490,20 @@ function ConsumableTrackerAddon:UNIT_AURA(_, target, data)
     -- Whenever an aura affects the player, we obviously update buffs.
     -- Enchants don't trigger this event.
 
-    if data.isFullUpdate then
+    -- Combat restrictions can hide the update itself; testing a hidden value throws, so wait for
+    -- the next readable update or the end of combat and rescan then.
+    local api = ns.api
+    if
+        api.IsSecret(data.isFullUpdate)
+        or api.IsSecret(data.addedAuras)
+        or api.IsSecret(data.updatedAuraInstanceIDs)
+        or api.IsSecret(data.removedAuraInstanceIDs)
+    then
+        auraRefreshPending = true
+        return
+    end
+
+    if data.isFullUpdate or auraRefreshPending then
         checkBuffs()
     else
         if data.removedAuraInstanceIDs then
@@ -5984,7 +6011,11 @@ function ConsumableTrackerAddon:OnEnable()
     self:RegisterEvent("PLAYER_EQUIPMENT_CHANGED")
     self:RegisterEvent("PLAYER_REGEN_DISABLED")
     self:RegisterEvent("PLAYER_REGEN_ENABLED")
-    self:RegisterEvent("COMBAT_LOG_EVENT_UNFILTERED")
+    -- The combat log is restricted to Blizzard code on WoW Forever, so protection potions show
+    -- their estimated absorb there without draining as damage is absorbed.
+    if not ns.isForever then
+        self:RegisterEvent("COMBAT_LOG_EVENT_UNFILTERED")
+    end
     self:RegisterEvent("GROUP_ROSTER_UPDATE")
     -- CURSOR_CHANGED fires on item pickup across Classic/TBC; CURSOR_UPDATE does not (and the
     -- gating to it broke the enchant zone). Prefer CURSOR_CHANGED, fall back if it's unknown.
@@ -6110,29 +6141,48 @@ function ConsumableTrackerAddon:PrintHelp()
     end
 end
 
-GameTooltip:HookScript("OnTooltipSetItem", function(self)
-    if not ConsumableTrackerAddon.db.profile.config.showIdOnTooltip then
+---@param tooltip GameTooltipFrame
+---@param itemID integer?
+local function addItemIdLine(tooltip, itemID)
+    if not itemID or not ConsumableTrackerAddon.db.profile.config.showIdOnTooltip then
         return
     end
-    local _, link = self:GetItem()
-    if link then
-        local itemID = tonumber(string.match(link, "item:(%d+)"))
-        if itemID then
-            self:AddLine(string.format(L.TOOLTIP_ITEM_ID, itemID), 0.5, 1, 0.5)
-        end
-    end
-end)
+    tooltip:AddLine(string.format(L.TOOLTIP_ITEM_ID, itemID), 0.5, 1, 0.5)
+end
 
-GameTooltip:HookScript("OnTooltipSetSpell", function(self)
-    if not ConsumableTrackerAddon.db.profile.config.showIdOnTooltip then
+---@param tooltip GameTooltipFrame
+---@param spellID integer?
+local function addSpellIdLines(tooltip, spellID)
+    if not spellID or not ConsumableTrackerAddon.db.profile.config.showIdOnTooltip then
         return
     end
-    local _, id = self:GetSpell()
-    if id then
-        local rank = ns.api.GetSpellSubtext(id)
-        if rank and rank ~= "" then
-            self:AddLine(rank, 0.7, 0.7, 0.7)
-        end
-        self:AddLine(string.format(L.TOOLTIP_SPELL_ID, id), 0.5, 1, 0.5)
+    local rank = ns.api.GetSpellSubtext(spellID)
+    if rank and rank ~= "" then
+        tooltip:AddLine(rank, 0.7, 0.7, 0.7)
     end
-end)
+    tooltip:AddLine(string.format(L.TOOLTIP_SPELL_ID, spellID), 0.5, 1, 0.5)
+end
+
+-- WoW Forever's client has no OnTooltipSetItem/OnTooltipSetSpell scripts; tooltip data goes
+-- through TooltipDataProcessor post-calls instead.
+if ns.isForever then
+    TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Item, function(tooltip, data)
+        if tooltip == GameTooltip and data then
+            addItemIdLine(tooltip, data.id)
+        end
+    end)
+    TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Spell, function(tooltip, data)
+        if tooltip == GameTooltip and data then
+            addSpellIdLines(tooltip, data.id)
+        end
+    end)
+else
+    GameTooltip:HookScript("OnTooltipSetItem", function(self)
+        local _, link = self:GetItem()
+        addItemIdLine(self, link and tonumber(string.match(link, "item:(%d+)")))
+    end)
+    GameTooltip:HookScript("OnTooltipSetSpell", function(self)
+        local _, id = self:GetSpell()
+        addSpellIdLines(self, id)
+    end)
+end

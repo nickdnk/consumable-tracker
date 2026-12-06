@@ -997,6 +997,16 @@ C_SpellBook = {
 
 Enum = {
     SpellBookSpellBank = { Player = 0, Pet = 1 },
+    TooltipDataType = { Item = 0, Spell = 1 },
+}
+
+---@class TooltipData
+---@field id integer?
+
+---@class TooltipDataProcessor
+---@field AddTooltipPostCall fun(dataType:integer, callback:fun(tooltip:GameTooltipFrame, data:TooltipData?))
+TooltipDataProcessor = {
+    AddTooltipPostCall = function() end,
 }
 
 ---@class C_UnitAuras
