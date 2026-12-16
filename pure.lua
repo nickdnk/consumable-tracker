@@ -510,10 +510,74 @@ function ns.Pure.MoveRow(config, src, dst)
     return true
 end
 
+---@class RemovedEnchant
+---@field id integer
+---@field rowName string
+
+--- Strips weapon enchant items from `items` lists, in place. They need an `enchants` row with a
+--- weapon slot, and the validator rejects the whole config otherwise. An item ends up here when it
+--- was added before the addon knew it as an enchant. Rows left without entries are removed.
+---@param config BuffConfig[]
+---@return RemovedEnchant[] removed
+function ns.Pure.RemoveMisplacedEnchants(config)
+    ---@type RemovedEnchant[]
+    local removed = {}
+    if type(config) ~= "table" then
+        return removed
+    end
+    for rowIndex = #config, 1, -1 do
+        local row = config[rowIndex]
+        local items = type(row) == "table" and row.items
+        if type(items) == "table" then
+            ---@param list any[]
+            ---@param index integer
+            local function removeIfEnchant(list, index)
+                local id = list[index]
+                if ns.mappedEnchantItems[id] then
+                    table.remove(list, index)
+                    table.insert(removed, 1, { id = id, rowName = tostring(row.name) })
+                    return true
+                end
+                return false
+            end
+            local changed = false
+            for i = #items, 1, -1 do
+                local entry = items[i]
+                if type(entry) == "table" and type(entry.ids) == "table" then
+                    local entryChanged = false
+                    for j = #entry.ids, 1, -1 do
+                        entryChanged = removeIfEnchant(entry.ids, j) or entryChanged
+                    end
+                    if entryChanged and #entry.ids == 0 then
+                        table.remove(items, i)
+                    end
+                    changed = changed or entryChanged
+                else
+                    changed = removeIfEnchant(items, i) or changed
+                end
+            end
+            if changed and #items == 0 then
+                table.remove(config, rowIndex)
+            end
+        end
+    end
+    return removed
+end
+
+--- True when the enchant occupies the imbue slot, which stacks with temporary enchants (oils,
+--- stones) on the same weapon. Only WoW Forever flags imbues; elsewhere every enchant is one type.
+---@param id integer  -- enchant item ID or imbue spell ID
+---@return boolean
+function ns.Pure.IsImbue(id)
+    local enchant = (ns.mappedEnchantItems or {})[id] or (ns.mappedEnchantSpells or {})[id]
+    return enchant ~= nil and enchant.imbue == true
+end
+
 --- Decide where a dropped enchant (item or imbue spell) belongs for a given weapon slot.
----  - id already present on the row for that slot → "duplicate"
----  - an enchant row already exists for that slot → append to it → "merged"
+---  - id already present on any row for that slot → "duplicate"
+---  - a row for that slot holds only enchants of the same type → append to it → "merged"
 ---  - otherwise append a new enchant row with that slot → "added"
+--- Types that stack get separate rows because a row displays a single active enchant.
 ---@param config BuffConfig[]
 ---@param id integer                   -- enchant item ID or imbue spell ID
 ---@param slot WeaponSlot              -- "mainhand" | "offhand"
@@ -523,30 +587,29 @@ end
 ---@return DropPlacement placement
 ---@return integer rowIndex
 function ns.Pure.PlaceDroppedEnchant(config, id, slot, newName, insertAtTop, merge)
-    if merge then
-        for i, row in ipairs(config) do
-            if row.slot == slot and row.enchants then
-                for _, existing in ipairs(row.enchants) do
-                    if existing == id then
-                        return "duplicate", i
-                    end
+    local imbue = ns.Pure.IsImbue(id)
+    ---@type integer?
+    local mergeIndex
+    for i, row in ipairs(config) do
+        if row.slot == slot and row.enchants then
+            local sameType = true
+            for _, existing in ipairs(row.enchants) do
+                -- A duplicate id on the same slot would be silently ignored at validation; report
+                -- it so the caller can show a useful error.
+                if existing == id then
+                    return "duplicate", i
                 end
-                row.enchants[#row.enchants + 1] = id
-                return "merged", i
+                sameType = sameType and ns.Pure.IsImbue(existing) == imbue
+            end
+            if sameType and not mergeIndex then
+                mergeIndex = i
             end
         end
-    else
-        -- Even when not merging, a duplicate id on the same slot would be silently
-        -- ignored at validation; report it so the caller can show a useful error.
-        for i, row in ipairs(config) do
-            if row.slot == slot and row.enchants then
-                for _, existing in ipairs(row.enchants) do
-                    if existing == id then
-                        return "duplicate", i
-                    end
-                end
-            end
-        end
+    end
+    if merge and mergeIndex then
+        local enchants = config[mergeIndex].enchants
+        enchants[#enchants + 1] = id
+        return "merged", mergeIndex
     end
     local newRow = { name = newName, enchants = { id }, slot = slot }
     if insertAtTop then

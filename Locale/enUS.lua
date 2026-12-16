@@ -281,6 +281,10 @@ L.MSG_ALREADY_TRACKED = "'%s' is already tracked (row %d)."
 -- Bare-fragment used inside other error messages when validator returns no detail.
 -- Appended after a "Could not add 'X': " prefix.
 L.MSG_INVALID_CONFIG = "Invalid configuration."
+-- Chat warning when a weapon enchant tracked as a plain item is dropped from the config.
+-- First %s = item link, second %s = row name.
+L.MSG_REMOVED_ENCHANT =
+    "Removed %s from row '%s': weapon enchants need a weapon slot. To track it again, open edit mode and drop it on the main-hand or off-hand area."
 -- Printed when a drop / manual-add commit fails validation. %s = entry label, %s = reason
 -- (a validator error message, or the bare MSG_INVALID_CONFIG fallback above).
 L.MSG_COULD_NOT_ADD = "Could not add '%s': %s"
@@ -521,6 +525,7 @@ L.ROW_WIZARD_MANA_OIL = "Wizard/Mana Oil"
 L.ROW_MANA_OIL_IMBUE = "Mana Oil/Imbue"
 -- Poison vs sharpening stone (rogue vs warrior off-hand options grouped).
 L.ROW_POISON_STONE = "Poison/Stone"
+L.ROW_POISON = "Poison"
 -- Imbue = weapon imbue spell (shaman/paladin/etc.). Keep as in-game term.
 L.ROW_IMBUE = "Imbue"
 -- Generic food/drink consumables (placeholder label for a food row).

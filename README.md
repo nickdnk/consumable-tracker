@@ -216,6 +216,10 @@ they would not stack.**
 Rogue poisons or Shaman imbues. The IDs in this list **must** be a valid item for a temporary enchant or a Shaman imbue
 spell. You are allowed to mix poisons and imbues with regular enchant items for the same slot.
 
+On WoW Forever, imbues (Shaman imbues, Rogue poisons and Mage scrolls) stack with oils and stones on the same weapon. A
+row shows one active enchant, so track the two types in separate rows with the same `slot`. Dropping an enchant in edit
+mode does this for you.
+
 Clicking any tracked enchant applies it to the slot it's bound to (mainhand or offhand).
 
 Rogue poisons will track either the remaining charges or the remaining duration, whichever is lower (percentage-wise).

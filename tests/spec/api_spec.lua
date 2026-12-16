@@ -31,6 +31,19 @@ describe("ns.api on Classic/TBC", function()
         assert.equals(123, icon)
     end)
 
+    it("lists mainhand and offhand enchants from the legacy global", function()
+        local saved = _G.GetWeaponEnchantInfo
+        _G.GetWeaponEnchantInfo = function()
+            return true, 1000, 5, 2628, true, 2000, 0, 2506
+        end
+        local active = ns.api.GetWeaponEnchants()
+        _G.GetWeaponEnchantInfo = saved
+        assert.same({
+            { slot = 16, id = 2628, timeLeft = 1000, charges = 5 },
+            { slot = 17, id = 2506, timeLeft = 2000, charges = 0 },
+        }, active)
+    end)
+
     it("treats every value as readable without issecretvalue", function()
         assert.is_false(ns.api.IsSecret(5))
     end)
@@ -61,7 +74,7 @@ describe("ns.api on WoW Forever", function()
         _G.GetSpellInfo = function()
             error("legacy GetSpellInfo called")
         end
-        _G.Enum = { SpellBookSpellBank = { Player = 0, Pet = 1 } }
+        _G.Enum = { SpellBookSpellBank = { Player = 0, Pet = 1 }, WeaponSlot = { MainHand = 0, OffHand = 1 } }
         _G.C_Spell = {
             GetSpellInfo = function(id)
                 return { name = "Spell " .. id, iconID = 99, castTime = 0, minRange = 0, maxRange = 0, spellID = id }
@@ -88,6 +101,15 @@ describe("ns.api on WoW Forever", function()
             end,
             GetItemCount = function()
                 return 0
+            end,
+            GetWeaponEnchantInfo = function(weaponSlot)
+                if weaponSlot ~= 0 then
+                    return { { hasEnchant = false } }
+                end
+                return {
+                    { hasEnchant = true, enchantType = 3, enchantID = 8717, timeLeft = 1000, charges = 0 },
+                    { hasEnchant = true, enchantType = 2, enchantID = 2628, timeLeft = 2000, charges = 0 },
+                }
             end,
         }
         _G.C_SpellBook = {
@@ -142,6 +164,13 @@ describe("ns.api on WoW Forever", function()
         assert.equals(7, ns.api.GetItemInfoInstant(7))
         assert.equals(77, ns.api.GetItemIcon(7))
         assert.same({ "Use", 42 }, { ns.api.GetItemSpell(7) })
+    end)
+
+    it("lists an imbue and an oil on the same weapon", function()
+        assert.same({
+            { slot = 16, id = 8717, timeLeft = 1000, charges = 0 },
+            { slot = 16, id = 2628, timeLeft = 2000, charges = 0 },
+        }, ns.api.GetWeaponEnchants())
     end)
 
     it("checks the player spellbook bank", function()

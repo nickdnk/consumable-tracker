@@ -144,6 +144,7 @@ end
 ---@field GROUP_ROSTER_UPDATE fun(self:ConsumableTrackerAddon)
 ---@field PLAYER_EQUIPMENT_CHANGED fun(self:ConsumableTrackerAddon, _:string, slot:integer, hasCurrent:boolean)
 ---@field UNIT_AURA fun(self:ConsumableTrackerAddon, _:string, target:string, data:any)
+---@field WEAPON_ENCHANT_CHANGED fun(self:ConsumableTrackerAddon)
 ---@field ACTIVE_TALENT_GROUP_CHANGED fun(self:ConsumableTrackerAddon)
 ---@field COMBAT_LOG_EVENT_UNFILTERED fun(self:ConsumableTrackerAddon)
 ---@field OnCursorChanged fun(self:ConsumableTrackerAddon)
@@ -336,6 +337,7 @@ end
 ---@field id integer
 ---@field duration integer
 ---@field charges integer?
+---@field imbue boolean? @WoW Forever: occupies the imbue slot, so it stacks with oils and stones
 
 ---@class ResolvedSpell
 ---@field spellID integer
@@ -551,6 +553,9 @@ end
 -- module-local so it survives addonState resets across config reloads and is reachable by
 -- the combat handler that auto-exits it.
 local editModeActive = false
+
+---@type fun(buffs: BuffConfig[])
+local removeMisplacedEnchants
 
 -- Forward declarations for cursor-anchored dropdowns + the manual-spell dialog. Bodies
 -- live further down the file (they need resolveItemBuff/School + commitDrop), but the
@@ -2364,6 +2369,7 @@ local function onShareDataReceived(prefix, payload, distribution, sender)
             cleanBuffs[#cleanBuffs + 1] = row
         end
     end
+    removeMisplacedEnchants(cleanBuffs)
     -- Validate before prompting. result == 2 is a hard schema failure (likely a version
     -- skew between sender and receiver); surface it so the user knows to upgrade.
     -- result == 1 (item cache miss) is non-fatal and resolves later — pass through.
@@ -2828,69 +2834,51 @@ local function checkEnchants(chargesOnly)
         return {}
     end
 
-    local hasMh, mhExpiration, mhCharges, mhEnchantId, hasOh, ohExpiration, ohCharges, ohEnchantId =
-        GetWeaponEnchantInfo()
-
-    if chargesOnly and (not hasMh or mhCharges == 0) and (not hasOh or ohCharges == 0) then
-        return {} -- return value ignored here.
-    end
-
     ---@type table<integer,true>
     local foundEnchantsAtRows = {}
 
-    ---@param msExpiration number
-    ---@return number
-    local function convertExpiration(msExpiration)
-        -- for some reason, this is milliseconds.
-        return GetTime() + (msExpiration / 1000)
-    end
+    for _, active in ipairs(ns.api.GetWeaponEnchants()) do
+        local slot = active.slot
+        local data = ConsumableTrackerAddon.addonState.enchantIdIdToResolvedBuff[slot][active.id]
+        -- A row shows one enchant; when two on the same weapon share a row, the first one wins.
+        if data and not foundEnchantsAtRows[data.row] then
+            -- used to prevent resetting updated rows after this function.
+            foundEnchantsAtRows[data.row] = true
 
-    if hasMh or hasOh then
-        for slot, map in pairs(ConsumableTrackerAddon.addonState.enchantIdIdToResolvedBuff) do
-            for enchantId, data in pairs(map) do
-                if
-                    (slot == utils.ENCHANT_SLOT_MAINHAND and enchantId == mhEnchantId)
-                    or (slot == utils.ENCHANT_SLOT_OFFHAND and enchantId == ohEnchantId)
-                then
-                    -- used to prevent resetting updated rows after this function.
-                    foundEnchantsAtRows[data.row] = true
+            ---@type PoisonCharges
+            local charges = {
+                remaining = active.charges,
+                maximum = (data.enchant and data.enchant.charges) or 0,
+            }
 
-                    ---@type PoisonCharges
-                    local charges = {
-                        remaining = slot == utils.ENCHANT_SLOT_MAINHAND and mhCharges or ohCharges,
-                        maximum = (data.enchant and data.enchant.charges) or 0,
-                    }
-
-                    if chargesOnly then
-                        ConsumableTrackerAddon:updateState(data.row, {
-                            charges = charges,
-                        })
-                    else
-                        ---@type StateUpdate
-                        local update = {
-                            charges = charges,
-                            duration = {
-                                duration = data.enchant.duration * 60, -- provided in minutes
-                                expirationTime = convertExpiration(
-                                    slot == utils.ENCHANT_SLOT_MAINHAND and mhExpiration or ohExpiration
-                                ),
-                            },
-                            textColor = { r = 1, g = 1, b = 1 },
-                            desaturateIcon = false,
-                        }
-                        if data.item then
-                            -- Use the name and icon of the applied item
-                            update.name = utils.AddEnchantPrefix(slot, data.item.name)
-                            update.icon = data.item.icon
-                        end
-                        if data.spell then
-                            -- Use the name and icon of the spell
-                            update.name = utils.AddEnchantPrefix(slot, data.spell.name)
-                            update.icon = data.spell.icon
-                        end
-                        ConsumableTrackerAddon:updateState(data.row, update)
-                    end
+            if chargesOnly then
+                if active.charges > 0 then
+                    ConsumableTrackerAddon:updateState(data.row, {
+                        charges = charges,
+                    })
                 end
+            else
+                ---@type StateUpdate
+                local update = {
+                    charges = charges,
+                    duration = {
+                        duration = data.enchant.duration * 60, -- provided in minutes
+                        expirationTime = GetTime() + (active.timeLeft / 1000),
+                    },
+                    textColor = { r = 1, g = 1, b = 1 },
+                    desaturateIcon = false,
+                }
+                if data.item then
+                    -- Use the name and icon of the applied item
+                    update.name = utils.AddEnchantPrefix(slot, data.item.name)
+                    update.icon = data.item.icon
+                end
+                if data.spell then
+                    -- Use the name and icon of the spell
+                    update.name = utils.AddEnchantPrefix(slot, data.spell.name)
+                    update.icon = data.spell.icon
+                end
+                ConsumableTrackerAddon:updateState(data.row, update)
             end
         end
     end
@@ -3366,6 +3354,11 @@ function ConsumableTrackerAddon:BAG_UPDATE_COOLDOWN()
     end
 
     checkItemCooldowns()
+end
+
+-- Covers imbue spells, which change a weapon enchant without touching bags or equipment.
+function ConsumableTrackerAddon:WEAPON_ENCHANT_CHANGED()
+    debouncedRecount()
 end
 
 -- Swapping mainhand and offhand directly does not trigger an inventory update, so we
@@ -5371,7 +5364,7 @@ function ConsumableTrackerAddon:AddEnchantFromCursor(slot)
 
     local config = ns.Pure.DeepCopy(getTrackedBuffs())
     local insertAtTop = ConsumableTrackerAddon.db.profile.config.mainAnchor == "BOTTOMLEFT"
-    -- Drop-zone always merges into an existing same-slot row;
+    -- Drop-zone always merges into an existing same-slot row of the same enchant type;
     -- the manual-add dialog is the only path that opts out via the merge checkbox.
     local placement, rowIndex = ns.Pure.PlaceDroppedEnchant(config, id, slot, label, insertAtTop, true)
 
@@ -5622,6 +5615,18 @@ local function applyConfig(configuration)
     refreshProfileLabel()
 end
 
+-- Drop weapon enchants tracked as plain items so the rest of the config still loads, and tell the
+-- user how to add them back.
+---@param buffs BuffConfig[]
+removeMisplacedEnchants = function(buffs)
+    for _, removed in ipairs(ns.Pure.RemoveMisplacedEnchants(buffs)) do
+        local _, link = ns.api.GetItemInfo(removed.id)
+        ConsumableTrackerAddon:Print(
+            string.format(L.MSG_REMOVED_ENCHANT, link or ("item:" .. removed.id), removed.rowName)
+        )
+    end
+end
+
 -- Rebuild the UI for the active config + refresh chrome. Defers in combat, retries transient
 -- item-cache misses, then on success runs the full bar rebuild + label refresh + open-panel
 -- refresh. Always finishes with determineVisibility.
@@ -5643,6 +5648,7 @@ function reloadActiveConfig(retriesLeft)
         ns.RefreshOptions()
     end
 
+    removeMisplacedEnchants(getTrackedBuffs())
     local loadResult, configuration, errorDescription = ns.Validator.Validate(true, getTrackedBuffs())
     if loadResult ~= 0 then
         -- Item lookups need server round-trips. Retry a few times with leniency so missing
@@ -6016,6 +6022,7 @@ function ConsumableTrackerAddon:OnEnable()
     if not ns.isForever then
         self:RegisterEvent("COMBAT_LOG_EVENT_UNFILTERED")
     end
+    self:RegisterEvent("WEAPON_ENCHANT_CHANGED")
     self:RegisterEvent("GROUP_ROSTER_UPDATE")
     -- CURSOR_CHANGED fires on item pickup across Classic/TBC; CURSOR_UPDATE does not (and the
     -- gating to it broke the enchant zone). Prefer CURSOR_CHANGED, fall back if it's unknown.

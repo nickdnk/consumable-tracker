@@ -112,6 +112,45 @@ function ns.api.GetItemIcon(itemId)
     return C_Item.GetItemIconByID(itemId)
 end
 
+---@class ActiveWeaponEnchant
+---@field slot 16|17
+---@field id integer
+---@field timeLeft number milliseconds
+---@field charges integer
+
+--- Lists every active weapon enchant. On WoW Forever a weapon can hold an imbue (shaman imbue,
+--- rogue poison, mage scroll) and a temporary enchant (oil, stone) at once; GetWeaponEnchantInfo
+--- only reports the imbue there, so each slot is read through C_Item.
+---@return ActiveWeaponEnchant[]
+function ns.api.GetWeaponEnchants()
+    ---@type ActiveWeaponEnchant[]
+    local active = {}
+    if not ns.isForever then
+        local hasMh, mhTimeLeft, mhCharges, mhId, hasOh, ohTimeLeft, ohCharges, ohId = GetWeaponEnchantInfo()
+        if hasMh then
+            active[#active + 1] = { slot = 16, id = mhId, timeLeft = mhTimeLeft, charges = mhCharges }
+        end
+        if hasOh then
+            active[#active + 1] = { slot = 17, id = ohId, timeLeft = ohTimeLeft, charges = ohCharges }
+        end
+        return active
+    end
+    for _, slot in ipairs({ 16, 17 }) do
+        local weaponSlot = slot == 16 and Enum.WeaponSlot.MainHand or Enum.WeaponSlot.OffHand
+        for _, enchant in ipairs(C_Item.GetWeaponEnchantInfo(weaponSlot) or {}) do
+            if enchant.hasEnchant then
+                active[#active + 1] = {
+                    slot = slot,
+                    id = enchant.enchantID,
+                    timeLeft = enchant.timeLeft,
+                    charges = enchant.charges,
+                }
+            end
+        end
+    end
+    return active
+end
+
 ---@class ConsumableTrackerUtils
 ---@field ENCHANT_SLOT_MAINHAND 16
 ---@field ENCHANT_SLOT_OFFHAND 17
@@ -1332,6 +1371,23 @@ ns.mappedItems = {
     ["ELIXIR_OF_FORTITUDE_FOREVER"] = 250334,
     ["ELIXIR_OF_GREATER_FORTITUDE"] = 250335,
     ["ELIXIR_OF_THE_PHALANX"] = 250329,
+    -- WoW Forever mage scrolls that imbue a weapon
+    ["SCROLL_OF_IMBUE_LESSER_FLAME"] = 274947,
+    ["SCROLL_OF_IMBUE_CHILLKNIFE"] = 275067,
+    ["SCROLL_OF_IMBUE_FROST"] = 277485,
+    ["SCROLL_OF_IMBUE_STRIKING"] = 277486,
+    ["SCROLL_OF_IMBUE_BALEFLAME"] = 277487,
+    ["SCROLL_OF_IMBUE_ICEKNIFE"] = 277488,
+    ["SCROLL_OF_IMBUE_SPARK"] = 277489,
+    ["SCROLL_OF_IMBUE_ACCURACY"] = 277494,
+    ["SCROLL_OF_IMBUE_QUICKENING"] = 277495,
+    ["SCROLL_OF_IMBUE_BALEFROST"] = 277496,
+    ["SCROLL_OF_IMBUE_FLAME"] = 277497,
+    ["SCROLL_OF_IMBUE_MANABLADE"] = 277498,
+    ["SCROLL_OF_IMBUE_GREATER_FLAME"] = 277500,
+    ["SCROLL_OF_IMBUE_GREATER_FROST"] = 277501,
+    ["SCROLL_OF_IMBUE_PRECISION"] = 277502,
+    ["SCROLL_OF_IMBUE_SPELLBREAK"] = 277503,
 }
 
 -- Weapon imbue *spell* IDs (shaman). Kept separate from ns.mappedItems because
@@ -1582,14 +1638,65 @@ if expansionLevel >= 2 then
         ns.mappedEnchantItems[k] = v
     end
 end
--- WoW Forever: shaman imbues last an hour, rogue poisons carry more charges and some stones
--- come in a second item that applies the same enchant.
+-- WoW Forever: shaman imbues last an hour, rogue poisons carry more charges, some stones come in
+-- a second item that applies the same enchant and mages can imbue weapons with scrolls.
 if ns.isForever then
     ns.mappedEnchantItems[ns.mappedItems.ELEMENTAL_SHARPENING_STONE_FOREVER] = { duration = 30, id = 2506, level = nil }
     ns.mappedEnchantItems[ns.mappedItems.ROUGH_SHARPENING_STONE_FOREVER] = { duration = 30, id = 40, level = nil }
 
+    -- Mage imbue scrolls. Spellbreak casts the same spell as Lesser Flame, so they share an enchant.
+    for item, enchant in pairs({
+        [ns.mappedItems.SCROLL_OF_IMBUE_LESSER_FLAME] = { duration = 60, id = 8700, level = 5 },
+        [ns.mappedItems.SCROLL_OF_IMBUE_CHILLKNIFE] = { duration = 60, id = 8698, level = 5 },
+        [ns.mappedItems.SCROLL_OF_IMBUE_FROST] = { duration = 60, id = 8709, level = 16 },
+        [ns.mappedItems.SCROLL_OF_IMBUE_STRIKING] = { duration = 60, id = 8708, level = 16 },
+        [ns.mappedItems.SCROLL_OF_IMBUE_BALEFLAME] = { duration = 60, id = 8706, level = 16 },
+        [ns.mappedItems.SCROLL_OF_IMBUE_ICEKNIFE] = { duration = 60, id = 8710, level = 16 },
+        [ns.mappedItems.SCROLL_OF_IMBUE_SPARK] = { duration = 60, id = 8707, level = 16 },
+        [ns.mappedItems.SCROLL_OF_IMBUE_ACCURACY] = { duration = 60, id = 8711, level = 25 },
+        [ns.mappedItems.SCROLL_OF_IMBUE_QUICKENING] = { duration = 60, id = 8712, level = 25 },
+        [ns.mappedItems.SCROLL_OF_IMBUE_BALEFROST] = { duration = 60, id = 8714, level = 25 },
+        [ns.mappedItems.SCROLL_OF_IMBUE_FLAME] = { duration = 60, id = 8713, level = 25 },
+        [ns.mappedItems.SCROLL_OF_IMBUE_MANABLADE] = { duration = 60, id = 8715, level = 25 },
+        [ns.mappedItems.SCROLL_OF_IMBUE_GREATER_FLAME] = { duration = 60, id = 8716, level = 46 },
+        [ns.mappedItems.SCROLL_OF_IMBUE_GREATER_FROST] = { duration = 60, id = 8717, level = 46 },
+        [ns.mappedItems.SCROLL_OF_IMBUE_PRECISION] = { duration = 60, id = 8718, level = 46 },
+        [ns.mappedItems.SCROLL_OF_IMBUE_SPELLBREAK] = { duration = 60, id = 8700, level = 46 },
+    }) do
+        enchant.imbue = true
+        ns.mappedEnchantItems[item] = enchant
+    end
+
     for _, imbue in pairs(ns.mappedEnchantSpells) do
         imbue.duration = 60
+        imbue.imbue = true
+    end
+
+    -- Poisons fill the imbue slot too; oils, stones and fishing lures are temporary enchants.
+    for _, item in ipairs({
+        ns.mappedItems.INSTANT_TOXIN,
+        ns.mappedItems.INSTANT_POISON_1,
+        ns.mappedItems.INSTANT_POISON_2,
+        ns.mappedItems.INSTANT_POISON_3,
+        ns.mappedItems.INSTANT_POISON_4,
+        ns.mappedItems.INSTANT_POISON_5,
+        ns.mappedItems.INSTANT_POISON_6,
+        ns.mappedItems.DEADLY_POISON_1,
+        ns.mappedItems.DEADLY_POISON_2,
+        ns.mappedItems.DEADLY_POISON_3,
+        ns.mappedItems.DEADLY_POISON_4,
+        ns.mappedItems.DEADLY_POISON_5,
+        ns.mappedItems.WOUND_POISON_1,
+        ns.mappedItems.WOUND_POISON_2,
+        ns.mappedItems.WOUND_POISON_3,
+        ns.mappedItems.WOUND_POISON_4,
+        ns.mappedItems.CRIPPLING_POISON,
+        ns.mappedItems.CRIPPLING_POISON_2,
+        ns.mappedItems.MIND_NUMBING_POISON,
+        ns.mappedItems.MIND_NUMBING_POISON_2,
+        ns.mappedItems.MIND_NUMBING_POISON_3,
+    }) do
+        ns.mappedEnchantItems[item].imbue = true
     end
 
     for item, charges in pairs({

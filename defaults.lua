@@ -464,16 +464,27 @@ function ConsumableTrackerAddon:BuildDefaultConfig()
                 zanza("melee"),
             }
         elseif classIndex == 4 then
-            -- Rogue (poisons replace stone slot enchants)
-            rows = {
+            -- Rogue
+            local weaponRows = {
                 sharpStone("mainhand", roguePoisons),
                 sharpStone("offhand", roguePoisons),
+            }
+            if ns.isForever then
+                -- Poisons stack with stones there, so each gets its own row.
+                weaponRows = {
+                    { name = L.ROW_POISON, enchants = roguePoisons, slot = "mainhand" },
+                    { name = L.ROW_POISON, enchants = roguePoisons, slot = "offhand" },
+                    sharpStone("mainhand"),
+                    sharpStone("offhand"),
+                }
+            end
+            rows = concatTables(weaponRows, {
                 elixir("strength"),
                 elixir("ap"),
                 flask("physical"),
                 elixir("mongoose"),
                 zanza("melee"),
-            }
+            })
         elseif classIndex == 5 then
             -- Priest
             rows = concatTables({
@@ -507,24 +518,49 @@ function ConsumableTrackerAddon:BuildDefaultConfig()
                 },
             }, healerRows())
         elseif classIndex == 7 then
-            -- Shaman (replace mana oil row with mana oil + imbues)
-            rows = {
+            -- Shaman
+            local weaponRows = { manaOil("mainhand", L.ROW_MANA_OIL_IMBUE, shamanImbues) }
+            if ns.isForever then
+                -- Imbues stack with oils there, so each gets its own row.
+                weaponRows = {
+                    { name = L.ROW_IMBUE, enchants = shamanImbues, slot = "mainhand" },
+                    manaOil("mainhand"),
+                }
+            end
+            rows = concatTables(
                 {
-                    name = L.ROW_LIGHTNING_SHIELD,
-                    buffs = {
-                        ns.mappedClassSpells.LIGHTNING_SHIELD_7,
+                    {
+                        name = L.ROW_LIGHTNING_SHIELD,
+                        buffs = {
+                            ns.mappedClassSpells.LIGHTNING_SHIELD_7,
+                        },
                     },
                 },
-                manaOil("mainhand", L.ROW_MANA_OIL_IMBUE, shamanImbues),
-                flask("healer"),
-                elixir("mageblood"),
-                zanza("caster"),
-            }
+                weaponRows,
+                {
+                    flask("healer"),
+                    elixir("mageblood"),
+                    zanza("caster"),
+                }
+            )
             if ns.isForever then
                 rows[#rows + 1] = elixir("cleric")
             end
         elseif classIndex == 8 then
             -- Mage
+            local mageImbueRows = {}
+            if ns.isForever then
+                -- Highest-level staff scrolls; they stack with the wizard oil row.
+                mageImbueRows[1] = {
+                    name = L.ROW_IMBUE,
+                    enchants = {
+                        ns.mappedItems.SCROLL_OF_IMBUE_GREATER_FROST,
+                        ns.mappedItems.SCROLL_OF_IMBUE_GREATER_FLAME,
+                        ns.mappedItems.SCROLL_OF_IMBUE_PRECISION,
+                    },
+                    slot = "mainhand",
+                }
+            end
             rows = concatTables({
                 {
                     name = L.ROW_ARMOR,
@@ -542,7 +578,7 @@ function ConsumableTrackerAddon:BuildDefaultConfig()
                     },
                 },
                 elixir("frost"),
-            }, casterRows())
+            }, mageImbueRows, casterRows())
         elseif classIndex == 9 then
             -- Warlock
             rows = concatTables({
