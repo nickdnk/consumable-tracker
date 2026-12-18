@@ -1,6 +1,6 @@
 -- Item → buff and enchant mappings differ between Classic Era and WoW Forever.
 
-local function loadNs(projectId)
+local function loadNs(projectId, expansionLevel)
     local ns = {}
     local function loadModule(path)
         local loader = assert(loadfile(path))
@@ -10,6 +10,7 @@ local function loadNs(projectId)
     loadModule("stubs/wow.lua")
     loadModule("Locale/enUS.lua")
     _G.WOW_PROJECT_ID = projectId
+    WowMockFixtures.expansionLevel = expansionLevel or 0
     loadModule("util.lua")
     loadModule("pure.lua")
     _G.WOW_PROJECT_ID = saved
@@ -35,17 +36,44 @@ describe("Classic Era mappings", function()
         assert.is_nil(ns.mappedItemBuffs[items.TENDER_WOLF_STEAK_FOREVER])
     end)
 
-    it("does not map the Forever-only stone items", function()
+    it("does not map the Forever-only stone and oil items", function()
         assert.is_nil(ns.mappedEnchantItems[items.ELEMENTAL_SHARPENING_STONE_FOREVER])
+        assert.is_nil(ns.mappedEnchantItems[items.LESSER_WIZARD_OIL_FOREVER])
     end)
 
     it("does not map the Forever-only mage imbue scrolls", function()
         assert.is_nil(ns.mappedEnchantItems[items.SCROLL_OF_IMBUE_GREATER_FROST])
     end)
 
+    it("does not map the warlock stones, which are off-hand items there", function()
+        assert.is_nil(ns.mappedEnchantItems[items.MAJOR_FIRESTONE])
+        assert.is_nil(ns.mappedEnchantItems[items.MAJOR_SPELLSTONE])
+    end)
+
     it("keeps classic imbue durations and poison charges", function()
         assert.equals(5, ns.mappedEnchantSpells[ns.mappedImbues.WINDFURY_WEAPON_4].duration)
         assert.equals(115, ns.mappedEnchantItems[items.INSTANT_POISON_6].charges)
+    end)
+end)
+
+describe("TBC and later mappings", function()
+    it("drops poison charges and uses half-hour shaman imbues on TBC", function()
+        local ns = loadNs(nil, 1)
+        local items = ns.mappedItems
+        assert.is_nil(ns.mappedEnchantItems[items.INSTANT_POISON_6].charges)
+        assert.is_nil(ns.mappedEnchantItems[items.DEADLY_POISON_5].charges)
+        for _, imbue in pairs(ns.mappedEnchantSpells) do
+            assert.equals(30, imbue.duration)
+        end
+        assert.equals(10, ns.mappedEnchantItems[items.AQUADYNAMIC_FISH_ATTRACTOR].duration)
+        assert.equals(2684, ns.mappedEnchantItems[items.CONSECRATED_SHARPENING_STONE].id)
+    end)
+
+    it("maps the consecrated stone and blessed oil to their Wrath enchants", function()
+        local ns = loadNs(nil, 2)
+        local items = ns.mappedItems
+        assert.equals(3593, ns.mappedEnchantItems[items.CONSECRATED_SHARPENING_STONE].id)
+        assert.equals(3592, ns.mappedEnchantItems[items.BLESSED_WIZARD_OIL].id)
     end)
 end)
 
@@ -86,9 +114,10 @@ describe("WoW Forever mappings", function()
         assert.equals(1248420, ns.mappedItemBuffs[items.COYOTE_STEAK])
     end)
 
-    it("maps the second stone items to the same enchants", function()
+    it("maps the second stone and oil items to the same enchants", function()
         assert.equals(2506, ns.mappedEnchantItems[items.ELEMENTAL_SHARPENING_STONE_FOREVER].id)
         assert.equals(40, ns.mappedEnchantItems[items.ROUGH_SHARPENING_STONE_FOREVER].id)
+        assert.equals(2626, ns.mappedEnchantItems[items.LESSER_WIZARD_OIL_FOREVER].id)
     end)
 
     it("maps every mage imbue scroll to an hour-long enchant", function()
@@ -115,6 +144,25 @@ describe("WoW Forever mappings", function()
             assert.is_true(enchant ~= nil, name)
             assert.equals(enchantId, enchant.id, name)
             assert.equals(60, enchant.duration, name)
+        end
+    end)
+
+    it("maps every warlock stone rank to a two-hour imbue", function()
+        local expected = {
+            LESSER_FIRESTONE = 1803,
+            FIRESTONE = 1823,
+            GREATER_FIRESTONE = 1824,
+            MAJOR_FIRESTONE = 1825,
+            SPELLSTONE = 8059,
+            GREATER_SPELLSTONE = 8060,
+            MAJOR_SPELLSTONE = 8061,
+        }
+        for name, enchantId in pairs(expected) do
+            local enchant = ns.mappedEnchantItems[items[name]]
+            assert.is_true(enchant ~= nil, name)
+            assert.equals(enchantId, enchant.id, name)
+            assert.equals(120, enchant.duration, name)
+            assert.is_true(ns.Pure.IsImbue(items[name]), name)
         end
     end)
 

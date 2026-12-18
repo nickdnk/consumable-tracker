@@ -581,6 +581,18 @@ function ConsumableTrackerAddon:BuildDefaultConfig()
             }, mageImbueRows, casterRows())
         elseif classIndex == 9 then
             -- Warlock
+            local warlockImbueRows = {}
+            if ns.isForever then
+                -- Highest-rank stones; they stack with the wizard oil row.
+                warlockImbueRows[1] = {
+                    name = L.ROW_IMBUE,
+                    enchants = {
+                        ns.mappedItems.MAJOR_SPELLSTONE,
+                        ns.mappedItems.MAJOR_FIRESTONE,
+                    },
+                    slot = "mainhand",
+                }
+            end
             rows = concatTables({
                 {
                     name = L.ROW_DEMON_ARMOR,
@@ -601,7 +613,7 @@ function ConsumableTrackerAddon:BuildDefaultConfig()
                     },
                 },
                 elixir("shadow"),
-            }, casterRows())
+            }, warlockImbueRows, casterRows())
         elseif classIndex == 11 then
             -- Druid
             rows = concatTables({

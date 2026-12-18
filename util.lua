@@ -1361,6 +1361,7 @@ ns.mappedItems = {
     -- WoW Forever consumables
     ["ELEMENTAL_SHARPENING_STONE_FOREVER"] = 287980,
     ["ROUGH_SHARPENING_STONE_FOREVER"] = 287978,
+    ["LESSER_WIZARD_OIL_FOREVER"] = 287979,
     ["ELIXIR_OF_FIRE_POWER"] = 6373,
     ["ELIXIR_OF_THE_GRIZZLY"] = 250351,
     ["ELIXIR_OF_FEROCITY"] = 250350,
@@ -1388,6 +1389,14 @@ ns.mappedItems = {
     ["SCROLL_OF_IMBUE_GREATER_FROST"] = 277501,
     ["SCROLL_OF_IMBUE_PRECISION"] = 277502,
     ["SCROLL_OF_IMBUE_SPELLBREAK"] = 277503,
+    -- Warlock stones. On WoW Forever their Use imbues the weapon.
+    ["LESSER_FIRESTONE"] = 1254,
+    ["FIRESTONE"] = 13699,
+    ["GREATER_FIRESTONE"] = 13700,
+    ["MAJOR_FIRESTONE"] = 13701,
+    ["SPELLSTONE"] = 5522,
+    ["GREATER_SPELLSTONE"] = 13602,
+    ["MAJOR_SPELLSTONE"] = 13603,
 }
 
 -- Weapon imbue *spell* IDs (shaman). Kept separate from ns.mappedItems because
@@ -1601,6 +1610,15 @@ if expansionLevel >= 1 then
     ns.mappedEnchantItems[ns.mappedItems.MIND_NUMBING_POISON_2].duration = 60
     ns.mappedEnchantItems[ns.mappedItems.MIND_NUMBING_POISON_3].duration = 60
 
+    -- Poisons have no charges, shaman imbues last 30 minutes and the fish attractor 10.
+    for _, enchant in pairs(ns.mappedEnchantItems) do
+        enchant.charges = nil
+    end
+    for _, imbue in pairs(ns.mappedEnchantSpells) do
+        imbue.duration = 30
+    end
+    ns.mappedEnchantItems[ns.mappedItems.AQUADYNAMIC_FISH_ATTRACTOR].duration = 10
+
     for k, v in pairs({
 
         [ns.mappedItems.SUPERIOR_WIZARD_OIL] = { duration = 60, id = 2678, level = 58 },
@@ -1637,12 +1655,17 @@ if expansionLevel >= 2 then
     }) do
         ns.mappedEnchantItems[k] = v
     end
+    -- Consecrated stone and blessed oil apply stronger enchants.
+    ns.mappedEnchantItems[ns.mappedItems.CONSECRATED_SHARPENING_STONE].id = 3593
+    ns.mappedEnchantItems[ns.mappedItems.BLESSED_WIZARD_OIL].id = 3592
 end
--- WoW Forever: shaman imbues last an hour, rogue poisons carry more charges, some stones come in
--- a second item that applies the same enchant and mages can imbue weapons with scrolls.
+-- WoW Forever: shaman imbues last an hour, rogue poisons carry more charges, some stones and oils come in
+-- a second item that applies the same enchant and mages and warlocks can imbue weapons with
+-- scrolls and stones.
 if ns.isForever then
     ns.mappedEnchantItems[ns.mappedItems.ELEMENTAL_SHARPENING_STONE_FOREVER] = { duration = 30, id = 2506, level = nil }
     ns.mappedEnchantItems[ns.mappedItems.ROUGH_SHARPENING_STONE_FOREVER] = { duration = 30, id = 40, level = nil }
+    ns.mappedEnchantItems[ns.mappedItems.LESSER_WIZARD_OIL_FOREVER] = { duration = 30, id = 2626, level = nil }
 
     -- Mage imbue scrolls. Spellbreak casts the same spell as Lesser Flame, so they share an enchant.
     for item, enchant in pairs({
@@ -1662,6 +1685,20 @@ if ns.isForever then
         [ns.mappedItems.SCROLL_OF_IMBUE_GREATER_FROST] = { duration = 60, id = 8717, level = 46 },
         [ns.mappedItems.SCROLL_OF_IMBUE_PRECISION] = { duration = 60, id = 8718, level = 46 },
         [ns.mappedItems.SCROLL_OF_IMBUE_SPELLBREAK] = { duration = 60, id = 8700, level = 46 },
+    }) do
+        enchant.imbue = true
+        ns.mappedEnchantItems[item] = enchant
+    end
+
+    -- Warlock stones imbue the weapon for two hours. Levels are the stones' item levels.
+    for item, enchant in pairs({
+        [ns.mappedItems.LESSER_FIRESTONE] = { duration = 120, id = 1803, level = 28 },
+        [ns.mappedItems.FIRESTONE] = { duration = 120, id = 1823, level = 36 },
+        [ns.mappedItems.GREATER_FIRESTONE] = { duration = 120, id = 1824, level = 46 },
+        [ns.mappedItems.MAJOR_FIRESTONE] = { duration = 120, id = 1825, level = 56 },
+        [ns.mappedItems.SPELLSTONE] = { duration = 120, id = 8059, level = 36 },
+        [ns.mappedItems.GREATER_SPELLSTONE] = { duration = 120, id = 8060, level = 48 },
+        [ns.mappedItems.MAJOR_SPELLSTONE] = { duration = 120, id = 8061, level = 60 },
     }) do
         enchant.imbue = true
         ns.mappedEnchantItems[item] = enchant

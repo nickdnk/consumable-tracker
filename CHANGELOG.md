@@ -1,3 +1,57 @@
+# 2.4.3
+- Track Warlock Firestones and Spellstones as weapon imbues on WoW Forever (all ranks)
+- Add a Spellstone/Firestone row to the WoW Forever Warlock defaults
+- Track the account-bound Lesser Wizard Oil on WoW Forever
+- TBC: poisons no longer show charges, shaman imbues last 30 minutes, Aquadynamic Fish Attractor lasts 10 minutes
+
+# 2.4.2
+- Track mage imbue scrolls on WoW Forever
+- Track imbues/poisons and oils/stones on the same weapon on WoW Forever
+- Keep stacking enchant types in separate rows
+- Remove enchants saved as plain items with a warning instead of failing to load
+- Refresh rows when a weapon enchant changes
+
+# 2.4.1
+- ID tooltip lines work on WoW Forever
+- Skip the combat log on WoW Forever, where it is restricted
+- Defer aura updates hidden by combat restrictions until they are readable
+
+# 2.4.0
+
+## Game versions
+- Now supports WoW Forever
+
+## WoW Forever
+- Forever food maps to its per-stat Well Fed buffs, plus new foods
+- Forever imbue durations, poison charges and duplicate stone items
+- Class defaults built from Forever food and elixirs
+
+## Other
+- Map Winter Veil Cookie in Classic Era
+
+# 2.3.2
+- Fixed lock toggle getting out of sync with options
+- Fixed error when toggling lock in combat
+- No below-threshold warning when saving or editing config
+- Updated Ace libraries
+
+# 2.3.0
+- Added font size option
+
+# 2.2.2
+- Fixed foldout menu hover
+- Fixed resize/anchor error in combat
+
+# 2.2.1
+- Fixed duplicate profiles in profile list
+
+# 2.2.0
+- Fixed icons and text not resizing on row height change
+- Copying a profile copies all addon options
+
+# 2.1.2
+- New rows are positioned according to anchoring
+
 # 2.1.1
 - Fixed bug that prevented enchant-rows from expanding on hover.
 
