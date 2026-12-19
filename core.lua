@@ -703,7 +703,7 @@ local function createBtnPoolSlot(wrapper, idx)
     local xOffset = ((idx - 1) % 3) * itemSize
     btn:SetPoint("TOPLEFT", parent, "TOPLEFT", xOffset, -yOffset)
     btn:EnableMouse(true)
-    -- Left uses the item/spell (secure type1); right-up is for shift+right removal. Both left down
+    -- Left uses the item/spell (secure type1); right-up has no action (no type2). Both left down
     -- and up are registered: SecureActionButton_OnClick acts on the one ActionButtonUseKeyDown
     -- selects (down when 1, up when 0) and ignores the other, like Blizzard's action buttons.
     btn:RegisterForClicks("LeftButtonDown", "LeftButtonUp", "RightButtonUp")
@@ -6218,7 +6218,7 @@ local function applySettings()
     end
     -- Replay the cached resolved config instead of re-validating: buffs haven't changed,
     -- only their rendering inputs (rowSize/fontSize/etc.) and we don't want a transient
-    -- item-cache miss to schedule a retry that delays the visual update by ~1s.
+    -- item-cache miss to hold the visual update until the item data arrives (awaitItems).
     applyConfig(ConsumableTrackerAddon.addonState.resolvedConfiguration)
     reanchorMainContainer() -- if top/bottom anchor was changed, we need to store the correct value
     determineVisibility()
