@@ -66,7 +66,9 @@ end
 
 ---Records one GET_ITEM_INFO_RECEIVED against the set of item IDs being waited on, removing
 ---the item from `pending`. "ignored": not an awaited item. "waiting": others still pending.
----"done": all arrived. "failed": the server reports the item doesn't exist.
+---"done": all answered. "failed": the server reports the item doesn't exist (success nil).
+---success false means the item couldn't be queried right now; it counts as answered, so the
+---reload that follows finds it still missing and waits again while retries remain.
 ---@param pending table<integer,true>
 ---@param itemID integer
 ---@param success boolean?
@@ -76,7 +78,7 @@ function ns.Pure.ItemWaitReceive(pending, itemID, success)
         return "ignored"
     end
     pending[itemID] = nil
-    if not success then
+    if success == nil then
         return "failed"
     end
     if next(pending) then

@@ -1085,8 +1085,12 @@ describe("Pure.ItemWaitReceive", function()
     end)
     it("fails when the server reports an awaited item doesn't exist", function()
         local pending = { [1] = true, [2] = true }
-        assert.equals("failed", Pure.ItemWaitReceive(pending, 1, false))
-        assert.equals("failed", Pure.ItemWaitReceive({ [3] = true }, 3, nil))
+        assert.equals("failed", Pure.ItemWaitReceive(pending, 1, nil))
+    end)
+    it("treats an item that couldn't be queried as answered, so the reload retries it", function()
+        local pending = { [1] = true, [2] = true }
+        assert.equals("waiting", Pure.ItemWaitReceive(pending, 1, false))
+        assert.equals("done", Pure.ItemWaitReceive(pending, 2, false))
     end)
     it("ignores a repeat event for an item that already arrived", function()
         local pending = { [1] = true, [2] = true }
