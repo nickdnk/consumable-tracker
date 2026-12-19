@@ -452,6 +452,14 @@ L.OPT_MAINANCHOR_DESC =
 -- Values for the OPT_MAINANCHOR_NAME dropdown.
 L.VAL_TOP = "Top"
 L.VAL_BOTTOM = "Bottom"
+-- "Popout Order" dropdown: order of the clickable item icons in each row's fold-out.
+L.OPT_POPOUTMODE_NAME = "Popout Order"
+L.OPT_POPOUTMODE_DESC =
+    "Show all keeps your edit-mode order. Owned first moves the consumables you have to the front. Owned only hides the ones you don't have."
+-- Values for the OPT_POPOUTMODE_NAME dropdown.
+L.VAL_SHOW_ALL = "Show all"
+L.VAL_OWNED_FIRST = "Owned first"
+L.VAL_OWNED_ONLY = "Owned only"
 -- Section header above the protection-potion settings (absorb-based potions like
 -- Greater Fire Protection etc.).
 L.OPT_HDR_PROT = "Protection Potions"

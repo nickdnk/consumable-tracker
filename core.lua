@@ -329,6 +329,7 @@ end
 ---@field protectionPotionMode 'auto'|'amount'|'both'
 ---@field protectionPortionWarning number
 ---@field itemIconSize integer
+---@field popoutMode PopoutMode
 ---@field barFontSize integer
 ---@field onlyShowMissingOrWarning boolean
 ---@field mainVisibility 'always'|'raid_party'|'raid'
@@ -923,6 +924,62 @@ local function applyBarButtons(wrapper, resolvedRow)
     end
 
     return k
+end
+
+-- Orders a row's fold-out by popoutMode and sizes it to the buttons shown. Edit mode always
+-- uses config order with every button shown, so drag-to-reorder maps to slots. Moving and
+-- hiding secure buttons is blocked in combat; PLAYER_REGEN_ENABLED lays them out again.
+---@param wrapper BuffBarWrapper
+local function layoutFoldout(wrapper)
+    if InCombatLockdown() then
+        return
+    end
+    local config = ConsumableTrackerAddon.db.profile.config
+    local iconSize = config.itemIconSize
+    local itemContainer = wrapper.itemContainer
+
+    -- In-use buttons are the pool slots in the lookup; pool order is config order.
+    ---@type table<BarButton,true>
+    local inUse = {}
+    for _, btn in pairs(itemContainer.buttons) do
+        inUse[btn] = true
+    end
+    ---@type BarButton[], boolean[]
+    local buttons, owned = {}, {}
+    for _, btn in ipairs(itemContainer.btnPool) do
+        if inUse[btn] then
+            buttons[#buttons + 1] = btn
+            local itemID = btn:GetAttribute("item") -- nil on spell buttons, which count as owned
+            owned[#owned + 1] = not itemID or C_Item.GetItemCount(itemID, false, true) > 0
+        end
+    end
+
+    local order, shown = ns.Pure.FoldoutLayout(owned, editModeActive and "all" or config.popoutMode)
+    for slot, idx in ipairs(order) do
+        local btn = buttons[idx]
+        btn:ClearAllPoints()
+        btn:SetPoint(
+            "TOPLEFT",
+            wrapper.iconHolder,
+            "TOPLEFT",
+            ((slot - 1) % 3) * iconSize,
+            -math.floor((slot - 1) / 3) * iconSize
+        )
+        btn:SetShown(slot <= shown)
+    end
+
+    local gridWidth = math.min(shown, 3) * iconSize
+    local gridHeight = math.ceil(shown / 3) * iconSize
+    wrapper.iconHolder:SetSize(gridWidth, gridHeight)
+    if not editModeActive then
+        itemContainer:SetSize(gridWidth, gridHeight) -- refreshEditMode sizes it in edit mode
+    end
+end
+
+local function layoutAllFoldouts()
+    for _, wrapper in pairs(ConsumableTrackerAddon.addonState.bars) do
+        layoutFoldout(wrapper)
+    end
 end
 
 ---One-time creation of a pool slot wrapper. Builds every persistent frame + texture that
@@ -2989,6 +3046,8 @@ local function countItems()
             end
         end
     end
+
+    layoutAllFoldouts() -- owned items may have changed
 end
 
 ---@param resolvedBuff ResolvedBuff
@@ -3370,6 +3429,7 @@ function ConsumableTrackerAddon:PLAYER_REGEN_ENABLED()
         if ConsumableTrackerAddon.addonState.requiresFrameUpdates then
             setBuffContainerSize()
         end
+        layoutAllFoldouts() -- item counts may have changed in combat
     end
 
     stopEnchantPoller()
@@ -3476,6 +3536,9 @@ local function refreshEditMode()
         frames.dropZone:SetShown(edit)
         frames.enchantDropZone:Hide()
     end
+
+    -- Edit mode shows every button in config order; leaving it restores popoutMode.
+    layoutAllFoldouts()
 
     for _, wrapper in pairs(ConsumableTrackerAddon.addonState.bars) do
         -- Size the fold-out. Outside edit mode it matches the icons (drop zone hidden). In edit

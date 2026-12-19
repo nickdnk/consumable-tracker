@@ -215,6 +215,12 @@ L.OPT_MAINANCHOR_DESC =
     "Ancrer le bandeau principal en haut ou en bas.\n\nAncré en bas, la fenêtre se réduit vers le bas et s'agrandit vers le haut.\n\nAncré en haut, la fenêtre se réduit vers le haut et s'agrandit vers le bas."
 L.VAL_TOP = "Haut"
 L.VAL_BOTTOM = "Bas"
+L.OPT_POPOUTMODE_NAME = "Ordre du menu déroulant"
+L.OPT_POPOUTMODE_DESC =
+    "Tout afficher conserve votre ordre du mode édition. Possédés d'abord place les consommables que vous avez en premier. Possédés uniquement masque ceux que vous n'avez pas."
+L.VAL_SHOW_ALL = "Tout afficher"
+L.VAL_OWNED_FIRST = "Possédés d'abord"
+L.VAL_OWNED_ONLY = "Possédés uniquement"
 L.OPT_HDR_PROT = "Potions de protection"
 L.OPT_PROTVALUE_NAME = "Valeur supposée de la potion de protection"
 L.OPT_PROTVALUE_DESC =

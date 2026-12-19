@@ -627,6 +627,11 @@ local function buildDisplayPanel()
         { value = "TOPLEFT", text = L.VAL_TOP },
         { value = "BOTTOMLEFT", text = L.VAL_BOTTOM },
     }, L.OPT_MAINANCHOR_DESC)
+    addDropdown(panel, "popoutMode", L.OPT_POPOUTMODE_NAME, {
+        { value = "all", text = L.VAL_SHOW_ALL },
+        { value = "owned_first", text = L.VAL_OWNED_FIRST },
+        { value = "owned_only", text = L.VAL_OWNED_ONLY },
+    }, L.OPT_POPOUTMODE_DESC)
     return panel
 end
 

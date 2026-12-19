@@ -214,6 +214,12 @@ L.OPT_MAINANCHOR_DESC =
     "Indica si anclar el marco principal por su parte superior o inferior.\n\nAnclado abajo, la ventana se contrae hacia abajo y crece hacia arriba.\n\nAnclado arriba, la ventana se contrae hacia arriba y crece hacia abajo."
 L.VAL_TOP = "Arriba"
 L.VAL_BOTTOM = "Abajo"
+L.OPT_POPOUTMODE_NAME = "Orden del menú desplegable"
+L.OPT_POPOUTMODE_DESC =
+    "Mostrar todo mantiene tu orden del modo edición. Primero los que tienes pone delante los consumibles que tienes. Solo los que tienes oculta los que no tienes."
+L.VAL_SHOW_ALL = "Mostrar todo"
+L.VAL_OWNED_FIRST = "Primero los que tienes"
+L.VAL_OWNED_ONLY = "Solo los que tienes"
 L.OPT_HDR_PROT = "Pociones de protección"
 L.OPT_PROTVALUE_NAME = "Valor supuesto de la poción de protección"
 L.OPT_PROTVALUE_DESC =

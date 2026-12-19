@@ -2195,6 +2195,7 @@ ns.CONFIG_DEFAULTS = {
     initialProtectionValue = "avg",
     protectionPortionWarning = 40,
     itemIconSize = 30,
+    popoutMode = "all",
     barFontSize = 8,
     onlyShowMissingOrWarning = false,
     mainVisibility = "always",
