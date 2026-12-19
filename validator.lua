@@ -15,11 +15,11 @@ ns.Validator = {}
 local function validateConfig(ignoreItemError, config, missingItemIds)
     local utils = ns.utils
     local itemError = false
-    -- Only integer IDs can be requested from the server; anything else never loads.
+    -- Only positive integer IDs can be requested from the server; anything else never loads.
     ---@param itemId integer
     local function itemMissing(itemId)
         itemError = true
-        if utils.ValidateInteger(itemId) then
+        if utils.ValidateInteger(itemId) and itemId > 0 then
             missingItemIds[itemId] = true
         end
     end

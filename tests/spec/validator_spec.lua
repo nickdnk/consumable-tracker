@@ -498,7 +498,7 @@ describe("Validator.Validate missing item IDs", function()
     end)
     it("leaves malformed item IDs out of the missing list", function()
         local code, _, _, missing = Validate(true, {
-            { name = "X", items = { { ids = { 16971, 1.5 }, buff = 19710 } } },
+            { name = "X", items = { { ids = { 16971, 1.5, 0, -5 }, buff = 19710 } } },
         })
         assert.equals(1, code)
         assert.same({}, missing)
