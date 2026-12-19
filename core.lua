@@ -689,8 +689,10 @@ local function createBtnPoolSlot(wrapper, idx)
     local xOffset = ((idx - 1) % 3) * itemSize
     btn:SetPoint("TOPLEFT", parent, "TOPLEFT", xOffset, -yOffset)
     btn:EnableMouse(true)
-    -- Left-down uses the item/spell (secure type1); right-up is for shift+right removal.
-    btn:RegisterForClicks("LeftButtonDown", "RightButtonUp")
+    -- Left uses the item/spell (secure type1); right-up is for shift+right removal. Both left down
+    -- and up are registered: SecureActionButton_OnClick acts on the one ActionButtonUseKeyDown
+    -- selects (down when 1, up when 0) and ignores the other, like Blizzard's action buttons.
+    btn:RegisterForClicks("LeftButtonDown", "LeftButtonUp", "RightButtonUp")
     btn:SetFrameStrata("HIGH")
 
     btn.cooldown = CreateFrame("Cooldown", nil, btn, "CooldownFrameTemplate")
