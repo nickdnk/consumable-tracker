@@ -10,10 +10,16 @@ ns.Validator = {}
 
 ---@param ignoreItemError boolean
 ---@param config table
+---@param missingItemIds table<integer,true> filled with every item ID not in the client cache
 ---@return LoadResult, ResolvedRow[]?, string?
-function ns.Validator.Validate(ignoreItemError, config)
+local function validateConfig(ignoreItemError, config, missingItemIds)
     local utils = ns.utils
     local itemError = false
+    ---@param itemId integer
+    local function itemMissing(itemId)
+        itemError = true
+        missingItemIds[itemId] = true
+    end
     ---@type ResolvedRow[]
     local resolvedRows = {}
 
@@ -177,7 +183,7 @@ function ns.Validator.Validate(ignoreItemError, config)
         if enchantItem then
             local foundItem = utils.ValidateItem(data)
             if not foundItem then
-                itemError = true
+                itemMissing(data)
                 if not ignoreItemError then
                     return 1, string.format(L.VERR_ITEM_INVALID, row, rowData.name, asStr(data), i)
                 end
@@ -239,6 +245,7 @@ function ns.Validator.Validate(ignoreItemError, config)
             seenIds[itemId] = true
             local item = utils.ValidateItem(itemId)
             if not item then
+                itemMissing(itemId)
                 if not ignoreItemError then
                     return 1, string.format(L.VERR_ITEMOBJ_ITEM_INVALID, row, rowData.name, asStr(itemId), idx, i)
                 end
@@ -278,7 +285,7 @@ function ns.Validator.Validate(ignoreItemError, config)
         ---@cast data integer
         local foundItem = utils.ValidateItem(data)
         if not foundItem then
-            itemError = true
+            itemMissing(data)
             if not ignoreItemError then
                 return 1, string.format(L.VERR_ITEM_INVALID, row, rowData.name, asStr(data), i)
             end
@@ -384,7 +391,7 @@ function ns.Validator.Validate(ignoreItemError, config)
         if rowData.ingredient ~= nil then
             ingredientItem = utils.ValidateItem(rowData.ingredient)
             if not ingredientItem then
-                itemError = true
+                itemMissing(rowData.ingredient)
                 if not ignoreItemError then
                     return 1,
                         nil,
@@ -460,4 +467,19 @@ function ns.Validator.Validate(ignoreItemError, config)
         return 1, nil, nil
     end
     return 0, resolvedRows, nil
+end
+
+--- Validates a config. Code 1 means some items aren't in the client cache yet; the fourth value
+--- then lists their IDs so the caller can request them and validate again once they arrive.
+---@param ignoreItemError boolean
+---@param config table
+---@return LoadResult, ResolvedRow[]?, string?, table<integer,true>?
+function ns.Validator.Validate(ignoreItemError, config)
+    ---@type table<integer,true>
+    local missingItemIds = {}
+    local code, rows, err = validateConfig(ignoreItemError, config, missingItemIds)
+    if code == 1 then
+        return code, rows, err, missingItemIds
+    end
+    return code, rows, err
 end

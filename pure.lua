@@ -62,6 +62,29 @@ function ns.Pure.ShouldBeVisible(mainVisibility, groupType)
     return mainVisibility == "always"
 end
 
+---@alias ItemWaitStatus "ignored"|"waiting"|"done"|"failed"
+
+---Records one GET_ITEM_INFO_RECEIVED against the set of item IDs being waited on, removing
+---the item from `pending`. "ignored": not an awaited item. "waiting": others still pending.
+---"done": all arrived. "failed": the server reports the item doesn't exist.
+---@param pending table<integer,true>
+---@param itemID integer
+---@param success boolean?
+---@return ItemWaitStatus
+function ns.Pure.ItemWaitReceive(pending, itemID, success)
+    if not pending[itemID] then
+        return "ignored"
+    end
+    pending[itemID] = nil
+    if not success then
+        return "failed"
+    end
+    if next(pending) then
+        return "waiting"
+    end
+    return "done"
+end
+
 ---@class ProtectionPotionLike
 ---@field min_value integer
 ---@field max_value integer

@@ -1064,3 +1064,33 @@ describe("ns.MigrateProfileConfig", function()
         assert.equals(0, #printed)
     end)
 end)
+
+describe("Pure.ItemWaitReceive", function()
+    it("ignores items that aren't awaited", function()
+        local pending = { [1] = true }
+        assert.equals("ignored", Pure.ItemWaitReceive(pending, 2, true))
+        assert.is_true(pending[1])
+    end)
+    it("keeps waiting while other items are pending", function()
+        local pending = { [1] = true, [2] = true }
+        assert.equals("waiting", Pure.ItemWaitReceive(pending, 1, true))
+        assert.is_nil(pending[1])
+        assert.is_true(pending[2])
+    end)
+    it("is done when the last awaited item arrives", function()
+        local pending = { [1] = true, [2] = true }
+        Pure.ItemWaitReceive(pending, 1, true)
+        assert.equals("done", Pure.ItemWaitReceive(pending, 2, true))
+        assert.is_nil(next(pending))
+    end)
+    it("fails when the server reports an awaited item doesn't exist", function()
+        local pending = { [1] = true, [2] = true }
+        assert.equals("failed", Pure.ItemWaitReceive(pending, 1, false))
+        assert.equals("failed", Pure.ItemWaitReceive({ [3] = true }, 3, nil))
+    end)
+    it("ignores a repeat event for an item that already arrived", function()
+        local pending = { [1] = true, [2] = true }
+        Pure.ItemWaitReceive(pending, 1, true)
+        assert.equals("ignored", Pure.ItemWaitReceive(pending, 1, true))
+    end)
+end)

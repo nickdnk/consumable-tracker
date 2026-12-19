@@ -145,6 +145,7 @@ end
 ---@field PLAYER_EQUIPMENT_CHANGED fun(self:ConsumableTrackerAddon, _:string, slot:integer, hasCurrent:boolean)
 ---@field UNIT_AURA fun(self:ConsumableTrackerAddon, _:string, target:string, data:any)
 ---@field WEAPON_ENCHANT_CHANGED fun(self:ConsumableTrackerAddon)
+---@field GET_ITEM_INFO_RECEIVED fun(self:ConsumableTrackerAddon, event:string, itemID:integer, success:boolean?)
 ---@field ACTIVE_TALENT_GROUP_CHANGED fun(self:ConsumableTrackerAddon)
 ---@field COMBAT_LOG_EVENT_UNFILTERED fun(self:ConsumableTrackerAddon)
 ---@field OnCursorChanged fun(self:ConsumableTrackerAddon)
@@ -180,7 +181,9 @@ end
 ---@class ConsumableTrackerState
 ---@field didLoad boolean
 ---@field loadTimer FunctionContainer?
----@field retryLoadTimer FunctionContainer?
+---@field pendingItems table<integer,true>?  @item IDs requested from the server that the config reload waits for
+---@field itemWaitTimer FunctionContainer?  @gives up waiting on pendingItems after ITEM_WAIT_TIMEOUT
+---@field itemWaitRetriesLeft integer?  @retriesLeft for the reload that follows the current wait
 ---@field countDebounce FunctionContainer?
 ---@field lastSoundPlayed number
 ---@field initAfterCombatEnds boolean
@@ -237,9 +240,13 @@ local function resetState()
             s.countDebounce:Cancel()
             s.countDebounce = nil
         end
-        if s.retryLoadTimer then
-            s.retryLoadTimer:Cancel()
-            s.retryLoadTimer = nil
+        if s.itemWaitTimer then
+            s.itemWaitTimer:Cancel()
+            s.itemWaitTimer = nil
+        end
+        if s.pendingItems then
+            s.pendingItems = nil
+            ConsumableTrackerAddon:UnregisterEvent("GET_ITEM_INFO_RECEIVED")
         end
         if s.loadTimer then
             s.loadTimer:Cancel()
@@ -3228,11 +3235,66 @@ end
 --                                  changes (cross-character copy, AceDBOptions switch).
 
 local MAX_INIT_RETRIES = 3
+-- Seconds to wait for requested item data before reloading anyway (which uses up a retry).
+local ITEM_WAIT_TIMEOUT = 10
 
 -- Forward decl so call sites earlier in the file (event handlers, drop commits, etc.)
 -- can reference the bar reload helper that's only defined further down.
 ---@type fun(retriesLeft: integer?)
 local reloadActiveConfig
+
+local function cancelItemWait()
+    local s = ConsumableTrackerAddon.addonState
+    if s.itemWaitTimer then
+        s.itemWaitTimer:Cancel()
+        s.itemWaitTimer = nil
+    end
+    if s.pendingItems then
+        s.pendingItems = nil
+        ConsumableTrackerAddon:UnregisterEvent("GET_ITEM_INFO_RECEIVED")
+    end
+end
+
+-- Requests every item the validator couldn't find in the client cache and reloads once
+-- GET_ITEM_INFO_RECEIVED has delivered all of them. If they haven't all arrived after
+-- ITEM_WAIT_TIMEOUT seconds, reloads anyway; either way the reload has one retry fewer, so an
+-- item that never loads ends in an error message rather than an endless wait.
+---@param missingItemIds table<integer,true>
+---@param retriesLeft integer
+local function awaitItems(missingItemIds, retriesLeft)
+    cancelItemWait()
+    local s = ConsumableTrackerAddon.addonState
+    s.pendingItems = {}
+    s.itemWaitRetriesLeft = retriesLeft - 1
+    ConsumableTrackerAddon:RegisterEvent("GET_ITEM_INFO_RECEIVED")
+    for itemId in pairs(missingItemIds) do
+        if type(itemId) == "number" then
+            s.pendingItems[itemId] = true
+            C_Item.RequestLoadItemDataByID(itemId)
+        end
+    end
+    s.itemWaitTimer = C_Timer.NewTimer(ITEM_WAIT_TIMEOUT, function()
+        s.itemWaitTimer = nil
+        cancelItemWait()
+        reloadActiveConfig(retriesLeft - 1)
+    end)
+end
+
+---@param itemID integer
+---@param success boolean?
+function ConsumableTrackerAddon:GET_ITEM_INFO_RECEIVED(_, itemID, success)
+    local s = ConsumableTrackerAddon.addonState
+    if not s.pendingItems then
+        return
+    end
+    local status = ns.Pure.ItemWaitReceive(s.pendingItems, itemID, success)
+    if status == "done" or status == "failed" then
+        -- A nonexistent item will never load: skip the remaining retries and report it.
+        local retriesLeft = status == "failed" and 0 or s.itemWaitRetriesLeft
+        cancelItemWait()
+        reloadActiveConfig(retriesLeft)
+    end
+end
 
 function ConsumableTrackerAddon:PLAYER_ENTERING_WORLD()
     if ConsumableTrackerAddon.addonState.didLoad then
@@ -3244,10 +3306,7 @@ function ConsumableTrackerAddon:PLAYER_ENTERING_WORLD()
         ConsumableTrackerAddon.addonState.loadTimer = nil
     end
 
-    if ConsumableTrackerAddon.addonState.retryLoadTimer then
-        ConsumableTrackerAddon.addonState.retryLoadTimer:Cancel()
-        ConsumableTrackerAddon.addonState.retryLoadTimer = nil
-    end
+    cancelItemWait()
 
     -- Debounce loading in case we get a lot of these at the same time.
     ConsumableTrackerAddon.addonState.loadTimer = C_Timer.NewTimer(0.5, function()
@@ -5629,9 +5688,9 @@ removeMisplacedEnchants = function(buffs)
     end
 end
 
--- Rebuild the UI for the active config + refresh chrome. Defers in combat, retries transient
--- item-cache misses, then on success runs the full bar rebuild + label refresh + open-panel
--- refresh. Always finishes with determineVisibility.
+-- Rebuild the UI for the active config + refresh chrome. Defers in combat, waits for items
+-- missing from the client cache (awaitItems), then on success runs the full bar rebuild + label
+-- refresh + open-panel refresh. Always finishes with determineVisibility.
 ---@param retriesLeft integer? defaults to MAX_INIT_RETRIES on the first call
 function reloadActiveConfig(retriesLeft)
     retriesLeft = retriesLeft or MAX_INIT_RETRIES
@@ -5650,22 +5709,21 @@ function reloadActiveConfig(retriesLeft)
         ns.RefreshOptions()
     end
 
+    cancelItemWait()
     removeMisplacedEnchants(getTrackedBuffs())
-    local loadResult, configuration, errorDescription = ns.Validator.Validate(true, getTrackedBuffs())
+    local loadResult, configuration, errorDescription, missingItemIds = ns.Validator.Validate(true, getTrackedBuffs())
     if loadResult ~= 0 then
-        -- Item lookups need server round-trips. Retry a few times with leniency so missing
-        -- items in the client cache can catch up. After retries exhausted, print the error.
-        if loadResult == 1 and retriesLeft > 0 then
-            if ConsumableTrackerAddon.addonState.retryLoadTimer then
-                ConsumableTrackerAddon.addonState.retryLoadTimer:Cancel()
-            end
-            ConsumableTrackerAddon.addonState.retryLoadTimer = C_Timer.NewTimer(1, function()
-                ConsumableTrackerAddon.addonState.retryLoadTimer = nil
-                reloadActiveConfig(retriesLeft - 1)
-            end)
+        -- Items missing from the client cache need a server round-trip: request them and
+        -- reload when they arrive. Once retries are used up, print the error.
+        if loadResult == 1 and missingItemIds and retriesLeft > 0 then
+            awaitItems(missingItemIds, retriesLeft)
             return
         end
-        ConsumableTrackerAddon:Print(errorDescription)
+        if loadResult == 1 then
+            -- The lenient pass carries no message; the strict pass names the first missing item.
+            errorDescription = select(3, ns.Validator.Validate(false, getTrackedBuffs()))
+        end
+        ConsumableTrackerAddon:Print(errorDescription or L.MSG_INVALID_CONFIG)
     else
         applyConfig(configuration)
     end

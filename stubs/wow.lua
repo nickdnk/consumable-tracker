@@ -950,6 +950,7 @@ C_Timer = {
 ---@field GetItemInfoInstant fun(id:integer|string):integer?, string?, string?, string?, integer?, integer?, integer?
 ---@field GetItemIconByID fun(id:integer):integer?
 ---@field GetItemCount fun(id:integer, includeBank:boolean?, includeCharges:boolean?):integer
+---@field RequestLoadItemDataByID? fun(id:integer|string)
 C_Item = {
     GetItemInfo = GetItemInfo,
     GetItemSpell = GetItemSpell,
@@ -958,6 +959,7 @@ C_Item = {
     GetItemCount = function(id)
         return WowMockFixtures.itemCounts[id] or 0
     end,
+    RequestLoadItemDataByID = function() end,
 }
 
 ---@class SpellCooldownInfo

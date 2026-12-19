@@ -471,3 +471,34 @@ describe("Validator.Validate", function()
         end)
     end)
 end)
+
+describe("Validator.Validate missing item IDs", function()
+    -- 99998/99999 aren't seeded in WowMockFixtures, so ValidateItem returns nil for them.
+    it("lists the uncached item when strict validation stops at it", function()
+        local code, _, err, missing = Validate(false, { { name = "X", items = { 99999 } } })
+        assert.equals(1, code)
+        assert.is_not_nil(err)
+        assert.same({ [99999] = true }, missing)
+    end)
+    it("lists every uncached item across rows when lenient", function()
+        local code, rows, err, missing = Validate(true, {
+            { name = "A", items = { 16971, 99999 } },
+            { name = "B", buffs = { 25898 }, ingredient = 99998 },
+        })
+        assert.equals(1, code, err)
+        assert.is_nil(rows)
+        assert.same({ [99998] = true, [99999] = true }, missing)
+    end)
+    it("flags an uncached item inside an { ids, buff } object when lenient", function()
+        local code, _, _, missing = Validate(true, {
+            { name = "X", items = { { ids = { 16971, 99999 }, buff = 19710 } } },
+        })
+        assert.equals(1, code)
+        assert.same({ [99999] = true }, missing)
+    end)
+    it("returns no missing list when everything resolves", function()
+        local code, _, _, missing = Validate(true, { { name = "X", items = { 16971 } } })
+        assert.equals(0, code)
+        assert.is_nil(missing)
+    end)
+end)
