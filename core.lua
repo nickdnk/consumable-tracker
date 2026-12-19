@@ -1422,6 +1422,34 @@ local function updateBar(wrapper, resolvedRow, barCount, rightAlign)
     setConstraintsForProtectionBar(wrapper, rightAlign, false)
 end
 
+-- Drop zones sit on the edge opposite the header so they extend the row stack rather than
+-- overlap the title bar. If that edge is too close to the screen edge for a zone to show, they
+-- go on the header side instead. Runs after the container's height or position changes.
+local function placeDropZones()
+    local frames = ConsumableTrackerAddon.frames
+    local container = frames.mainConsumablesContainer
+    local above = ConsumableTrackerAddon.db.profile.config.mainAnchor == "BOTTOMLEFT"
+    local top, bottom = container:GetTop(), container:GetBottom()
+    if top and bottom then
+        local needed = frames.dropZone:GetHeight() + 2
+        if above and top + needed > UIParent:GetHeight() then
+            above = false
+        elseif not above and bottom - needed < 0 then
+            above = true
+        end
+    end
+    for _, zone in ipairs({ frames.dropZone, frames.enchantDropZone }) do
+        zone:ClearAllPoints()
+        if above then
+            zone:SetPoint("BOTTOMLEFT", container, "TOPLEFT", 0, 2)
+            zone:SetPoint("BOTTOMRIGHT", container, "TOPRIGHT", 0, 2)
+        else
+            zone:SetPoint("TOPLEFT", container, "BOTTOMLEFT", 0, -2)
+            zone:SetPoint("TOPRIGHT", container, "BOTTOMRIGHT", 0, -2)
+        end
+    end
+end
+
 local function setBuffContainerSize()
     local minWidth = getDurationWidth() + 1 + ConsumableTrackerAddon.db.profile.config.rowSize
     local frames = ConsumableTrackerAddon.frames
@@ -1471,19 +1499,6 @@ local function setBuffContainerSize()
         end
         if resizePushed then
             resizePushed:SetTexCoord(0, 1, 0, 1)
-        end
-    end
-
-    -- Drop zones sit on the opposite edge from the header so they extend the row stack rather
-    -- than overlap the title bar.
-    for _, zone in ipairs({ frames.dropZone, frames.enchantDropZone }) do
-        zone:ClearAllPoints()
-        if bottomAnchor then
-            zone:SetPoint("BOTTOMLEFT", frames.mainConsumablesContainer, "TOPLEFT", 0, 2)
-            zone:SetPoint("BOTTOMRIGHT", frames.mainConsumablesContainer, "TOPRIGHT", 0, 2)
-        else
-            zone:SetPoint("TOPLEFT", frames.mainConsumablesContainer, "BOTTOMLEFT", 0, -2)
-            zone:SetPoint("TOPRIGHT", frames.mainConsumablesContainer, "BOTTOMRIGHT", 0, -2)
         end
     end
 
@@ -1601,6 +1616,7 @@ local function setBuffContainerSize()
             frames.resizeButton:Show()
         end
     end
+    placeDropZones()
     ConsumableTrackerAddon.addonState.requiresFrameUpdates = false
 end
 
@@ -2037,6 +2053,7 @@ local function stopWindowDrag()
     ConsumableTrackerAddon.db.profile.config.windowPosition.width = container:GetWidth()
     container:StopMovingOrSizing()
     reanchorMainContainer()
+    placeDropZones()
     ConsumableTrackerAddon.addonState.windowDragActive = nil
 end
 
