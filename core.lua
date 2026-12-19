@@ -508,7 +508,7 @@ end
 ---@field deleteX Button
 
 ---@class ItemContainer : Frame
----@field buttons table<integer, BarButton>  @current-load lookup keyed by itemID/spellID; rebuilt per updateBar
+---@field buttons table<string, BarButton>  @current-load lookup keyed "item:<itemID>" / "spell:<spellID>" (an item and a spell can share an ID); rebuilt per updateBar
 ---@field btnPool BarButton[]                @sub-pool of buttons indexed by slot; reused across loads
 
 local function determineVisibility()
@@ -889,7 +889,7 @@ local function applyBarButtons(wrapper, resolvedRow)
                         btnPool[k] = btn
                     end
                     applyItemBtn(btn, k, item, resolvedRow.enchantSlot or item.equipmentSlot, resolvedRow.clickable)
-                    buttonsLookup[item.itemID] = btn
+                    buttonsLookup["item:" .. item.itemID] = btn
                     btn:Show()
                 end
             else
@@ -903,7 +903,7 @@ local function applyBarButtons(wrapper, resolvedRow)
                 local item = buff.item
                 ---@cast item ResolvedItem
                 applyItemBtn(btn, k, item, resolvedRow.enchantSlot or item.equipmentSlot, resolvedRow.clickable)
-                buttonsLookup[item.itemID] = btn
+                buttonsLookup["item:" .. item.itemID] = btn
                 btn:Show()
             end
         elseif buff.spell and buff.spell.isUseable then
@@ -914,7 +914,7 @@ local function applyBarButtons(wrapper, resolvedRow)
                 btnPool[k] = btn
             end
             applySpellBtn(btn, k, buff.spell, resolvedRow.clickable)
-            buttonsLookup[buff.spell.spellID] = btn
+            buttonsLookup["spell:" .. buff.spell.spellID] = btn
             btn:Show()
         end
     end
@@ -1706,13 +1706,13 @@ function ConsumableTrackerAddon:updateState(row, state)
                 -- them) so their button lookup is nil — skip in that case.
                 if buff.isMultiItem then
                     for _, item in ipairs(buff.item) do
-                        local btn = wrapper.itemContainer.buttons[item.itemID]
+                        local btn = wrapper.itemContainer.buttons["item:" .. item.itemID]
                         if btn then
                             updateItemCount(item.count, btn)
                         end
                     end
                 else
-                    local btn = wrapper.itemContainer.buttons[buff.item.itemID]
+                    local btn = wrapper.itemContainer.buttons["item:" .. buff.item.itemID]
                     if btn then
                         updateItemCount(buff.item.count, btn)
                     end
