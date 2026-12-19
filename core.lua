@@ -6219,7 +6219,11 @@ local function applySettings()
     -- Replay the cached resolved config instead of re-validating: buffs haven't changed,
     -- only their rendering inputs (rowSize/fontSize/etc.) and we don't want a transient
     -- item-cache miss to hold the visual update until the item data arrives (awaitItems).
-    applyConfig(ConsumableTrackerAddon.addonState.resolvedConfiguration)
+    -- While a reload is waiting for item data, leave the bars alone: replaying the previous
+    -- config would cancel that wait, and the reload applies these settings when it lands.
+    if not ConsumableTrackerAddon.addonState.pendingItems then
+        applyConfig(ConsumableTrackerAddon.addonState.resolvedConfiguration)
+    end
     reanchorMainContainer() -- if top/bottom anchor was changed, we need to store the correct value
     determineVisibility()
     return true
