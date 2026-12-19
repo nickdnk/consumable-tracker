@@ -934,10 +934,11 @@ end
 
 -- Orders a row's fold-out by popoutMode and sizes it to the buttons shown. Edit mode always
 -- uses config order with every button shown, so drag-to-reorder maps to slots. Moving and
--- hiding secure buttons is blocked in combat; PLAYER_REGEN_ENABLED lays them out again.
+-- hiding secure buttons is blocked in combat; PLAYER_REGEN_ENABLED lays them out again. An
+-- open fold-out is left alone so buttons don't move under the cursor; it's laid out on hide.
 ---@param wrapper BuffBarWrapper
 local function layoutFoldout(wrapper)
-    if InCombatLockdown() then
+    if InCombatLockdown() or (not editModeActive and wrapper.itemContainer:IsShown()) then
         return
     end
     local config = ConsumableTrackerAddon.db.profile.config
@@ -1206,6 +1207,10 @@ local function createBar(index)
         self:SetAttribute('foldout', false)
     ]]
     )
+    -- layoutFoldout skips an open fold-out; catch up once it closes.
+    itemContainer:HookScript("OnHide", function()
+        layoutFoldout(wrapper)
+    end)
     wrapper.itemContainer = itemContainer
 
     -- Inner holder for the icon buttons: the visible, semi-transparent part. Anchored to the
