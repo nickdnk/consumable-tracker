@@ -209,6 +209,19 @@ end
 ---@type BuffBarWrapper[]
 local rowPool = {}
 
+-- Stops waiting for item data (awaitItems): cancels the timeout and the event.
+local function cancelItemWait()
+    local s = ConsumableTrackerAddon.addonState
+    if s.itemWaitTimer then
+        s.itemWaitTimer:Cancel()
+        s.itemWaitTimer = nil
+    end
+    if s.pendingItems then
+        s.pendingItems = nil
+        ConsumableTrackerAddon:UnregisterEvent("GET_ITEM_INFO_RECEIVED")
+    end
+end
+
 local function resetState()
     if ConsumableTrackerAddon.addonState then
         local s = ConsumableTrackerAddon.addonState
@@ -240,14 +253,7 @@ local function resetState()
             s.countDebounce:Cancel()
             s.countDebounce = nil
         end
-        if s.itemWaitTimer then
-            s.itemWaitTimer:Cancel()
-            s.itemWaitTimer = nil
-        end
-        if s.pendingItems then
-            s.pendingItems = nil
-            ConsumableTrackerAddon:UnregisterEvent("GET_ITEM_INFO_RECEIVED")
-        end
+        cancelItemWait()
         if s.loadTimer then
             s.loadTimer:Cancel()
             s.loadTimer = nil
@@ -3326,18 +3332,6 @@ local ITEM_WAIT_TIMEOUT = 10
 -- can reference the bar reload helper that's only defined further down.
 ---@type fun(retriesLeft: integer?)
 local reloadActiveConfig
-
-local function cancelItemWait()
-    local s = ConsumableTrackerAddon.addonState
-    if s.itemWaitTimer then
-        s.itemWaitTimer:Cancel()
-        s.itemWaitTimer = nil
-    end
-    if s.pendingItems then
-        s.pendingItems = nil
-        ConsumableTrackerAddon:UnregisterEvent("GET_ITEM_INFO_RECEIVED")
-    end
-end
 
 -- Requests every item the validator couldn't find in the client cache and reloads once
 -- GET_ITEM_INFO_RECEIVED has delivered all of them. If they haven't all arrived after
