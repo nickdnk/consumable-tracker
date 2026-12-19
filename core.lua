@@ -3343,17 +3343,21 @@ local function awaitItems(missingItemIds, retriesLeft)
     cancelItemWait()
     local s = ConsumableTrackerAddon.addonState
     s.pendingItems = {}
-    s.itemWaitRetriesLeft = retriesLeft - 1
-    ConsumableTrackerAddon:RegisterEvent("GET_ITEM_INFO_RECEIVED")
     for itemId in pairs(missingItemIds) do
         s.pendingItems[itemId] = true
-        C_Item.RequestLoadItemDataByID(itemId)
     end
+    s.itemWaitRetriesLeft = retriesLeft - 1
     s.itemWaitTimer = C_Timer.NewTimer(ITEM_WAIT_TIMEOUT, function()
         s.itemWaitTimer = nil
         cancelItemWait()
         reloadActiveConfig(retriesLeft - 1)
     end)
+    ConsumableTrackerAddon:RegisterEvent("GET_ITEM_INFO_RECEIVED")
+    -- Requested only once the wait is fully set up: GET_ITEM_INFO_RECEIVED can fire inside the
+    -- request, and may end this wait (and start the next) before the loop finishes.
+    for itemId in pairs(missingItemIds) do
+        C_Item.RequestLoadItemDataByID(itemId)
+    end
 end
 
 ---@param itemID integer
