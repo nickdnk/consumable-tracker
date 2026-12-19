@@ -968,6 +968,9 @@ local function layoutFoldout(wrapper)
         btn:SetShown(slot <= shown)
     end
 
+    -- "Owned only" with nothing owned: the hover snippet skips opening an empty fold-out.
+    wrapper.hoverFrame:SetAttribute("ctEmpty", shown == 0 and "true" or "false")
+
     local gridWidth = math.min(shown, 3) * iconSize
     local gridHeight = math.ceil(shown / 3) * iconSize
     wrapper.iconHolder:SetSize(gridWidth, gridHeight)
@@ -1404,9 +1407,14 @@ local function updateBar(wrapper, resolvedRow, barCount, rightAlign)
         local enterSnippet = ""
         if clickable then
             local showActions = "if self:GetAttribute('ctEditMode') == 'true' then return end;"
+            -- Own fold-out opens unless layoutFoldout flagged it empty; peers always close.
             for i = 1, barCount do
                 showActions = showActions
-                    .. string.format("self:GetFrameRef('row_%d'):SetAttribute('foldout', %s);", i, tostring(i == index))
+                    .. string.format(
+                        "self:GetFrameRef('row_%d'):SetAttribute('foldout', %s);",
+                        i,
+                        i == index and "self:GetAttribute('ctEmpty') ~= 'true'" or "false"
+                    )
             end
             enterSnippet = showActions
         end
