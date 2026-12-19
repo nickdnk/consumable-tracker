@@ -3338,10 +3338,8 @@ local ITEM_WAIT_TIMEOUT = 10
 ---@type fun(retriesLeft: integer?)
 local reloadActiveConfig
 
--- Requests every item the validator couldn't find in the client cache and reloads once
--- GET_ITEM_INFO_RECEIVED has delivered all of them. If they haven't all arrived after
--- ITEM_WAIT_TIMEOUT seconds, reloads anyway; either way the reload has one retry fewer, so an
--- item that never loads ends in an error message rather than an endless wait.
+-- Requests the uncached items and reloads once all are answered, or after ITEM_WAIT_TIMEOUT,
+-- with one retry fewer. An item the server says doesn't exist reloads with none left.
 ---@param missingItemIds table<integer,true>
 ---@param retriesLeft integer
 local function awaitItems(missingItemIds, retriesLeft)
