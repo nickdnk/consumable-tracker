@@ -3438,6 +3438,12 @@ function ConsumableTrackerAddon:PLAYER_REGEN_ENABLED()
         end)
         return
     elseif not InCombatLockdown() then
+        -- A reload requested in combat (profile switch, item data arriving) runs now, for
+        -- whichever profile is selected.
+        if ConsumableTrackerAddon.addonState.initAfterCombatEnds then
+            ConsumableTrackerAddon.addonState.initAfterCombatEnds = false
+            reloadActiveConfig()
+        end
         if auraRefreshPending then
             checkBuffs()
             attemptToUpdateVisibleRows()
