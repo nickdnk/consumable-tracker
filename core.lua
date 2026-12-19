@@ -3352,10 +3352,8 @@ local function awaitItems(missingItemIds, retriesLeft)
     s.itemWaitRetriesLeft = retriesLeft - 1
     ConsumableTrackerAddon:RegisterEvent("GET_ITEM_INFO_RECEIVED")
     for itemId in pairs(missingItemIds) do
-        if type(itemId) == "number" then
-            s.pendingItems[itemId] = true
-            C_Item.RequestLoadItemDataByID(itemId)
-        end
+        s.pendingItems[itemId] = true
+        C_Item.RequestLoadItemDataByID(itemId)
     end
     s.itemWaitTimer = C_Timer.NewTimer(ITEM_WAIT_TIMEOUT, function()
         s.itemWaitTimer = nil
@@ -5802,8 +5800,9 @@ function reloadActiveConfig(retriesLeft)
     local loadResult, configuration, errorDescription, missingItemIds = ns.Validator.Validate(true, getTrackedBuffs())
     if loadResult ~= 0 then
         -- Items missing from the client cache need a server round-trip: request them and
-        -- reload when they arrive. Once retries are used up, print the error.
-        if loadResult == 1 and missingItemIds and retriesLeft > 0 then
+        -- reload when they arrive. With nothing to request (only malformed IDs) or retries used
+        -- up, print the error.
+        if loadResult == 1 and missingItemIds and next(missingItemIds) and retriesLeft > 0 then
             awaitItems(missingItemIds, retriesLeft)
             return
         end

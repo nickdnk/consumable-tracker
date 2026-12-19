@@ -10,15 +10,18 @@ ns.Validator = {}
 
 ---@param ignoreItemError boolean
 ---@param config table
----@param missingItemIds table<integer,true> filled with every item ID not in the client cache
+---@param missingItemIds table<integer,true> filled with every well-formed item ID not in the client cache
 ---@return LoadResult, ResolvedRow[]?, string?
 local function validateConfig(ignoreItemError, config, missingItemIds)
     local utils = ns.utils
     local itemError = false
+    -- Only integer IDs can be requested from the server; anything else never loads.
     ---@param itemId integer
     local function itemMissing(itemId)
         itemError = true
-        missingItemIds[itemId] = true
+        if utils.ValidateInteger(itemId) then
+            missingItemIds[itemId] = true
+        end
     end
     ---@type ResolvedRow[]
     local resolvedRows = {}
