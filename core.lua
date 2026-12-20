@@ -5818,6 +5818,11 @@ function reloadActiveConfig(retriesLeft)
             errorDescription = select(3, ns.Validator.Validate(false, getTrackedBuffs()))
         end
         ConsumableTrackerAddon:Print(errorDescription or L.MSG_INVALID_CONFIG)
+        -- Keep the last good config, but redraw it: applySettings skips its redraw while items
+        -- are awaited, so settings changed during the wait show up here.
+        if ConsumableTrackerAddon.addonState.didLoad then
+            applyConfig(ConsumableTrackerAddon.addonState.resolvedConfiguration)
+        end
     else
         applyConfig(configuration)
     end
