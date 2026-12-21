@@ -336,7 +336,7 @@ end
 ---@field protectionPotionMode 'auto'|'amount'|'both'
 ---@field protectionPortionWarning number
 ---@field itemIconSize integer
----@field popoutMode PopoutMode
+---@field popoutOwnedOnly boolean
 ---@field barFontSize integer
 ---@field onlyShowMissingOrWarning boolean
 ---@field mainVisibility 'always'|'raid_party'|'raid'
@@ -933,11 +933,12 @@ local function applyBarButtons(wrapper, resolvedRow)
     return k
 end
 
--- Orders a row's fold-out by popoutMode and sizes it to the buttons shown. Edit mode always
--- uses config order with every button shown, so drag-to-reorder maps to slots. Moving and
--- hiding secure buttons is blocked in combat; PLAYER_REGEN_ENABLED lays them out again. An
--- open fold-out is left alone so buttons don't move under the cursor; it's laid out on hide,
--- including when a parent hides it (IsVisible, not IsShown, so that hide isn't skipped).
+-- Lays out a row's fold-out in config order and sizes it to the buttons shown; popoutOwnedOnly
+-- hides items the player has none of. Edit mode always shows every button, so drag-to-reorder
+-- maps to slots. Moving and hiding secure buttons is blocked in combat; PLAYER_REGEN_ENABLED
+-- lays them out again. An open fold-out is left alone so buttons don't move under the cursor;
+-- it's laid out on hide, including when a parent hides it (IsVisible, not IsShown, so that hide
+-- isn't skipped).
 ---@param wrapper BuffBarWrapper
 local function layoutFoldout(wrapper)
     if InCombatLockdown() or (not editModeActive and wrapper.itemContainer:IsVisible()) then
@@ -953,31 +954,28 @@ local function layoutFoldout(wrapper)
     for _, btn in pairs(itemContainer.buttons) do
         inUse[btn] = true
     end
-    ---@type BarButton[], boolean[]
-    local buttons, owned = {}, {}
+    local showAll = editModeActive or not config.popoutOwnedOnly
+    local shown = 0
     for _, btn in ipairs(itemContainer.btnPool) do
         if inUse[btn] then
-            buttons[#buttons + 1] = btn
-            local itemID = btn:GetAttribute("item") -- nil on spell buttons, which count as owned
-            owned[#owned + 1] = not itemID or C_Item.GetItemCount(itemID, false, true) > 0
+            local itemID = btn:GetAttribute("item") -- nil on spell buttons, which are always shown
+            local show = showAll or not itemID or C_Item.GetItemCount(itemID, false, true) > 0
+            if show then
+                btn:ClearAllPoints()
+                btn:SetPoint(
+                    "TOPLEFT",
+                    wrapper.iconHolder,
+                    "TOPLEFT",
+                    (shown % 3) * iconSize,
+                    -math.floor(shown / 3) * iconSize
+                )
+                shown = shown + 1
+            end
+            btn:SetShown(show)
         end
     end
 
-    local order, shown = ns.Pure.FoldoutLayout(owned, editModeActive and "all" or config.popoutMode)
-    for slot, idx in ipairs(order) do
-        local btn = buttons[idx]
-        btn:ClearAllPoints()
-        btn:SetPoint(
-            "TOPLEFT",
-            wrapper.iconHolder,
-            "TOPLEFT",
-            ((slot - 1) % 3) * iconSize,
-            -math.floor((slot - 1) / 3) * iconSize
-        )
-        btn:SetShown(slot <= shown)
-    end
-
-    -- "Owned only" with nothing owned: the hover snippet skips opening an empty fold-out.
+    -- popoutOwnedOnly with nothing owned: the hover snippet skips opening an empty fold-out.
     wrapper.hoverFrame:SetAttribute("ctEmpty", shown == 0 and "true" or "false")
 
     local gridWidth = math.min(shown, 3) * iconSize
@@ -3578,7 +3576,7 @@ local function refreshEditMode()
         frames.enchantDropZone:Hide()
     end
 
-    -- Edit mode shows every button in config order; leaving it restores popoutMode.
+    -- Edit mode shows every button; leaving it applies popoutOwnedOnly again.
     layoutAllFoldouts()
 
     for _, wrapper in pairs(ConsumableTrackerAddon.addonState.bars) do

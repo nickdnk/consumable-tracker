@@ -217,12 +217,8 @@ L.OPT_MAINANCHOR_DESC =
     "Ob der Hauptrahmen oben oder unten verankert wird.\n\nUnten verankert klappt das Fenster nach unten ein und wächst nach oben.\n\nOben verankert klappt das Fenster nach oben ein und wächst nach unten."
 L.VAL_TOP = "Oben"
 L.VAL_BOTTOM = "Unten"
-L.OPT_POPOUTMODE_NAME = "Reihenfolge im Ausklappmenü"
-L.OPT_POPOUTMODE_DESC =
-    "Alle anzeigen behält deine Reihenfolge aus dem Bearbeitungsmodus. Vorhandene zuerst stellt Verbrauchsgüter, die du hast, nach vorne. Nur vorhandene blendet die aus, die du nicht hast."
-L.VAL_SHOW_ALL = "Alle anzeigen"
-L.VAL_OWNED_FIRST = "Vorhandene zuerst"
-L.VAL_OWNED_ONLY = "Nur vorhandene"
+L.OPT_POPOUTOWNED_NAME = "Nur vorhandene Gegenstände im Ausklappmenü"
+L.OPT_POPOUTOWNED_DESC = "Blendet Verbrauchsgüter, die du nicht hast, im Ausklappmenü jeder Zeile aus."
 L.OPT_HDR_PROT = "Schutztränke"
 L.OPT_PROTVALUE_NAME = "Angenommener Wert des Schutztranks"
 L.OPT_PROTVALUE_DESC =
