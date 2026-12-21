@@ -1072,3 +1072,10 @@ function ChatFrame_AddMessageEventFilter(event, filter) end
 ---@class C_Engraving
 ---@field IsEngravingEnabled fun():boolean
 C_Engraving = nil
+
+---@class C_Secrets
+C_Secrets = {}
+---@return boolean hasSecretAuras
+function C_Secrets.ShouldAurasBeSecret()
+    return false
+end

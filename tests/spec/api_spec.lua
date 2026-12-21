@@ -47,6 +47,18 @@ describe("ns.api on Classic/TBC", function()
     it("treats every value as readable without issecretvalue", function()
         assert.is_false(ns.api.IsSecret(5))
     end)
+
+    it("never reports hidden auras outside Forever, even where C_Secrets exists", function()
+        local saved = _G.C_Secrets
+        _G.C_Secrets = {
+            ShouldAurasBeSecret = function()
+                return true
+            end,
+        }
+        local hidden = ns.api.AurasHidden()
+        _G.C_Secrets = saved
+        assert.is_false(hidden)
+    end)
 end)
 
 describe("ns.api on WoW Forever", function()
@@ -59,6 +71,7 @@ describe("ns.api on WoW Forever", function()
         "C_SpellBook",
         "Enum",
         "issecretvalue",
+        "C_Secrets",
         "GetSpellInfo",
     }
     local ns
@@ -191,5 +204,17 @@ describe("ns.api on WoW Forever", function()
     it("reports secret values", function()
         assert.is_true(ns.api.IsSecret("secret"))
         assert.is_false(ns.api.IsSecret(1))
+    end)
+
+    it("reports whether restrictions hide auras", function()
+        local hidden = true
+        _G.C_Secrets = {
+            ShouldAurasBeSecret = function()
+                return hidden
+            end,
+        }
+        assert.is_true(ns.api.AurasHidden())
+        hidden = false
+        assert.is_false(ns.api.AurasHidden())
     end)
 end)

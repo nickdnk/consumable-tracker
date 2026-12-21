@@ -20,6 +20,12 @@ function ns.api.IsSecret(value)
     return issecretvalue ~= nil and issecretvalue(value) == true
 end
 
+-- True while addon restrictions hide the player's auras.
+---@return boolean
+function ns.api.AurasHidden()
+    return ns.isForever and C_Secrets.ShouldAurasBeSecret() == true
+end
+
 ---@param spell integer
 ---@return string? name, string? rank, string|integer|nil icon, integer? castTime, integer? minRange, integer? maxRange, integer? spellID
 function ns.api.GetSpellInfo(spell)

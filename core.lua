@@ -144,6 +144,7 @@ end
 ---@field GROUP_ROSTER_UPDATE fun(self:ConsumableTrackerAddon)
 ---@field PLAYER_EQUIPMENT_CHANGED fun(self:ConsumableTrackerAddon, _:string, slot:integer, hasCurrent:boolean)
 ---@field UNIT_AURA fun(self:ConsumableTrackerAddon, _:string, target:string, data:any)
+---@field ADDON_RESTRICTION_STATE_CHANGED fun(self:ConsumableTrackerAddon, _:string, restrictionType:integer, state:integer)
 ---@field WEAPON_ENCHANT_CHANGED fun(self:ConsumableTrackerAddon)
 ---@field GET_ITEM_INFO_RECEIVED fun(self:ConsumableTrackerAddon, event:string, itemID:integer, success:boolean?)
 ---@field ACTIVE_TALENT_GROUP_CHANGED fun(self:ConsumableTrackerAddon)
@@ -1799,6 +1800,14 @@ function ConsumableTrackerAddon:updateState(row, state)
             -- sub a little so the OnUpdate function is removed before it actually expires.
             if remaining < 0.1 then
                 b:SetScript("OnUpdate", nil)
+                -- While auras are hidden the buff may have been refreshed unseen, so its state is
+                -- unknown until the next rescan. Enchants are never hidden.
+                if
+                    ns.api.AurasHidden()
+                    and not ConsumableTrackerAddon.addonState.resolvedConfiguration[row].enchantSlot
+                then
+                    b.durationText:SetText("??")
+                end
                 return
             end
 
@@ -3107,8 +3116,8 @@ local function setBuffTimer(resolvedBuff, auraData)
     ConsumableTrackerAddon:updateState(resolvedBuff.row, computed.state)
 end
 
--- Set when an aura update could not be read because combat restrictions hid it; the next readable
--- UNIT_AURA or the end of combat runs a full rescan.
+-- Set when an aura update could not be read because addon restrictions hid it; the next readable
+-- UNIT_AURA or a lifted restriction (ADDON_RESTRICTION_STATE_CHANGED) runs a full rescan.
 local auraRefreshPending = false
 
 -- False while combat restrictions hide the aura's fields as secret values.
@@ -3135,6 +3144,8 @@ local function updateBuffsFromAuras(auraIds)
 
             if auraData and isAuraReadable(auraData) then
                 setBuffTimer(ConsumableTrackerAddon.addonState.spellIdToResolvedBuff[auraData.spellId], auraData)
+            elseif auraData then
+                auraRefreshPending = true
             end
         end
     end
@@ -3172,6 +3183,8 @@ local function removeBuffsFromAuras(auraIds)
                     -- An unreadable aura is still present: keep the row instead of resetting it.
                     if isAuraReadable(replacingAura) then
                         setBuffTimer(otherBuff, replacingAura)
+                    else
+                        auraRefreshPending = true
                     end
                     replaced = true
                     break
@@ -3188,6 +3201,7 @@ end
 ---@return ResolvedBuff|nil
 local function addBuffFromAuraData(auraData)
     if not isAuraReadable(auraData) then
+        auraRefreshPending = true
         return nil
     end
     -- filters to only the buffs we are monitoring
@@ -3451,10 +3465,6 @@ function ConsumableTrackerAddon:PLAYER_REGEN_ENABLED()
         if ConsumableTrackerAddon.addonState.initAfterCombatEnds then
             ConsumableTrackerAddon.addonState.initAfterCombatEnds = false
             reloadActiveConfig()
-        end
-        if auraRefreshPending then
-            checkBuffs()
-            attemptToUpdateVisibleRows()
         end
         determineVisibility() -- always call this because of "hide in combat" feature.
         if ConsumableTrackerAddon.addonState.requiresFrameUpdates then
@@ -5638,8 +5648,8 @@ function ConsumableTrackerAddon:UNIT_AURA(_, target, data)
     -- Whenever an aura affects the player, we obviously update buffs.
     -- Enchants don't trigger this event.
 
-    -- Combat restrictions can hide the update itself; testing a hidden value throws, so wait for
-    -- the next readable update or the end of combat and rescan then.
+    -- Addon restrictions can hide the update itself; testing a hidden value throws, so wait for
+    -- the next readable update or a lifted restriction and rescan then.
     local api = ns.api
     if
         api.IsSecret(data.isFullUpdate)
@@ -5651,9 +5661,13 @@ function ConsumableTrackerAddon:UNIT_AURA(_, target, data)
         return
     end
 
-    if data.isFullUpdate or auraRefreshPending then
+    local needsScan = data.isFullUpdate or auraRefreshPending
+    if needsScan then
         checkBuffs()
-    else
+    end
+    -- Some auras stay readable under restrictions: when the scan was blocked, still apply what this
+    -- update says about them.
+    if not data.isFullUpdate and (not needsScan or auraRefreshPending) then
         if data.removedAuraInstanceIDs then
             removeBuffsFromAuras(data.removedAuraInstanceIDs)
         end
@@ -5668,6 +5682,24 @@ function ConsumableTrackerAddon:UNIT_AURA(_, target, data)
             end
         end
     end
+    attemptToUpdateVisibleRows()
+end
+
+-- Restrictions cover more than combat (boss encounters, PvP matches, restricted maps), so auras can
+-- still be hidden when combat ends. This fires after a restriction is lifted; if another one still
+-- hides auras, checkBuffs keeps the scan pending for the next event.
+---@param _ string event name (unused)
+---@param _restrictionType integer
+---@param state integer
+function ConsumableTrackerAddon:ADDON_RESTRICTION_STATE_CHANGED(_, _restrictionType, state)
+    if
+        state ~= Enum.AddOnRestrictionState.Inactive
+        or not auraRefreshPending
+        or not ConsumableTrackerAddon.addonState.didLoad
+    then
+        return
+    end
+    checkBuffs()
     attemptToUpdateVisibleRows()
 end
 
@@ -6181,6 +6213,8 @@ function ConsumableTrackerAddon:OnEnable()
     -- their estimated absorb there without draining as damage is absorbed.
     if not ns.isForever then
         self:RegisterEvent("COMBAT_LOG_EVENT_UNFILTERED")
+    else
+        self:RegisterEvent("ADDON_RESTRICTION_STATE_CHANGED")
     end
     self:RegisterEvent("WEAPON_ENCHANT_CHANGED")
     self:RegisterEvent("GROUP_ROSTER_UPDATE")
