@@ -10,12 +10,16 @@ ignore:
   - .idea
   - dist
   - .luarc.json
-  - .luacheckrc
   - CLAUDE.md
   - .claude
-  - tbc_foods.csv
   - screenshots
+  - tools
   - CHANGELOG.md
+
+# Release notes on CurseForge, Wago and GitHub. Without this the packager lists raw commits.
+manual-changelog:
+  filename: CHANGELOG.md
+  markup-type: markdown
 
 # Project IDs live in ConsumableTracker.toc as `## X-Curse-Project-ID`, `## X-Wago-ID`,
 # and `## X-WoWI-ID`. Packager picks them up from there.
