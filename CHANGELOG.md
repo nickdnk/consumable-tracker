@@ -1,3 +1,13 @@
+# 2.4.4
+- WoW Forever: buff timers no longer get stuck at 00:01 in dungeons; buffs hidden during a fight are picked up when it ends
+- WoW Forever: a timer that runs out while buffs are hidden shows ?? until they can be read again
+- Added a Window Width slider under Size & Anchors
+- Added an option to only show items you currently have in the popout
+- Popout buttons work with "Cast action keybinds on key down" turned off
+- Drop zones move to the other side of the window when they would be off screen
+- Loading waits for item data from the server, and items that don't exist are reported by ID
+- Settings and profile changes made during combat or loading are applied afterwards
+
 # 2.4.3
 - Track Warlock Firestones and Spellstones as weapon imbues on WoW Forever (all ranks)
 - Add a Spellstone/Firestone row to the WoW Forever Warlock defaults
