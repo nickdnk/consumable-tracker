@@ -218,8 +218,9 @@ L.OPT_MAINANCHOR_DESC =
     "Ancrer le bandeau principal en haut ou en bas.\n\nAncré en bas, la fenêtre se réduit vers le bas et s'agrandit vers le haut.\n\nAncré en haut, la fenêtre se réduit vers le haut et s'agrandit vers le bas."
 L.VAL_TOP = "Haut"
 L.VAL_BOTTOM = "Bas"
-L.OPT_POPOUTOWNED_NAME = "N'afficher que les objets possédés dans le menu déroulant"
-L.OPT_POPOUTOWNED_DESC = "Masque du menu déroulant de chaque ligne les consommables que vous n'avez pas."
+L.OPT_POPOUTOWNED_NAME = "N'afficher que les objets que vous avez sur vous dans le menu déroulant"
+L.OPT_POPOUTOWNED_DESC =
+    "Masque du menu déroulant de chaque ligne les consommables que vous n'avez pas dans votre inventaire."
 L.OPT_HDR_PROT = "Potions de protection"
 L.OPT_PROTVALUE_NAME = "Valeur supposée de la potion de protection"
 L.OPT_PROTVALUE_DESC =

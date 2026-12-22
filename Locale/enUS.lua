@@ -456,8 +456,8 @@ L.OPT_MAINANCHOR_DESC =
 L.VAL_TOP = "Top"
 L.VAL_BOTTOM = "Bottom"
 -- Checkbox: which clickable item icons each row's fold-out shows.
-L.OPT_POPOUTOWNED_NAME = "Only show owned items in popout"
-L.OPT_POPOUTOWNED_DESC = "Hides consumables you don't have from each row's popout."
+L.OPT_POPOUTOWNED_NAME = "Only show items you currently have in popout"
+L.OPT_POPOUTOWNED_DESC = "Hides consumables you don't have in your inventory from each row's popout."
 -- Section header above the protection-potion settings (absorb-based potions like
 -- Greater Fire Protection etc.).
 L.OPT_HDR_PROT = "Protection Potions"

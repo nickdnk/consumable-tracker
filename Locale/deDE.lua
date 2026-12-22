@@ -219,8 +219,8 @@ L.OPT_MAINANCHOR_DESC =
     "Ob der Hauptrahmen oben oder unten verankert wird.\n\nUnten verankert klappt das Fenster nach unten ein und wächst nach oben.\n\nOben verankert klappt das Fenster nach oben ein und wächst nach unten."
 L.VAL_TOP = "Oben"
 L.VAL_BOTTOM = "Unten"
-L.OPT_POPOUTOWNED_NAME = "Nur vorhandene Gegenstände im Ausklappmenü"
-L.OPT_POPOUTOWNED_DESC = "Blendet Verbrauchsgüter, die du nicht hast, im Ausklappmenü jeder Zeile aus."
+L.OPT_POPOUTOWNED_NAME = "Im Ausklappmenü nur Gegenstände zeigen, die du gerade hast"
+L.OPT_POPOUTOWNED_DESC = "Blendet Verbrauchsgüter, die du nicht im Inventar hast, im Ausklappmenü jeder Zeile aus."
 L.OPT_HDR_PROT = "Schutztränke"
 L.OPT_PROTVALUE_NAME = "Angenommener Wert des Schutztranks"
 L.OPT_PROTVALUE_DESC =

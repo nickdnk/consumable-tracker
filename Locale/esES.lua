@@ -216,8 +216,8 @@ L.OPT_MAINANCHOR_DESC =
     "Indica si anclar el marco principal por su parte superior o inferior.\n\nAnclado abajo, la ventana se contrae hacia abajo y crece hacia arriba.\n\nAnclado arriba, la ventana se contrae hacia arriba y crece hacia abajo."
 L.VAL_TOP = "Arriba"
 L.VAL_BOTTOM = "Abajo"
-L.OPT_POPOUTOWNED_NAME = "Mostrar solo lo que tienes en el menú desplegable"
-L.OPT_POPOUTOWNED_DESC = "Oculta del menú desplegable de cada fila los consumibles que no tienes."
+L.OPT_POPOUTOWNED_NAME = "Mostrar en el menú desplegable solo los objetos que llevas"
+L.OPT_POPOUTOWNED_DESC = "Oculta del menú desplegable de cada fila los consumibles que no tienes en tu inventario."
 L.OPT_HDR_PROT = "Pociones de protección"
 L.OPT_PROTVALUE_NAME = "Valor supuesto de la poción de protección"
 L.OPT_PROTVALUE_DESC =
