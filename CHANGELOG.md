@@ -1,3 +1,7 @@
+# 2.4.5
+- Soul Link is now detected when active, in all game versions
+- Developer tools are no longer included in the download
+
 # 2.4.4
 - WoW Forever: buff timers no longer get stuck at 00:01 in dungeons; buffs hidden during a fight are picked up when it ends
 - WoW Forever: a timer that runs out while buffs are hidden shows ?? until they can be read again
