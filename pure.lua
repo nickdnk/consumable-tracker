@@ -1051,6 +1051,14 @@ function ns.MigrateProfileConfig(profileConfig, targetVersion)
         end
     end
 
+    -- Width moved out of windowPosition. Keyed on the old field rather than the version: AceDB
+    -- doesn't save values equal to their default, so a stored config can lack its version.
+    local position = profileConfig.windowPosition
+    if position and position.width then
+        profileConfig.windowWidth = math.floor(position.width + 0.5)
+        position.width = nil
+    end
+
     local loadedConfigVersion = profileConfig.version or 1
 
     local prof = ConsumableTrackerAddon and ConsumableTrackerAddon.db and ConsumableTrackerAddon.db.profile

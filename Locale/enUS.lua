@@ -435,6 +435,9 @@ L.OPT_ROWSIZE_DESC = "The size of the icons and height of the buff duration bars
 -- Icon-grid icon size slider (size of icons inside the fold-out menu).
 L.OPT_ICONSIZE_NAME = "Item Icon Size"
 L.OPT_ICONSIZE_DESC = "The size of the clickable item icons in the fold-out menu."
+-- Main window width slider.
+L.OPT_WINDOWWIDTH_NAME = "Window Width"
+L.OPT_WINDOWWIDTH_DESC = "Width of the main window. It never gets too narrow for the timer text."
 -- Bar font size slider (text + duration on each bar + profile label).
 L.OPT_BARFONTSIZE_NAME = "Font Size"
 L.OPT_BARFONTSIZE_DESC = "Font size for text in the main window."

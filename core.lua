@@ -318,7 +318,7 @@ end
 ---@class ConsumableTrackerWindowPosition
 ---@field x number
 ---@field y number
----@field width number
+---@field width number? @deprecated migrated to config.windowWidth
 ---@field anchor string?
 
 ---@class ConsumableTrackerConfiguration
@@ -347,6 +347,7 @@ end
 ---@field version integer?
 ---@field minimap any
 ---@field windowPosition ConsumableTrackerWindowPosition
+---@field windowWidth integer @wanted width; windowMinWidth can make the window wider
 
 ---@class ResolvedEnchant
 ---@field id integer
@@ -1469,12 +1470,29 @@ local function placeDropZones()
     end
 end
 
+-- Narrowest window that still fits the row icon and the timer text.
+---@return integer
+local function windowMinWidth()
+    return getDurationWidth() + 1 + ConsumableTrackerAddon.db.profile.config.rowSize
+end
+
+-- The width the window is shown at: the configured width, widened if the content needs it.
+---@return integer
+local function effectiveWindowWidth()
+    return math.max(ConsumableTrackerAddon.db.profile.config.windowWidth, windowMinWidth())
+end
+
 local function setBuffContainerSize()
-    local minWidth = getDurationWidth() + 1 + ConsumableTrackerAddon.db.profile.config.rowSize
     local frames = ConsumableTrackerAddon.frames
-    frames.mainConsumablesContainer:SetResizeBounds(minWidth, 100, 400, UIParent:GetHeight())
-    if frames.mainConsumablesContainer:GetWidth() < minWidth then
-        frames.mainConsumablesContainer:SetWidth(minWidth)
+    frames.mainConsumablesContainer:SetResizeBounds(
+        windowMinWidth(),
+        100,
+        ns.layout.WINDOW_MAX_WIDTH,
+        UIParent:GetHeight()
+    )
+    -- While the user drags the window, stopWindowDrag stores the new width when they let go.
+    if not ConsumableTrackerAddon.addonState.windowDragActive then
+        frames.mainConsumablesContainer:SetWidth(effectiveWindowWidth())
     end
 
     -- Header sits on the anchor edge so it stays in place across collapse/expand: top of the
@@ -2077,7 +2095,15 @@ local function stopWindowDrag()
         return
     end
     local container = ConsumableTrackerAddon.frames.mainConsumablesContainer
-    ConsumableTrackerAddon.db.profile.config.windowPosition.width = container:GetWidth()
+    -- Only a resize changes the width: a plain move must not replace the configured width with
+    -- the wider one the content forced.
+    local width = math.floor(container:GetWidth() + 0.5)
+    if width ~= effectiveWindowWidth() then
+        ConsumableTrackerAddon.db.profile.config.windowWidth = width
+        if ns.RefreshOptions then
+            ns.RefreshOptions()
+        end
+    end
     container:StopMovingOrSizing()
     reanchorMainContainer()
     placeDropZones()
@@ -2088,7 +2114,7 @@ end
 ---@return UIElements
 local function buildMainContainers()
     local mainConsumablesContainer = CreateFrame("Frame", nil, UIParent)
-    mainConsumablesContainer:SetSize(ConsumableTrackerAddon.db.profile.config.windowPosition.width or 190, 100)
+    mainConsumablesContainer:SetSize(ConsumableTrackerAddon.db.profile.config.windowWidth, 100)
     mainConsumablesContainer:SetResizable(true)
     mainConsumablesContainer:SetMovable(true)
     mainConsumablesContainer:SetClampedToScreen(true)
@@ -5888,7 +5914,7 @@ function ConsumableTrackerAddon:ReloadActiveProfile()
         local container = self.frames.mainConsumablesContainer
         container:ClearAllPoints()
         container:SetPoint(conf.mainAnchor, UIParent, "CENTER", conf.windowPosition.x, conf.windowPosition.y)
-        container:SetWidth(conf.windowPosition.width or 190)
+        container:SetWidth(effectiveWindowWidth())
     end
     self:Print(string.format(L.MSG_ACTIVE_PROFILE, getActiveProfile().name))
 end
@@ -6188,7 +6214,6 @@ function ConsumableTrackerAddon:OnInitialize()
         conf.windowPosition.x,
         conf.windowPosition.y
     )
-    ConsumableTrackerAddon.frames.mainConsumablesContainer:SetWidth(conf.windowPosition.width or 190)
     determineVisibility()
 
     -- Initial label paint so the header isn't blank during the ~0.5s PLAYER_ENTERING_WORLD

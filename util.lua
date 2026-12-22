@@ -363,6 +363,7 @@ ns.icons = {
 ---@field HELP_GAP_DEFAULT integer         @gap between a control and its muted help text
 ---@field HELP_GAP_SLIDER integer          @extra clearance below sliders (value text + hit box)
 ns.layout = {
+    WINDOW_MAX_WIDTH = 400,
     PANEL_LEFT_MARGIN = 16,
     UIDROPDOWN_TEMPLATE_PADDING = 20,
     GAP_BEFORE_SECTION = 32,
@@ -2208,5 +2209,6 @@ ns.CONFIG_DEFAULTS = {
     lockTracker = false,
     autoSwitchSpecOnProfile = false,
     minimap = { hide = false },
-    windowPosition = { x = 0, y = 0, width = 190 },
+    windowPosition = { x = 0, y = 0 },
+    windowWidth = 190,
 }

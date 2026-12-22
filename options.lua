@@ -616,7 +616,21 @@ local function buildDisplayPanel()
 
     local rowSizeSlider = addSlider(panel, "rowSize", L.OPT_ROWSIZE_NAME, 14, 30, 1, L.OPT_ROWSIZE_DESC, nil, nil, true)
     addSlider(panel, "barFontSize", L.OPT_BARFONTSIZE_NAME, 6, 16, 1, L.OPT_BARFONTSIZE_DESC, nil, rowSizeSlider)
-    addSlider(panel, "itemIconSize", L.OPT_ICONSIZE_NAME, 20, 40, 1, L.OPT_ICONSIZE_DESC)
+    local iconSizeSlider =
+        addSlider(panel, "itemIconSize", L.OPT_ICONSIZE_NAME, 20, 40, 1, L.OPT_ICONSIZE_DESC, nil, nil, true)
+    -- The minimum is below any width the window can be dragged to, so opening the panel never
+    -- changes a stored width.
+    addSlider(
+        panel,
+        "windowWidth",
+        L.OPT_WINDOWWIDTH_NAME,
+        40,
+        ns.layout.WINDOW_MAX_WIDTH,
+        1,
+        L.OPT_WINDOWWIDTH_DESC,
+        nil,
+        iconSizeSlider
+    )
 
     -- rightAlign is stored as a bool; expose as a two-value dropdown to match the existing UX.
     addDropdown(panel, "rightAlign", L.OPT_ICONANCHOR_NAME, {
