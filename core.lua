@@ -5778,7 +5778,9 @@ local function applyConfig(configuration)
             if rowData.enchantSlot then
                 state.enchantIdIdToResolvedBuff[rowData.enchantSlot][v.enchant.id] = v
             elseif v.spell then
-                state.spellIdToResolvedBuff[v.spell.spellID] = v
+                -- Keyed by the ID the aura has, which for some spells isn't the cast's.
+                local spellId = v.spell.spellID
+                state.spellIdToResolvedBuff[ns.mappedSpellBuffs[spellId] or spellId] = v
             end
         end
     end

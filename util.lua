@@ -1859,6 +1859,13 @@ ns.mappedItemUseSlots = {
     [ns.mappedItems.LESSER_WARD_OF_SHIELDING] = ns.utils.ENCHANT_SLOT_OFFHAND,
 }
 
+-- Spells whose buff has a different ID than the cast: cast spell → buff it applies. A buffs row
+-- tracks the cast ID (its fold-out button needs it); the buff ID is matched to the same row.
+---@type table<integer,integer>
+ns.mappedSpellBuffs = {
+    [ns.mappedClassSpells.SOUL_LINK] = 25228,
+}
+
 ns.mappedItemBuffs = {
     [ns.mappedItems.GREATER_WARD_OF_SHIELDING] = 29719,
     [ns.mappedItems.LESSER_WARD_OF_SHIELDING] = 29674,
