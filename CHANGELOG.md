@@ -1,3 +1,7 @@
+# 2.4.6
+- WoW Forever: fixed a Lua error when one addon restriction ended while another still hid buffs
+- WoW Forever: changing settings, switching profile or reloading while buffs are hidden (e.g. in a battleground) keeps known timers running and shows ?? for buffs that can't be read, instead of showing them as missing
+
 # 2.4.5
 - Soul Link is now detected when active, in all game versions
 - Developer tools are no longer included in the download
