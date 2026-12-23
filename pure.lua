@@ -271,6 +271,23 @@ function ns.Pure.ComputeBuffState(resolvedRow, resolvedBuff, auraData, currentAb
     }
 end
 
+--- Auras that have not run out yet, ordered by instance ID. A duration of 0 never runs out.
+---@param auras table<integer, AuraData> keyed by aura instance ID
+---@param currentTime number
+---@return AuraData[]
+function ns.Pure.GetRunningAuras(auras, currentTime)
+    local running = {}
+    for _, auraData in pairs(auras) do
+        if auraData.duration == 0 or auraData.expirationTime > currentTime then
+            running[#running + 1] = auraData
+        end
+    end
+    table.sort(running, function(a, b)
+        return a.auraInstanceID < b.auraInstanceID
+    end)
+    return running
+end
+
 --- Recursively copy a table (numeric/string keys, no metatables/cycles — config data).
 ---@generic T
 ---@param value T

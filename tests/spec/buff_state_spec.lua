@@ -188,3 +188,25 @@ describe("Pure.ComputeBuffState", function()
         end)
     end)
 end)
+
+describe("Pure.GetRunningAuras", function()
+    it("drops expired auras, keeps permanent ones and orders by instance ID", function()
+        local function aura(id, duration, expirationTime)
+            local data = makeAura({ duration = duration, expirationTime = expirationTime })
+            data.auraInstanceID = id
+            return data
+        end
+        local running = Pure.GetRunningAuras({
+            [9] = aura(9, 30, 101),
+            [4] = aura(4, 30, 100),
+            [2] = aura(2, 0, 0),
+        }, 100)
+        assert.equals(2, #running)
+        assert.equals(2, running[1].auraInstanceID)
+        assert.equals(9, running[2].auraInstanceID)
+    end)
+
+    it("returns nothing when no auras are known", function()
+        assert.same({}, Pure.GetRunningAuras({}, 100))
+    end)
+end)

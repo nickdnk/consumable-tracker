@@ -26,6 +26,20 @@ function ns.api.AurasHidden()
     return ns.isForever and C_Secrets.ShouldAurasBeSecret() == true
 end
 
+-- Look up one of the player's auras. On Forever the C_UnitAuras getters throw, rather than return
+-- secret fields, when restrictions deny access to the aura.
+---@param getter fun(unit:string, id:integer):AuraData?
+---@param id integer index or aura instance ID, depending on the getter
+---@return AuraData? auraData nil when there is no such aura or access was denied
+---@return boolean denied
+function ns.api.GetPlayerAura(getter, id)
+    local ok, auraData = pcall(getter, "player", id)
+    if not ok then
+        return nil, true
+    end
+    return auraData, false
+end
+
 ---@param spell integer
 ---@return string? name, string? rank, string|integer|nil icon, integer? castTime, integer? minRange, integer? maxRange, integer? spellID
 function ns.api.GetSpellInfo(spell)

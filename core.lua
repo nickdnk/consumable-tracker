@@ -189,6 +189,7 @@ end
 ---@field lastSoundPlayed number
 ---@field initAfterCombatEnds boolean
 ---@field auraInstances table<integer, integer>
+---@field unknownRows table<integer, true> @buff rows built while auras were hidden, so the buff may or may not be active
 ---@field bars table<integer, BuffBarWrapper>
 ---@field spellIdToResolvedBuff table<integer, ResolvedBuff>
 ---@field enchantIdIdToResolvedBuff table<16|17, table<integer, ResolvedBuff>>
@@ -267,6 +268,7 @@ local function resetState()
         initAfterCombatEnds = false,
         requiresFrameUpdates = false,
         auraInstances = {},
+        unknownRows = {},
         bars = rowPool,
         spellIdToResolvedBuff = {},
         enchantIdIdToResolvedBuff = {
@@ -2007,7 +2009,12 @@ function ConsumableTrackerAddon:updateState(row, state)
         bar:SetStatusBarColor(utils.ActiveBarColor.r, utils.ActiveBarColor.g, utils.ActiveBarColor.b)
         bar:SetMinMaxValues(0, 1)
         bar:SetValue(state.fullBar and 1 or 0)
-        bar.durationText:Hide()
+        if not state.fullBar and ConsumableTrackerAddon.addonState.unknownRows[row] then
+            bar.durationText:SetText("??")
+            bar.durationText:Show()
+        else
+            bar.durationText:Hide()
+        end
         wrapper.state.duration = nil
         wrapper.state.value = 0
         wrapper.state.protection = nil
@@ -3120,9 +3127,16 @@ local function countItems()
     layoutAllFoldouts() -- owned items may have changed
 end
 
+-- Last readable data of each active tracked aura, by aura instance ID. Outlives resetState so a
+-- rebuild while auras are hidden can put the running timers back.
+---@type table<integer, AuraData>
+local knownAuras = {}
+
 ---@param resolvedBuff ResolvedBuff
 ---@param auraData AuraData
 local function setBuffTimer(resolvedBuff, auraData)
+    knownAuras[auraData.auraInstanceID] = auraData
+    ConsumableTrackerAddon.addonState.unknownRows[resolvedBuff.row] = nil
     local spellId = resolvedBuff.spell.spellID
     local resolvedRow = ConsumableTrackerAddon.addonState.resolvedConfiguration[resolvedBuff.row]
     local computed = ns.Pure.ComputeBuffState(
@@ -3184,7 +3198,10 @@ local function removeBuffsFromAuras(auraIds)
         local spellId = not ns.api.IsSecret(auraId) and ConsumableTrackerAddon.addonState.auraInstances[auraId]
         if ns.api.IsSecret(auraId) then
             auraRefreshPending = true
-        elseif spellId then
+        else
+            knownAuras[auraId] = nil
+        end
+        if spellId then
             local removedBuff = ConsumableTrackerAddon.addonState.spellIdToResolvedBuff[spellId]
             -- Make sure we don't try this again before it's added back
             ConsumableTrackerAddon.addonState.auraInstances[auraId] = nil
@@ -3242,18 +3259,23 @@ end
 
 ---@return nil
 local function checkBuffs()
+    -- A full rescan with hidden auras would reset rows that are still active; keep the current
+    -- state until the auras are readable again.
+    if ns.api.AurasHidden() then
+        auraRefreshPending = true
+        return
+    end
     ---@type AuraData[]
     local auras = {}
     for i = 1, 40 do
-        local auraData = C_UnitAuras.GetBuffDataByIndex("player", i)
-        if not auraData then
-            break
-        end
-        -- A full rescan with hidden auras would reset rows that are still active; keep the
-        -- current state until the auras are readable again.
-        if not isAuraReadable(auraData) then
+        local auraData, denied = ns.api.GetPlayerAura(C_UnitAuras.GetBuffDataByIndex, i)
+        -- Single auras can be hidden, or access denied, even when AurasHidden says otherwise.
+        if denied or (auraData and not isAuraReadable(auraData)) then
             auraRefreshPending = true
             return
+        end
+        if not auraData then
+            break
         end
         auras[#auras + 1] = auraData
     end
@@ -3261,6 +3283,8 @@ local function checkBuffs()
 
     -- reset aura mappings
     ConsumableTrackerAddon.addonState.auraInstances = {}
+    ConsumableTrackerAddon.addonState.unknownRows = {}
+    knownAuras = {}
 
     ---@type table<integer, boolean>
     local rowsToNotReset = {}
@@ -3279,6 +3303,23 @@ local function checkBuffs()
         if not rowsToNotReset[row] and not resolvedRow.enchantSlot then
             resetBuff(row)
         end
+    end
+end
+
+-- Fill freshly built rows when hidden auras blocked the scan: put back the timers that were running,
+-- and mark every other buff row unknown until the pending rescan. Enchants are never hidden.
+local function restoreKnownAuras()
+    local state = ConsumableTrackerAddon.addonState
+    for row, resolvedRow in ipairs(state.resolvedConfiguration) do
+        if not resolvedRow.enchantSlot then
+            state.unknownRows[row] = true
+        end
+    end
+    for _, auraData in ipairs(ns.Pure.GetRunningAuras(knownAuras, GetTime())) do
+        addBuffFromAuraData(auraData)
+    end
+    for row in pairs(state.unknownRows) do
+        resetBuff(row)
     end
 end
 
@@ -5810,6 +5851,9 @@ local function applyConfig(configuration)
 
     countItems() -- also checks enchants
     checkBuffs()
+    if auraRefreshPending then
+        restoreKnownAuras()
+    end
     checkItemCooldowns()
 
     -- Sets height + row visibility based on the freshly populated state.

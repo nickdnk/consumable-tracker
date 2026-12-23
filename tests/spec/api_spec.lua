@@ -217,4 +217,25 @@ describe("ns.api on WoW Forever", function()
         hidden = false
         assert.is_false(ns.api.AurasHidden())
     end)
+
+    it("reports denied aura access instead of throwing", function()
+        local aura, denied = ns.api.GetPlayerAura(function()
+            error("Auras cannot be accessed when secret")
+        end, 1)
+        assert.is_nil(aura)
+        assert.is_true(denied)
+    end)
+
+    it("tells a missing aura from denied access", function()
+        local expected = { spellId = 5 }
+        local function getter(unit, id)
+            return unit == "player" and id == 1 and expected or nil
+        end
+        local aura, denied = ns.api.GetPlayerAura(getter, 1)
+        assert.is_true(aura == expected)
+        assert.is_false(denied)
+        aura, denied = ns.api.GetPlayerAura(getter, 2)
+        assert.is_nil(aura)
+        assert.is_false(denied)
+    end)
 end)
