@@ -226,6 +226,8 @@ function ConsumableTrackerAddon:BuildDefaultConfig()
         local shamanImbues = {
             ns.mappedImbues.ROCKBITER_WEAPON_7,
             ns.mappedImbues.WINDFURY_WEAPON_4,
+            ns.mappedImbues.FLAMETONGUE_WEAPON_6,
+            ns.mappedImbues.FROSTBRAND_WEAPON_5,
         }
 
         local classicFood = {
@@ -548,17 +550,38 @@ function ConsumableTrackerAddon:BuildDefaultConfig()
             end
         elseif classIndex == 8 then
             -- Mage
-            local mageImbueRows = {}
+            local mageScrollRows = {}
             if ns.isForever then
-                -- Highest-level staff scrolls; they stack with the wizard oil row.
-                mageImbueRows[1] = {
+                -- Only one imbue can be active; it stacks with the wizard oil row.
+                mageScrollRows[1] = {
                     name = L.ROW_IMBUE,
                     enchants = {
                         ns.mappedItems.SCROLL_OF_IMBUE_GREATER_FROST,
                         ns.mappedItems.SCROLL_OF_IMBUE_GREATER_FLAME,
                         ns.mappedItems.SCROLL_OF_IMBUE_PRECISION,
+                        ns.mappedItems.SCROLL_OF_IMBUE_ACCURACY,
+                        ns.mappedItems.SCROLL_OF_IMBUE_QUICKENING,
+                        ns.mappedItems.SCROLL_OF_IMBUE_BALEFROST,
+                        ns.mappedItems.SCROLL_OF_IMBUE_BALEFLAME,
+                        ns.mappedItems.SCROLL_OF_IMBUE_STRIKING,
+                        ns.mappedItems.SCROLL_OF_IMBUE_FROST,
+                        ns.mappedItems.SCROLL_OF_IMBUE_FLAME,
+                        ns.mappedItems.SCROLL_OF_IMBUE_SPELLBREAK,
+                        ns.mappedItems.SCROLL_OF_IMBUE_LESSER_FLAME,
+                        ns.mappedItems.SCROLL_OF_IMBUE_SPARK,
+                        ns.mappedItems.SCROLL_OF_IMBUE_MANABLADE,
+                        ns.mappedItems.SCROLL_OF_IMBUE_ICEKNIFE,
+                        ns.mappedItems.SCROLL_OF_IMBUE_CHILLKNIFE,
                     },
                     slot = "mainhand",
+                }
+                mageScrollRows[2] = {
+                    name = L.ROW_SCROLLS,
+                    items = {
+                        ns.mappedItems.SCROLL_OF_CAT_FAMILIAR,
+                        ns.mappedItems.SCROLL_OF_FROG_FAMILIAR,
+                        ns.mappedItems.SCROLL_OF_RAT_FAMILIAR,
+                    },
                 }
             end
             rows = concatTables({
@@ -578,7 +601,7 @@ function ConsumableTrackerAddon:BuildDefaultConfig()
                     },
                 },
                 elixir("frost"),
-            }, mageImbueRows, casterRows())
+            }, mageScrollRows, casterRows())
         elseif classIndex == 9 then
             -- Warlock
             local warlockImbueRows = {}
@@ -603,11 +626,9 @@ function ConsumableTrackerAddon:BuildDefaultConfig()
                 {
                     name = L.ROW_PET_SACRIFICE,
                     buffs = {
-                        ns.mappedClassSpells.BURNING_WISH,
-                        ns.mappedClassSpells.FEL_STAMINA,
-                        ns.mappedClassSpells.TOUCH_OF_SHADOW_SUCCUBUS,
                         ns.mappedClassSpells.BLOOD_PACT_5,
                         ns.mappedClassSpells.SOUL_LINK,
+                        ns.mappedClassSpells.DEMONIC_SACRIFICE,
                             -- WoW Forever has no Master Demonologist; trailing nil is dropped.
                         not ns.isForever and ns.mappedClassSpells.MASTER_DEMONOLOGIST or nil,
                     },
@@ -1090,13 +1111,9 @@ function ConsumableTrackerAddon:BuildDefaultConfig()
                 {
                     name = L.ROW_PET_SACRIFICE,
                     buffs = {
-                        ns.mappedClassSpells.BURNING_WISH,
-                        ns.mappedClassSpells.FEL_STAMINA,
-                        ns.mappedClassSpells.TOUCH_OF_SHADOW_SUCCUBUS,
-                        ns.mappedClassSpells.TOUCH_OF_SHADOW_FELGUARD,
-                        ns.mappedClassSpells.FEL_ENERGY,
                         ns.mappedClassSpells.BLOOD_PACT_6,
                         ns.mappedClassSpells.SOUL_LINK,
+                        ns.mappedClassSpells.DEMONIC_SACRIFICE,
                         ns.mappedClassSpells.MASTER_DEMONOLOGIST,
                     },
                 },

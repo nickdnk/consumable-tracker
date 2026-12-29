@@ -858,6 +858,7 @@ ns.mappedClassSpells = {
     ["TOUCH_OF_SHADOW_FELGUARD"] = 35701,
     ["FEL_ENERGY"] = 18792,
     ["SOUL_LINK"] = 19028,
+    ["DEMONIC_SACRIFICE"] = 18788,
     ["MASTER_DEMONOLOGIST"] = 23825,
 
     -- Hunter
@@ -1157,8 +1158,8 @@ ns.mappedItems = {
     -- Sod-specific poisons
     ["OCCULT_POISON_1"] = 226374,
     ["OCCULT_POISON_2"] = 234444,
-    ["SEBACIUOS_POISON"] = 217345,
-    ["ANTHROPIC_POISON"] = 217347,
+    ["SEBACIOUS_POISON"] = 217345,
+    ["ATROPHIC_POISON"] = 217347,
     ["NUMBING_POISON"] = 217346,
 
     -- Shield coating (SOD + TBC)
@@ -1259,7 +1260,7 @@ ns.mappedItems = {
     ["RUNN_TUM_TUBER_SURPRISE"] = 18254,
     ["MIGHTFISH_STEAK"] = 13934,
 
-    ["BOPPING_APPLE"] = 20516,
+    ["BOBBING_APPLE"] = 20516,
 
     -- TBC food
     ["BAT_BITES"] = 27636,
@@ -1410,6 +1411,10 @@ ns.mappedItems = {
     ["SCROLL_OF_IMBUE_GREATER_FROST"] = 277501,
     ["SCROLL_OF_IMBUE_PRECISION"] = 277502,
     ["SCROLL_OF_IMBUE_SPELLBREAK"] = 277503,
+    -- WoW Forever mage scrolls that summon a familiar and buff Intellect
+    ["SCROLL_OF_RAT_FAMILIAR"] = 275069,
+    ["SCROLL_OF_FROG_FAMILIAR"] = 277483,
+    ["SCROLL_OF_CAT_FAMILIAR"] = 277493,
     -- Warlock stones. On WoW Forever their Use imbues the weapon.
     ["LESSER_FIRESTONE"] = 1254,
     ["FIRESTONE"] = 13699,
@@ -1561,8 +1566,8 @@ if expansionLevel == 0 and (C_Engraving and C_Engraving.IsEngravingEnabled()) th
         [ns.mappedItems.OCCULT_POISON_1] = { duration = 30, id = 7542, level = 54 },
         [ns.mappedItems.OCCULT_POISON_2] = { duration = 30, id = 7651, level = 60 },
 
-        [ns.mappedItems.SEBACIUOS_POISON] = { duration = 30, id = 7254, level = 60 },
-        [ns.mappedItems.ANTHROPIC_POISON] = { duration = 30, id = 7256, level = 60 },
+        [ns.mappedItems.SEBACIOUS_POISON] = { duration = 30, id = 7254, level = 60 },
+        [ns.mappedItems.ATROPHIC_POISON] = { duration = 30, id = 7256, level = 60 },
         [ns.mappedItems.NUMBING_POISON] = { duration = 30, id = 7255, level = 60 },
 
         [ns.mappedItems.CONDUCTIVE_SHIELD_COATING] = { duration = 30, id = 7602, level = 40 },
@@ -1873,11 +1878,19 @@ ns.mappedItemUseSlots = {
     [ns.mappedItems.LESSER_WARD_OF_SHIELDING] = ns.utils.ENCHANT_SLOT_OFFHAND,
 }
 
--- Spells whose buff has a different ID than the cast: cast spell → buff it applies. A buffs row
--- tracks the cast ID (its fold-out button needs it); the buff ID is matched to the same row.
----@type table<integer,integer>
+-- Spells whose buff has a different ID than the cast: cast spell → buffs it can apply. A buffs row
+-- tracks the cast ID (its fold-out button needs it); the buff IDs are matched to the same row.
+---@type table<integer,integer[]>
 ns.mappedSpellBuffs = {
-    [ns.mappedClassSpells.SOUL_LINK] = 25228,
+    [ns.mappedClassSpells.SOUL_LINK] = { 25228 },
+    -- The buff depends on the sacrificed demon.
+    [ns.mappedClassSpells.DEMONIC_SACRIFICE] = {
+        ns.mappedClassSpells.BURNING_WISH,
+        ns.mappedClassSpells.FEL_STAMINA,
+        ns.mappedClassSpells.TOUCH_OF_SHADOW_SUCCUBUS,
+        ns.mappedClassSpells.TOUCH_OF_SHADOW_FELGUARD,
+        ns.mappedClassSpells.FEL_ENERGY,
+    },
 }
 
 ns.mappedItemBuffs = {
@@ -1997,9 +2010,13 @@ ns.mappedItemBuffs = {
     [ns.mappedItems.THE_GOLDEN_LINK] = 35272,
     [ns.mappedItems.WINDBLOSSOM_BERRIES] = 18191,
     [ns.mappedItems.BAD_EGG_NOG] = 19705,
-    [ns.mappedItems.BOPPING_APPLE] = 24870,
+    [ns.mappedItems.BOBBING_APPLE] = 24870,
     [ns.mappedItems.WINTER_VEIL_COOKIE] = 24870,
 }
+
+if expansionLevel >= 2 then
+    ns.mappedItemBuffs[ns.mappedItems.CLAMLETTE_SURPRISE_2] = 64057
+end
 
 -- WoW Forever reworked cooked food: each item's eating spell applies one per-stat Well Fed buff
 -- (scaled per food) in place of the vanilla buffs above. Food unchanged on Forever keeps its entry.
@@ -2021,122 +2038,124 @@ if ns.isForever then
         SPEED_WESTFALL = 1248688,
         SPEED_HYJAL = 1294007,
     }
-    for itemId, buffId in pairs({
-        [ns.mappedItems.MURLOC_FIN_SOUP] = wellFed.STAMINA,
-        [ns.mappedItems.CURIOUSLY_TASTY_OMELET] = wellFed.STAMINA,
-        [ns.mappedItems.GOOEY_SPIDER_CAKE] = wellFed.STAMINA,
-        [ns.mappedItems.SOOTHING_TURTLE_BISQUE] = wellFed.STAMINA,
-        [ns.mappedItems.KALDOREI_SPIDER_KABOB] = wellFed.STAMINA,
-        [ns.mappedItems.ROASTED_KODO_MEAT] = wellFed.STAMINA,
-        [ns.mappedItems.CRISPY_LIZARD_TAIL] = wellFed.STAMINA,
-        [ns.mappedItems.BOILED_CLAMS] = wellFed.STAMINA,
-        [ns.mappedItems.CLAM_CHOWDER] = wellFed.STAMINA,
-        [ns.mappedItems.GOBLIN_DEVILED_CLAMS] = wellFed.STAMINA,
-        [ns.mappedItems.GIANT_CLAM_SCORCHO] = wellFed.STAMINA,
-        [ns.mappedItems.HERB_BAKED_EGG] = wellFed.STAMINA,
-        [ns.mappedItems.CARRION_SURPRISE] = wellFed.STAMINA,
-        [ns.mappedItems.MYSTERY_STEW] = wellFed.STAMINA,
-        [ns.mappedItems.HEAVY_KODO_STEW] = wellFed.STAMINA,
-        [ns.mappedItems.MONSTER_OMELETTE] = wellFed.STAMINA,
-        [ns.mappedItems.UNDERMINE_CLAM_CHOWDER] = wellFed.STAMINA,
-        [ns.mappedItems.SPIDER_SAUSAGE] = wellFed.STAMINA,
-        [ns.mappedItems.SAVORY_TURTLE_STEW] = wellFed.STAMINA,
-        [ns.mappedItems.GIANT_SCRAMBLED_EGGS] = wellFed.STAMINA,
-        [ns.mappedItems.BREAKFAST_OMELETTE] = wellFed.STAMINA,
-        [ns.mappedItems.CLAM_LINGUINE] = wellFed.STAMINA,
-        [ns.mappedItems.SKYWALL_SOUFFLE] = wellFed.STAMINA,
-        [ns.mappedItems.EXPIRING_CRAB_CAKE] = wellFed.STAMINA,
-        [ns.mappedItems.EXPIRING_CROCOLISK_STEAK] = wellFed.STAMINA,
-        [ns.mappedItems.SEASONED_WOLF_KABOB] = wellFed.AGILITY,
-        [ns.mappedItems.SPICED_WOLF_MEAT] = wellFed.AGILITY,
-        [ns.mappedItems.CROCOLISK_STEAK] = wellFed.AGILITY,
-        [ns.mappedItems.COYOTE_STEAK] = wellFed.AGILITY,
-        [ns.mappedItems.CROCOLISK_GUMBO] = wellFed.AGILITY,
-        [ns.mappedItems.HOT_LION_CHOPS] = wellFed.AGILITY,
-        [ns.mappedItems.TASTY_LION_STEAK] = wellFed.AGILITY,
-        [ns.mappedItems.LEAN_WOLF_STEAK] = wellFed.AGILITY,
-        [ns.mappedItems.JUNGLE_STEW] = wellFed.AGILITY,
-        [ns.mappedItems.HOT_WOLF_RIBS] = wellFed.AGILITY,
-        [ns.mappedItems.TENDER_WOLF_STEAK] = wellFed.AGILITY,
-        [ns.mappedItems.HEAVY_CROCOLISK_STEW] = wellFed.AGILITY,
-        [ns.mappedItems.FLANK_AU_POIVRE] = wellFed.AGILITY,
-        [ns.mappedItems.SWIFTSTRIKE_STEAK] = wellFed.AGILITY,
-        [ns.mappedItems.TENDER_WOLF_STEAK_FOREVER] = wellFed.AGILITY,
-        [ns.mappedItems.REDRIDGE_GOULASH] = wellFed.INTELLECT,
-        [ns.mappedItems.COOKED_CRAB_CLAW] = wellFed.INTELLECT,
-        [ns.mappedItems.CRAB_CAKE] = wellFed.INTELLECT,
-        [ns.mappedItems.BARBECUED_BUZZARD_WING] = wellFed.INTELLECT,
-        [ns.mappedItems.STRIDER_STEW] = wellFed.INTELLECT,
-        [ns.mappedItems.ROAST_RAPTOR] = wellFed.INTELLECT,
-        [ns.mappedItems.SPICED_CHILI_CRAB] = wellFed.INTELLECT,
-        [ns.mappedItems.CRISPY_BAT_WING] = wellFed.INTELLECT,
-        [ns.mappedItems.RUNN_TUM_TUBER_SURPRISE] = wellFed.INTELLECT,
-        [ns.mappedItems.SOARING_PAMPLONA] = wellFed.INTELLECT,
-        [ns.mappedItems.BAT_HACHEE] = wellFed.INTELLECT,
-        [ns.mappedItems.RAGING_RAPTOR_RIBS] = wellFed.INTELLECT,
-        [ns.mappedItems.PREHISTORIC_PULLED_RAPTOR] = wellFed.INTELLECT,
-        [ns.mappedItems.RAPTOR_ROULADEN] = wellFed.INTELLECT,
-        [ns.mappedItems.TWICE_SPICED_RAPTOR_SLICE] = wellFed.INTELLECT,
-        [ns.mappedItems.TASTY_RAPTOR_BITES] = wellFed.INTELLECT,
-        [ns.mappedItems.PINCER_BITES] = wellFed.INTELLECT,
-        [ns.mappedItems.GORETUSK_LIVER_PIE] = wellFed.STRENGTH,
-        [ns.mappedItems.ROASTED_BOAR_MEAT] = wellFed.STRENGTH,
-        [ns.mappedItems.SUCCULENT_PORK_RIBS] = wellFed.STRENGTH,
-        [ns.mappedItems.DRY_PORK_RIBS] = wellFed.STRENGTH,
-        [ns.mappedItems.BEER_BASTED_BOAR_RIBS] = wellFed.STRENGTH,
-        [ns.mappedItems.BLOOD_SAUSAGE] = wellFed.STRENGTH,
-        [ns.mappedItems.BIG_BEAR_STEAK] = wellFed.STRENGTH,
-        [ns.mappedItems.LEAN_VENISON] = wellFed.STRENGTH,
-        [ns.mappedItems.SMOKED_BEAR_MEAT] = wellFed.STRENGTH,
-        [ns.mappedItems.SMOKED_DESERT_DUMPLING] = wellFed.STRENGTH,
-        [ns.mappedItems.SAVORY_STAG_SLIDERS] = wellFed.STRENGTH,
-        [ns.mappedItems.BEAR_BRUSCITTI] = wellFed.STRENGTH,
-        [ns.mappedItems.STEAMING_STAG_STEAK] = wellFed.STRENGTH,
-        [ns.mappedItems.BEAR_BRISKET] = wellFed.STRENGTH,
-        [ns.mappedItems.PLAIN_OL_PALETUSK] = wellFed.STRENGTH,
-        [ns.mappedItems.SLITHERSKIN_MACKEREL] = wellFed.ATTACK_POWER,
-        [ns.mappedItems.LONGJAW_MUD_SNAPPER] = wellFed.ATTACK_POWER,
-        [ns.mappedItems.BRILLIANT_SMALLFISH] = wellFed.ATTACK_POWER,
-        [ns.mappedItems.MITHRIL_HEAD_TROUT] = wellFed.ATTACK_POWER,
-        [ns.mappedItems.COOKED_GLOSSY_MIGHTFISH] = wellFed.ATTACK_POWER,
-        [ns.mappedItems.POACHED_SUNSCALE_SALMON] = wellFed.ATTACK_POWER,
-        [ns.mappedItems.MIGHTFISH_STEAK] = wellFed.ATTACK_POWER,
-        [ns.mappedItems.RAINBOW_FIN_ALBACORE] = wellFed.SPELL_DAMAGE,
-        [ns.mappedItems.SPOTTED_YELLOWTAIL] = wellFed.SPELL_DAMAGE,
-        [ns.mappedItems.NIGHTFIN_SOUP] = wellFed.SPELL_DAMAGE,
-        [ns.mappedItems.LOBSTER_STEW] = wellFed.SPELL_DAMAGE,
-        [ns.mappedItems.BAKED_SALMON] = wellFed.SPELL_DAMAGE,
-        [ns.mappedItems.SMOKED_SAGEFISH] = wellFed.SPELL_DAMAGE,
-        [ns.mappedItems.SAGEFISH_DELIGHT] = wellFed.SPELL_DAMAGE,
-        [ns.mappedItems.BRINY_SEAFOOD_STEW] = wellFed.SPELL_DAMAGE,
-        [ns.mappedItems.BRISTLE_WHISKER_CATFISH] = wellFed.FISHING,
-        [ns.mappedItems.ROCKSCALE_COD] = wellFed.FISHING,
-        [ns.mappedItems.FILLET_OF_FRENZY] = wellFed.FISHING,
-        [ns.mappedItems.LOCH_FRENZY_DELIGHT] = wellFed.FISHING,
-        [ns.mappedItems.SPINEFIN_HALIBUT] = wellFed.FISHING,
-        [ns.mappedItems.FILET_OF_REDGILL] = wellFed.FISHING,
-        [ns.mappedItems.GRILLED_SQUID] = wellFed.CRIT,
-        [ns.mappedItems.HOT_SMOKED_BASS] = wellFed.CRIT,
-        [ns.mappedItems.VENOMOUS_SMOOTHIE] = wellFed.SPIRIT,
-        [ns.mappedItems.SLIMY_SMOOTHIE] = wellFed.SPIRIT,
-        [ns.mappedItems.MRRGGL_SMRRTHLE] = wellFed.SPIRIT,
-        [ns.mappedItems.CALCIFIED_SMOOTHIE] = wellFed.SPIRIT,
-        [ns.mappedItems.SPICY_SMOOTHIE] = wellFed.SPIRIT,
-        [ns.mappedItems.WICKED_SMOOTHIE] = wellFed.SPIRIT,
-        [ns.mappedItems.PEACE_TEA] = wellFed.HEALING,
-        [ns.mappedItems.ROYAL_TEA] = wellFed.HEALING,
-        [ns.mappedItems.ROOT_TEA] = wellFed.HEALING,
-        [ns.mappedItems.TRIAGE_TEA] = wellFed.HEALING,
-        [ns.mappedItems.SUNNY_TEA] = wellFed.HEALING,
-        [ns.mappedItems.SAGES_TEA] = wellFed.HEALING,
-        [ns.mappedItems.PLATED_ARMORFISH] = wellFed.ARMOR,
-        [ns.mappedItems.WESTFALL_STEW] = wellFed.SPEED_WESTFALL,
-        [ns.mappedItems.SWEETPAW_JAM] = wellFed.SPEED_HYJAL,
-        [ns.mappedItems.GOLDTHORN_TEA] = wellFed.HERBALISM,
-        [ns.mappedItems.FILET_O_FLANK] = wellFed.AGILITY_STAMINA,
-    }) do
-        ns.mappedItemBuffs[itemId] = buffId
-    end
+
+    ns.mappedItemBuffs[ns.mappedItems.MURLOC_FIN_SOUP] = wellFed.STAMINA
+    ns.mappedItemBuffs[ns.mappedItems.CURIOUSLY_TASTY_OMELET] = wellFed.STAMINA
+    ns.mappedItemBuffs[ns.mappedItems.GOOEY_SPIDER_CAKE] = wellFed.STAMINA
+    ns.mappedItemBuffs[ns.mappedItems.SOOTHING_TURTLE_BISQUE] = wellFed.STAMINA
+    ns.mappedItemBuffs[ns.mappedItems.KALDOREI_SPIDER_KABOB] = wellFed.STAMINA
+    ns.mappedItemBuffs[ns.mappedItems.ROASTED_KODO_MEAT] = wellFed.STAMINA
+    ns.mappedItemBuffs[ns.mappedItems.CRISPY_LIZARD_TAIL] = wellFed.STAMINA
+    ns.mappedItemBuffs[ns.mappedItems.BOILED_CLAMS] = wellFed.STAMINA
+    ns.mappedItemBuffs[ns.mappedItems.CLAM_CHOWDER] = wellFed.STAMINA
+    ns.mappedItemBuffs[ns.mappedItems.GOBLIN_DEVILED_CLAMS] = wellFed.STAMINA
+    ns.mappedItemBuffs[ns.mappedItems.GIANT_CLAM_SCORCHO] = wellFed.STAMINA
+    ns.mappedItemBuffs[ns.mappedItems.HERB_BAKED_EGG] = wellFed.STAMINA
+    ns.mappedItemBuffs[ns.mappedItems.CARRION_SURPRISE] = wellFed.STAMINA
+    ns.mappedItemBuffs[ns.mappedItems.MYSTERY_STEW] = wellFed.STAMINA
+    ns.mappedItemBuffs[ns.mappedItems.HEAVY_KODO_STEW] = wellFed.STAMINA
+    ns.mappedItemBuffs[ns.mappedItems.MONSTER_OMELETTE] = wellFed.STAMINA
+    ns.mappedItemBuffs[ns.mappedItems.UNDERMINE_CLAM_CHOWDER] = wellFed.STAMINA
+    ns.mappedItemBuffs[ns.mappedItems.SPIDER_SAUSAGE] = wellFed.STAMINA
+    ns.mappedItemBuffs[ns.mappedItems.SAVORY_TURTLE_STEW] = wellFed.STAMINA
+    ns.mappedItemBuffs[ns.mappedItems.GIANT_SCRAMBLED_EGGS] = wellFed.STAMINA
+    ns.mappedItemBuffs[ns.mappedItems.BREAKFAST_OMELETTE] = wellFed.STAMINA
+    ns.mappedItemBuffs[ns.mappedItems.CLAM_LINGUINE] = wellFed.STAMINA
+    ns.mappedItemBuffs[ns.mappedItems.SKYWALL_SOUFFLE] = wellFed.STAMINA
+    ns.mappedItemBuffs[ns.mappedItems.EXPIRING_CRAB_CAKE] = wellFed.STAMINA
+    ns.mappedItemBuffs[ns.mappedItems.EXPIRING_CROCOLISK_STEAK] = wellFed.STAMINA
+    ns.mappedItemBuffs[ns.mappedItems.SEASONED_WOLF_KABOB] = wellFed.AGILITY
+    ns.mappedItemBuffs[ns.mappedItems.SPICED_WOLF_MEAT] = wellFed.AGILITY
+    ns.mappedItemBuffs[ns.mappedItems.CROCOLISK_STEAK] = wellFed.AGILITY
+    ns.mappedItemBuffs[ns.mappedItems.COYOTE_STEAK] = wellFed.AGILITY
+    ns.mappedItemBuffs[ns.mappedItems.CROCOLISK_GUMBO] = wellFed.AGILITY
+    ns.mappedItemBuffs[ns.mappedItems.HOT_LION_CHOPS] = wellFed.AGILITY
+    ns.mappedItemBuffs[ns.mappedItems.TASTY_LION_STEAK] = wellFed.AGILITY
+    ns.mappedItemBuffs[ns.mappedItems.LEAN_WOLF_STEAK] = wellFed.AGILITY
+    ns.mappedItemBuffs[ns.mappedItems.JUNGLE_STEW] = wellFed.AGILITY
+    ns.mappedItemBuffs[ns.mappedItems.HOT_WOLF_RIBS] = wellFed.AGILITY
+    ns.mappedItemBuffs[ns.mappedItems.TENDER_WOLF_STEAK] = wellFed.AGILITY
+    ns.mappedItemBuffs[ns.mappedItems.HEAVY_CROCOLISK_STEW] = wellFed.AGILITY
+    ns.mappedItemBuffs[ns.mappedItems.FLANK_AU_POIVRE] = wellFed.AGILITY
+    ns.mappedItemBuffs[ns.mappedItems.SWIFTSTRIKE_STEAK] = wellFed.AGILITY
+    ns.mappedItemBuffs[ns.mappedItems.TENDER_WOLF_STEAK_FOREVER] = wellFed.AGILITY
+    ns.mappedItemBuffs[ns.mappedItems.REDRIDGE_GOULASH] = wellFed.INTELLECT
+    ns.mappedItemBuffs[ns.mappedItems.COOKED_CRAB_CLAW] = wellFed.INTELLECT
+    ns.mappedItemBuffs[ns.mappedItems.CRAB_CAKE] = wellFed.INTELLECT
+    ns.mappedItemBuffs[ns.mappedItems.BARBECUED_BUZZARD_WING] = wellFed.INTELLECT
+    ns.mappedItemBuffs[ns.mappedItems.STRIDER_STEW] = wellFed.INTELLECT
+    ns.mappedItemBuffs[ns.mappedItems.ROAST_RAPTOR] = wellFed.INTELLECT
+    ns.mappedItemBuffs[ns.mappedItems.SPICED_CHILI_CRAB] = wellFed.INTELLECT
+    ns.mappedItemBuffs[ns.mappedItems.CRISPY_BAT_WING] = wellFed.INTELLECT
+    ns.mappedItemBuffs[ns.mappedItems.RUNN_TUM_TUBER_SURPRISE] = wellFed.INTELLECT
+    ns.mappedItemBuffs[ns.mappedItems.SOARING_PAMPLONA] = wellFed.INTELLECT
+    ns.mappedItemBuffs[ns.mappedItems.BAT_HACHEE] = wellFed.INTELLECT
+    ns.mappedItemBuffs[ns.mappedItems.RAGING_RAPTOR_RIBS] = wellFed.INTELLECT
+    ns.mappedItemBuffs[ns.mappedItems.PREHISTORIC_PULLED_RAPTOR] = wellFed.INTELLECT
+    ns.mappedItemBuffs[ns.mappedItems.RAPTOR_ROULADEN] = wellFed.INTELLECT
+    ns.mappedItemBuffs[ns.mappedItems.TWICE_SPICED_RAPTOR_SLICE] = wellFed.INTELLECT
+    ns.mappedItemBuffs[ns.mappedItems.TASTY_RAPTOR_BITES] = wellFed.INTELLECT
+    ns.mappedItemBuffs[ns.mappedItems.PINCER_BITES] = wellFed.INTELLECT
+    ns.mappedItemBuffs[ns.mappedItems.GORETUSK_LIVER_PIE] = wellFed.STRENGTH
+    ns.mappedItemBuffs[ns.mappedItems.ROASTED_BOAR_MEAT] = wellFed.STRENGTH
+    ns.mappedItemBuffs[ns.mappedItems.SUCCULENT_PORK_RIBS] = wellFed.STRENGTH
+    ns.mappedItemBuffs[ns.mappedItems.DRY_PORK_RIBS] = wellFed.STRENGTH
+    ns.mappedItemBuffs[ns.mappedItems.BEER_BASTED_BOAR_RIBS] = wellFed.STRENGTH
+    ns.mappedItemBuffs[ns.mappedItems.BLOOD_SAUSAGE] = wellFed.STRENGTH
+    ns.mappedItemBuffs[ns.mappedItems.BIG_BEAR_STEAK] = wellFed.STRENGTH
+    ns.mappedItemBuffs[ns.mappedItems.LEAN_VENISON] = wellFed.STRENGTH
+    ns.mappedItemBuffs[ns.mappedItems.SMOKED_BEAR_MEAT] = wellFed.STRENGTH
+    ns.mappedItemBuffs[ns.mappedItems.SMOKED_DESERT_DUMPLING] = wellFed.STRENGTH
+    ns.mappedItemBuffs[ns.mappedItems.SAVORY_STAG_SLIDERS] = wellFed.STRENGTH
+    ns.mappedItemBuffs[ns.mappedItems.BEAR_BRUSCITTI] = wellFed.STRENGTH
+    ns.mappedItemBuffs[ns.mappedItems.STEAMING_STAG_STEAK] = wellFed.STRENGTH
+    ns.mappedItemBuffs[ns.mappedItems.BEAR_BRISKET] = wellFed.STRENGTH
+    ns.mappedItemBuffs[ns.mappedItems.PLAIN_OL_PALETUSK] = wellFed.STRENGTH
+    ns.mappedItemBuffs[ns.mappedItems.SLITHERSKIN_MACKEREL] = wellFed.ATTACK_POWER
+    ns.mappedItemBuffs[ns.mappedItems.LONGJAW_MUD_SNAPPER] = wellFed.ATTACK_POWER
+    ns.mappedItemBuffs[ns.mappedItems.BRILLIANT_SMALLFISH] = wellFed.ATTACK_POWER
+    ns.mappedItemBuffs[ns.mappedItems.MITHRIL_HEAD_TROUT] = wellFed.ATTACK_POWER
+    ns.mappedItemBuffs[ns.mappedItems.COOKED_GLOSSY_MIGHTFISH] = wellFed.ATTACK_POWER
+    ns.mappedItemBuffs[ns.mappedItems.POACHED_SUNSCALE_SALMON] = wellFed.ATTACK_POWER
+    ns.mappedItemBuffs[ns.mappedItems.MIGHTFISH_STEAK] = wellFed.ATTACK_POWER
+    ns.mappedItemBuffs[ns.mappedItems.RAINBOW_FIN_ALBACORE] = wellFed.SPELL_DAMAGE
+    ns.mappedItemBuffs[ns.mappedItems.SPOTTED_YELLOWTAIL] = wellFed.SPELL_DAMAGE
+    ns.mappedItemBuffs[ns.mappedItems.NIGHTFIN_SOUP] = wellFed.SPELL_DAMAGE
+    ns.mappedItemBuffs[ns.mappedItems.LOBSTER_STEW] = wellFed.SPELL_DAMAGE
+    ns.mappedItemBuffs[ns.mappedItems.BAKED_SALMON] = wellFed.SPELL_DAMAGE
+    ns.mappedItemBuffs[ns.mappedItems.SMOKED_SAGEFISH] = wellFed.SPELL_DAMAGE
+    ns.mappedItemBuffs[ns.mappedItems.SAGEFISH_DELIGHT] = wellFed.SPELL_DAMAGE
+    ns.mappedItemBuffs[ns.mappedItems.BRINY_SEAFOOD_STEW] = wellFed.SPELL_DAMAGE
+    ns.mappedItemBuffs[ns.mappedItems.BRISTLE_WHISKER_CATFISH] = wellFed.FISHING
+    ns.mappedItemBuffs[ns.mappedItems.ROCKSCALE_COD] = wellFed.FISHING
+    ns.mappedItemBuffs[ns.mappedItems.FILLET_OF_FRENZY] = wellFed.FISHING
+    ns.mappedItemBuffs[ns.mappedItems.LOCH_FRENZY_DELIGHT] = wellFed.FISHING
+    ns.mappedItemBuffs[ns.mappedItems.SPINEFIN_HALIBUT] = wellFed.FISHING
+    ns.mappedItemBuffs[ns.mappedItems.FILET_OF_REDGILL] = wellFed.FISHING
+    ns.mappedItemBuffs[ns.mappedItems.GRILLED_SQUID] = wellFed.CRIT
+    ns.mappedItemBuffs[ns.mappedItems.HOT_SMOKED_BASS] = wellFed.CRIT
+    ns.mappedItemBuffs[ns.mappedItems.VENOMOUS_SMOOTHIE] = wellFed.SPIRIT
+    ns.mappedItemBuffs[ns.mappedItems.SLIMY_SMOOTHIE] = wellFed.SPIRIT
+    ns.mappedItemBuffs[ns.mappedItems.MRRGGL_SMRRTHLE] = wellFed.SPIRIT
+    ns.mappedItemBuffs[ns.mappedItems.CALCIFIED_SMOOTHIE] = wellFed.SPIRIT
+    ns.mappedItemBuffs[ns.mappedItems.SPICY_SMOOTHIE] = wellFed.SPIRIT
+    ns.mappedItemBuffs[ns.mappedItems.WICKED_SMOOTHIE] = wellFed.SPIRIT
+    ns.mappedItemBuffs[ns.mappedItems.PEACE_TEA] = wellFed.HEALING
+    ns.mappedItemBuffs[ns.mappedItems.ROYAL_TEA] = wellFed.HEALING
+    ns.mappedItemBuffs[ns.mappedItems.ROOT_TEA] = wellFed.HEALING
+    ns.mappedItemBuffs[ns.mappedItems.TRIAGE_TEA] = wellFed.HEALING
+    ns.mappedItemBuffs[ns.mappedItems.SUNNY_TEA] = wellFed.HEALING
+    ns.mappedItemBuffs[ns.mappedItems.SAGES_TEA] = wellFed.HEALING
+    ns.mappedItemBuffs[ns.mappedItems.PLATED_ARMORFISH] = wellFed.ARMOR
+    ns.mappedItemBuffs[ns.mappedItems.WESTFALL_STEW] = wellFed.SPEED_WESTFALL
+    ns.mappedItemBuffs[ns.mappedItems.SWEETPAW_JAM] = wellFed.SPEED_HYJAL
+    ns.mappedItemBuffs[ns.mappedItems.GOLDTHORN_TEA] = wellFed.HERBALISM
+    ns.mappedItemBuffs[ns.mappedItems.FILET_O_FLANK] = wellFed.AGILITY_STAMINA
+
+    -- Mage familiar scrolls
+    ns.mappedItemBuffs[ns.mappedItems.SCROLL_OF_RAT_FAMILIAR] = 1296202
+    ns.mappedItemBuffs[ns.mappedItems.SCROLL_OF_FROG_FAMILIAR] = 1302285
+    ns.mappedItemBuffs[ns.mappedItems.SCROLL_OF_CAT_FAMILIAR] = 1302303
 end
 
 -- Reverse lookup: buff spell ID → set of item IDs that produce that buff. A non-nil

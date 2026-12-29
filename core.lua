@@ -5821,7 +5821,9 @@ local function applyConfig(configuration)
             elseif v.spell then
                 -- Keyed by the ID the aura has, which for some spells isn't the cast's.
                 local spellId = v.spell.spellID
-                state.spellIdToResolvedBuff[ns.mappedSpellBuffs[spellId] or spellId] = v
+                for _, buffId in ipairs(ns.mappedSpellBuffs[spellId] or { spellId }) do
+                    state.spellIdToResolvedBuff[buffId] = v
+                end
             end
         end
     end

@@ -1,3 +1,8 @@
+# 2.4.7
+- WoW Forever: track the mage Cat, Frog and Rat Familiar scrolls, and add them and all imbue scrolls to the mage defaults
+- Demonic Sacrifice is now detected for every demon, and replaces the separate buffs in the warlock defaults
+- Added Flametongue and Frostbrand to the shaman defaults on Classic Era and WoW Forever
+
 # 2.4.6
 - WoW Forever: fixed a Lua error when one addon restriction ended while another still hid buffs
 - WoW Forever: changing settings, switching profile or reloading while buffs are hidden (e.g. in a battleground) keeps known timers running and shows ?? for buffs that can't be read, instead of showing them as missing

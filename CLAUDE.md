@@ -79,6 +79,10 @@ Gotchas:
 - Known, expected fails: Rockbiter on TBC (server-side dummy spell, no client link) and Wrath (removed); Crippling II / Mind-numbing II–III on Wrath (removed ranks).
 - Products: era/sod `wow_classic_era`, tbc `wow_anniversary`, wotlk `wow_classic_titan`, forever `wowf`. Cache: `$TMPDIR/wago-cache`.
 
+### Verify hardcoded buffs
+`tools/verify_buffs.py [--names] [era tbc wotlk forever]` → dumps `mappedItemBuffs` per version (`tools/dump_buffs.lua` in test image) and checks item → Use spell → triggered spells reach the mapped buff. `--names` also lists items/spells whose constant differs from client name. Run after touching item or buff tables.
+- Expect 0 fails. Buffs that work in game but have no client link (Bobbing Apple, Winter Veil Cookie → 24870) are listed in `CONFIRMED` in the script.
+
 ### Other
 - Classic Era data: Wowhead tooltip JSON `https://nether.wowhead.com/classic/tooltip/<item|spell>/<id>` (Classic items/spells can differ from Forever, e.g. warlock stones are off-hand items there).
 

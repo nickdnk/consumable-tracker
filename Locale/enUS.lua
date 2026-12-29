@@ -559,6 +559,7 @@ L.ROW_LIGHTNING_SHIELD = "Lightning Shield"
 -- Mage spells.
 L.ROW_ARMOR = "Armor" -- mage armor (Frost/Ice/Mage Armor) grouped
 L.ROW_ARCANE_INTELLECT = "Arcane Intellect"
+L.ROW_SCROLLS = "Scrolls"
 -- Warlock spells.
 L.ROW_DEMON_ARMOR = "Demon Armor"
 L.ROW_PET_SACRIFICE = "Pet/Sacrifice"

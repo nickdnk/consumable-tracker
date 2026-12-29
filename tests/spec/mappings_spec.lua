@@ -31,12 +31,14 @@ end)
 
 describe("ns.mappedSpellBuffs", function()
     it("maps Soul Link's cast to the buff it applies", function()
-        assert.equals(25228, ns.mappedSpellBuffs[19028])
+        assert.same({ 25228 }, ns.mappedSpellBuffs[19028])
     end)
     it("maps every cast to a different ID that isn't itself a mapped cast", function()
-        for cast, buff in pairs(ns.mappedSpellBuffs) do
-            assert.is_true(cast ~= buff)
-            assert.is_nil(ns.mappedSpellBuffs[buff])
+        for cast, buffs in pairs(ns.mappedSpellBuffs) do
+            for _, buff in ipairs(buffs) do
+                assert.is_true(cast ~= buff)
+                assert.is_nil(ns.mappedSpellBuffs[buff])
+            end
         end
     end)
 end)
