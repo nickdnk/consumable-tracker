@@ -29,6 +29,19 @@ hiding, warning threshold, stock target, and linking a reagent for buffs that co
 
 ![Edit mode with row modal](https://raw.githubusercontent.com/nickdnk/consumable-tracker/main/screenshots/edit_row.png)
 
+## DataBroker / Ellesmere UI
+
+Select **ConsumableTracker Status** in an Ellesmere **Broker Plugin** block. Enable **Show Text** and disable
+**Strip Colors**. The counter shows `Consumes: active/total`: green when ready, orange when present but at a
+warning threshold, and red when any are missing. Hover for the enabled consumes, durations, charges and bag
+counts. Unknown aura states are marked `(?)` and are not counted as ready.
+
+To hide the main list, open ConsumableTracker settings and choose **General > Visibility > Data Bar only**.
+The broker counter and tooltip keep updating once per second while the main list is hidden.
+Left-click the Data Bar block to show or hide the main list; right-click it to open settings. Showing or
+hiding the list is unavailable during combat. Automatic visibility rules still apply when group/combat
+state changes or the configuration reloads.
+
 ## Warnings
 
 When a tracked buff is about to expire, the row turns yellow and plays a sound or prints a line in chat.

@@ -338,3 +338,17 @@ L.VERR_ENCHANT_ITEM_DUP = "Le buff à l'index %d (%s) a l'objet d'enchantement e
 L.VERR_ENCHANT_SPELL_DUP = "Le buff à l'index %d (%s) a le sort d'enchantement en double '%d' à l'index %d."
 L.VERR_NOT_ENCHANT =
     "Le buff à l'index %d (%s) contient l'objet/sort '%s' à l'index %d qui ne correspond à aucun enchantement, poison ou imprégnation d'arme connu."
+
+-- DataBroker status source and Data Bar only visibility.
+L.BROKER_TITLE = "État ConsumableTracker"
+L.BROKER_SUMMARY = "Consommables : %d/%d"
+L.BROKER_LOADING = "Consommables : chargement"
+L.BROKER_EMPTY = "Consommables : aucun suivi"
+L.BROKER_READY = "Prêt"
+L.BROKER_WARNING = "Avertissement"
+L.BROKER_MISSING = "Manquant"
+L.BROKER_UNKNOWN = "Inconnu"
+L.BROKER_STOCK = " - sacs : %d"
+L.VAL_DATABAR = "Barre de données uniquement"
+-- Mouse actions on the status broker block.
+L.BROKER_CLICK_HINT = "Clic gauche : afficher/masquer le suivi. Clic droit : ouvrir les options."

@@ -1162,3 +1162,89 @@ function ns.MigrateProfileConfig(profileConfig, targetVersion)
     profileConfig.version = targetVersion
     return firstMigration
 end
+
+-- Reuse the resolved tracker state; warning consumes still count as present.
+local function rowStatus(row, state, unknown, now, warning, aurasPending)
+    if state.duration then
+        local remaining = state.duration.expirationTime - now
+        if remaining <= 0 then
+            return aurasPending and not row.enchantSlot and "unknown" or "missing", 0
+        end
+        if state.belowThreshold or remaining <= warning then
+            return "warning", remaining
+        end
+        return "ready", remaining
+    end
+
+    local tracksAura = false
+    for _, buff in ipairs(row.buffs) do
+        if buff.spell then
+            tracksAura = true
+            break
+        end
+    end
+    if not row.enchantSlot and tracksAura and (unknown or aurasPending) then
+        return "unknown"
+    end
+
+    -- Stock-only rows use their configured minimum, or one item by default.
+    if not row.enchantSlot and not tracksAura and row.totalItemCount ~= nil then
+        if row.totalItemCount == 0 then
+            return "missing"
+        end
+        return row.totalItemCount < (row.minimum or 1) and "warning" or "ready"
+    end
+    return row.isMissingOrBelowWarning and "missing" or "ready"
+end
+
+---@param state ConsumableTrackerState?
+---@param config ConsumableTrackerConfiguration
+---@param now number
+---@param aurasPending boolean
+function ns.Pure.BuildBrokerSnapshot(state, config, now, aurasPending)
+    local result = { rows = {}, present = 0, total = 0, status = "ready", hasUnknown = false }
+    if not state or not state.didLoad or state.pendingItems or state.initAfterCombatEnds then
+        result.loading = true
+        result.status = "unknown"
+        return result
+    end
+
+    for index, row in ipairs(state.resolvedConfiguration) do
+        if row.isSelected then
+            local wrapper = state.bars[index]
+            local status, remaining
+            if wrapper then
+                status, remaining = rowStatus(
+                    row,
+                    wrapper.state,
+                    state.unknownRows[index],
+                    now,
+                    row.warning or config.remainingTimeWarning,
+                    aurasPending
+                )
+            else
+                status = "unknown"
+            end
+            result.total = result.total + 1
+            result.hasUnknown = result.hasUnknown or status == "unknown"
+            if status == "ready" or status == "warning" then
+                result.present = result.present + 1
+            end
+            if status == "missing" then
+                result.status = "missing"
+            elseif status == "unknown" and result.status ~= "missing" then
+                result.status = "unknown"
+            elseif status == "warning" and result.status == "ready" then
+                result.status = "warning"
+            end
+            result.rows[#result.rows + 1] = {
+                name = row.enchantSlot and ns.utils.AddEnchantPrefix(row.enchantSlot, row.name) or row.name,
+                status = status,
+                remaining = remaining,
+                count = row.totalItemCount,
+                charges = wrapper and wrapper.state.charges,
+            }
+        end
+    end
+    return result
+end

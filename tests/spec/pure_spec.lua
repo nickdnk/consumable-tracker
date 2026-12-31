@@ -51,6 +51,11 @@ describe("Pure.ShouldBeVisible", function()
         assert.is_true(Pure.ShouldBeVisible("raid_party", "party"))
         assert.is_true(Pure.ShouldBeVisible("raid_party", "raid"))
     end)
+    it("Data Bar only hides the main window in every group type", function()
+        for _, groupType in ipairs({ "solo", "party", "raid" }) do
+            assert.is_false(Pure.ShouldBeVisible("databar", groupType))
+        end
+    end)
     it("unknown visibility returns false", function()
         assert.is_false(Pure.ShouldBeVisible("foo", "raid"))
     end)
