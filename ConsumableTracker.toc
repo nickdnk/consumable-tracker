@@ -1,7 +1,7 @@
 ## Interface: 11509, 20506, 16001
 ## Title: ConsumableTracker
 ## Notes: Tracks buffs for you.
-## Version: 2.4.7
+## Version: 2.4.8
 ## Author: Nyxito
 ## IconTexture: Interface\Icons\INV_Potion_135
 
@@ -35,6 +35,7 @@ undoEditBox.lua
 pure.lua
 validator.lua
 core.lua
+broker.lua
 options.lua
 protections.lua
 settings.lua

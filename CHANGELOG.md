@@ -1,3 +1,8 @@
+# 2.4.8
+- Added a LibDataBroker status source with a colored active/total consumable counter and a tooltip listing durations, charges and bag counts
+- Added Data Bar only visibility to hide the main tracker while retaining broker status
+- Left-click the broker block to show/hide the main list; right-click to open settings
+
 # 2.4.7
 - WoW Forever: track the mage Cat, Frog and Rat Familiar scrolls, and add them and all imbue scrolls to the mage defaults
 - Demonic Sacrifice is now detected for every demon, and replaces the separate buffs in the warlock defaults

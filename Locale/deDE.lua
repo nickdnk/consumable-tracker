@@ -340,3 +340,17 @@ L.VERR_ENCHANT_ITEM_DUP = "Buff bei Index %d (%s) hat doppelten Verzauberungsgeg
 L.VERR_ENCHANT_SPELL_DUP = "Buff bei Index %d (%s) hat doppelten Verzauberungszauber '%d' bei Index %d."
 L.VERR_NOT_ENCHANT =
     "Buff bei Index %d (%s) enthält Gegenstand/Zauber '%s' bei Index %d, der keiner bekannten Verzauberung, keinem Gift und keiner Waffenverzauberung entspricht."
+
+-- DataBroker status source and Data Bar only visibility.
+L.BROKER_TITLE = "ConsumableTracker-Status"
+L.BROKER_SUMMARY = "Verbrauchsgüter: %d/%d"
+L.BROKER_LOADING = "Verbrauchsgüter: lädt"
+L.BROKER_EMPTY = "Verbrauchsgüter: keine verfolgt"
+L.BROKER_READY = "Bereit"
+L.BROKER_WARNING = "Warnung"
+L.BROKER_MISSING = "Fehlt"
+L.BROKER_UNKNOWN = "Unbekannt"
+L.BROKER_STOCK = " - Taschen: %d"
+L.VAL_DATABAR = "Nur Datenleiste"
+-- Mouse actions on the status broker block.
+L.BROKER_CLICK_HINT = "Linksklick: Tracker ein-/ausblenden. Rechtsklick: Optionen öffnen."

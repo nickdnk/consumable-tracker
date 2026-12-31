@@ -128,6 +128,7 @@ end
 ---@field OnProfileListChanged fun(self:ConsumableTrackerAddon)
 -- State + updates
 ---@field updateState fun(self:ConsumableTrackerAddon, row:integer, state:StateUpdate)
+---@field statusBrokerTicker FunctionContainer?
 ---@field refreshEditMode fun()
 ---@field refreshProfileLabel fun()
 -- Lifecycle (Ace + slash)
@@ -341,7 +342,7 @@ end
 ---@field popoutOwnedOnly boolean
 ---@field barFontSize integer
 ---@field onlyShowMissingOrWarning boolean
----@field mainVisibility 'always'|'raid_party'|'raid'
+---@field mainVisibility 'always'|'raid_party'|'raid'|'databar'
 ---@field lockTracker boolean
 ---@field autoSwitchSpecOnProfile boolean @per-char: when picking a profile bound to another spec, auto-swap the active talent group
 ---@field collapsed boolean
@@ -3157,6 +3158,12 @@ end
 -- Set when an aura update could not be read because addon restrictions hid it; the next readable
 -- UNIT_AURA or a lifted restriction (ADDON_RESTRICTION_STATE_CHANGED) runs a full rescan.
 local auraRefreshPending = false
+
+-- Broker readers preserve unknown status when an aura rescan was denied.
+---@return boolean
+function ns.BrokerAurasPending()
+    return auraRefreshPending or ns.api.AurasHidden()
+end
 
 -- False while combat restrictions hide the aura's fields as secret values.
 ---@param auraData AuraData
@@ -6228,6 +6235,7 @@ function ConsumableTrackerAddon:OnInitialize()
     local conf = ConsumableTrackerAddon.db.profile.config
 
     LDBIcon:Register("ConsumableTracker", minimapButton, conf.minimap)
+    ns.InitializeStatusBroker(self)
 
     local folder = "Interface\\AddOns\\ConsumableTracker\\sounds\\"
 

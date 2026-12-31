@@ -594,6 +594,7 @@ local function buildGeneralPanel()
         { value = "always", text = L.VAL_ALWAYS },
         { value = "raid_party", text = L.VAL_RAID_PARTY },
         { value = "raid", text = L.VAL_RAID },
+        { value = "databar", text = L.VAL_DATABAR },
     }, L.OPT_VISIBILITY_DESC)
     addCheckbox(panel, "hideInCombat", L.OPT_HIDECOMBAT_NAME, L.OPT_HIDECOMBAT_DESC)
     addCheckbox(panel, "onlyShowMissingOrWarning", L.OPT_HIDEACTIVE_NAME, L.OPT_HIDEACTIVE_DESC)

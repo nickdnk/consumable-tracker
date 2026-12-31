@@ -398,7 +398,8 @@ L.LANG_GERMAN = "German"
 L.OPT_ABOUT_DESC = "Tracks active buffs, consumables and weapon enchants, and alerts when they're missing or expiring."
 -- Dropdown label for the visibility rule (always / in party-raid / in raid).
 L.OPT_VISIBILITY_NAME = "Visibility"
-L.OPT_VISIBILITY_DESC = "When to show the addon. If the addon is hidden, alerts will not fire either."
+L.OPT_VISIBILITY_DESC =
+    "When to show the main tracker. Data Bar only hides the tracker while keeping the broker counter and tooltip active."
 -- Bliz binding-name shown in the keybindings UI (Esc → Key Bindings).
 L.BINDING_TOGGLE_COLLAPSE = "Collapse buff tracker"
 -- In-options keybind capture row: label + help text.
@@ -648,3 +649,17 @@ L.VERR_ENCHANT_SPELL_DUP = "Buff at index %d (%s) has duplicate enchant spell '%
 -- in the addon's mapping tables.
 L.VERR_NOT_ENCHANT =
     "Buff at index %d (%s) contains item/spell '%s' at index %d which does not map to a known enchant, poison or weapon imbue."
+
+-- DataBroker status source and Data Bar only visibility.
+L.BROKER_TITLE = "ConsumableTracker Status"
+L.BROKER_SUMMARY = "Consumes: %d/%d"
+L.BROKER_LOADING = "Consumes: loading"
+L.BROKER_EMPTY = "Consumes: none tracked"
+L.BROKER_READY = "Ready"
+L.BROKER_WARNING = "Warning"
+L.BROKER_MISSING = "Missing"
+L.BROKER_UNKNOWN = "Unknown"
+L.BROKER_STOCK = " - bags: %d"
+L.VAL_DATABAR = "Data Bar only"
+-- Mouse actions on the status broker block.
+L.BROKER_CLICK_HINT = "Left click to show/hide the tracker. Right click to open options."

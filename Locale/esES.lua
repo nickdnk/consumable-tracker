@@ -342,3 +342,17 @@ L.VERR_ENCHANT_SPELL_DUP =
     "El buff en el índice %d (%s) tiene el hechizo de encantamiento duplicado '%d' en el índice %d."
 L.VERR_NOT_ENCHANT =
     "El buff en el índice %d (%s) contiene el objeto/hechizo '%s' en el índice %d que no corresponde a ningún encantamiento, veneno o imbuir de arma conocido."
+
+-- DataBroker status source and Data Bar only visibility.
+L.BROKER_TITLE = "Estado de ConsumableTracker"
+L.BROKER_SUMMARY = "Consumibles: %d/%d"
+L.BROKER_LOADING = "Consumibles: cargando"
+L.BROKER_EMPTY = "Consumibles: ninguno seguido"
+L.BROKER_READY = "Listo"
+L.BROKER_WARNING = "Aviso"
+L.BROKER_MISSING = "Falta"
+L.BROKER_UNKNOWN = "Desconocido"
+L.BROKER_STOCK = " - bolsas: %d"
+L.VAL_DATABAR = "Solo barra de datos"
+-- Mouse actions on the status broker block.
+L.BROKER_CLICK_HINT = "Clic izquierdo: mostrar/ocultar el rastreador. Clic derecho: abrir opciones."
